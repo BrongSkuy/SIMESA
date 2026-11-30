@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
-import * as XLSX from "xlsx";
+import { downloadStyledExcel, scoreCellStyle } from "@/lib/excel-styled";
 import { toast } from "sonner";
-import { BarChart3, Loader2, Download, Users, CheckCircle2 } from "lucide-react";
+import { BarChart3, Loader2, Download, Users } from "lucide-react";
 import {
   BarChart,
   Bar,
@@ -14,8 +14,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
-import { PageHeader } from "@/components/shared/page-header";
-import { StatCard } from "@/components/shared/stat-card";
+import { ModulePageShell } from "@/components/shared/module-page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CardDescription, CardTitle } from "@/components/ui/card";
@@ -27,7 +26,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
   SelectContent,
@@ -319,9 +317,24 @@ export default function GuruRekapPage() {
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center h-64">
-        <Loader2 className="animate-spin h-7 w-7 text-blue-600" />
-      </div>
+      <ModulePageShell
+        title="Rekapitulasi Kelas Diampu"
+        eyebrow="Analitik Kelas | Portal Guru"
+        description="Ringkasan kehadiran dan capaian nilai siswa pada kelas binaan Anda."
+        icon={BarChart3}
+        theme="navy"
+        stats={[
+          { label: "Siswa di Kelas", value: "..." },
+          { label: "Rata-rata Kehadiran", value: "...", tone: "emerald" },
+          { label: "Kriteria Evaluasi", value: "...", tone: "blue" },
+        ]}
+        sheetClassName="p-8"
+      >
+        <div className="flex flex-col items-center justify-center py-20 gap-2.5 text-slate-500">
+          <Loader2 className="h-7 w-7 animate-spin text-blue-600" />
+          <p className="text-xs font-medium">Memuat rekapitulasi kelas...</p>
+        </div>
+      </ModulePageShell>
     );
   }
 
@@ -337,7 +350,7 @@ export default function GuruRekapPage() {
     }
   };
 
-  const handleExport = () => {
+  const handleExport = async () => {
     if (!rekapData || rekapData.length === 0) return;
     const templateData = rekapData.map((s, i) => {
       const baseRow: Record<string, string | number> = {
@@ -348,7 +361,7 @@ export default function GuruRekapPage() {
         Izin: s.izin,
         Sakit: s.sakit,
         Alfa: s.alfa,
-        "Persentase (%)": s.persen,
+        Persentase: `${s.persen}%`,
       };
       criteriaKeys.forEach((k) => {
         const val = s.nilai?.[k];
@@ -357,21 +370,127 @@ export default function GuruRekapPage() {
       });
       return baseRow;
     });
-    const ws = XLSX.utils.json_to_sheet(templateData);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Rekap Kelas");
-    XLSX.writeFile(wb, `Rekap_Kehadiran_Nilai_Kelas_${selectedClass}.xlsx`);
-    toast.success("Rekapitulasi kelas berhasil diekspor!");
+    const avgPersen =
+      rekapData.length > 0
+        ? Math.round(
+            rekapData.reduce((acc, r) => acc + (r.persen || 0), 0) /
+              rekapData.length
+          )
+        : 0;
+    const summaryRow: Record<string, string | number> = {
+      No: "",
+      NIS: "",
+      NamaSiswa: `Total / Rata-rata (${rekapData.length} Siswa)`,
+      Hadir: rekapData.reduce((a, r) => a + r.hadir, 0),
+      Izin: rekapData.reduce((a, r) => a + r.izin, 0),
+      Sakit: rekapData.reduce((a, r) => a + r.sakit, 0),
+      Alfa: rekapData.reduce((a, r) => a + r.alfa, 0),
+      Persentase: `${avgPersen}%`,
+    };
+    criteriaKeys.forEach((k) => {
+      const vals = rekapData
+        .map((r) => r.nilai?.[k])
+        .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+      summaryRow[`Nilai ${k}`] =
+        vals.length > 0
+          ? Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1))
+          : "-";
+    });
+
+    try {
+      await downloadStyledExcel(
+        `Rekap_Kehadiran_Nilai_Kelas_${selectedClass}.xlsx`,
+        [
+          {
+            name: "Rekap Kelas",
+            title: `Rekapitulasi Kehadiran & Nilai Kelas ${selectedClass}`,
+            theme: "navy",
+            landscape: true,
+            metadata: [
+              { label: "Kelas", value: selectedClass },
+              { label: "Mata Pelajaran", value: selectedMapel },
+              { label: "Total Siswa", value: `${rekapData.length} Siswa` },
+              { label: "Rata-rata Kehadiran", value: `${avgPersen}%` },
+            ],
+            columns: [
+              { key: "No", header: "No", width: 6, align: "center" },
+              {
+                key: "NIS",
+                header: "NIS",
+                minWidth: 13,
+                align: "center",
+                numFmt: "@",
+              },
+              {
+                key: "NamaSiswa",
+                header: "Nama Siswa",
+                minWidth: 26,
+                align: "left",
+              },
+              { key: "Hadir", header: "Hadir", width: 9, align: "center" },
+              { key: "Izin", header: "Izin", width: 8, align: "center" },
+              { key: "Sakit", header: "Sakit", width: 8, align: "center" },
+              { key: "Alfa", header: "Alfa", width: 8, align: "center" },
+              {
+                key: "Persentase",
+                header: "Kehadiran (%)",
+                width: 14,
+                align: "center",
+                semanticStyle: scoreCellStyle,
+              },
+              ...criteriaKeys.map((k) => ({
+                key: `Nilai ${k}`,
+                header: `Nilai ${k}`,
+                minWidth: 14,
+                align: "center" as const,
+                semanticStyle: scoreCellStyle,
+              })),
+            ],
+            rows: templateData,
+            summaryRow,
+          },
+        ]
+      );
+      toast.success("Rekapitulasi kelas berhasil diekspor!");
+    } catch {
+      toast.error("Gagal mengekspor rekapitulasi kelas");
+    }
   };
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Rekapitulasi Kelas Diampu"
-        badge="Portal Guru"
-        description="Ringkasan akumulasi presensi dan nilai kriteria SPK siswa pada kelas penugasan Anda"
-        icon={BarChart3}
-      >
+    <ModulePageShell
+      title="Rekapitulasi Kelas Diampu"
+      eyebrow="Analitik Kelas | Portal Guru"
+      description="Ringkasan kehadiran dan capaian nilai siswa pada kelas binaan Anda."
+      icon={BarChart3}
+      theme="navy"
+      tabsLabel="Pilih kelas binaan"
+      tabs={classes.map((c) => ({
+        key: c.namaKelas,
+        label: `Kelas ${c.namaKelas}`,
+      }))}
+      activeTab={selectedClass}
+      onTabChange={handleClassTabChange}
+      stats={[
+        {
+          label: selectedClass ? `Siswa Kelas ${selectedClass}` : "Total Siswa",
+          value: loadingRekap ? "..." : rekapData.length,
+          sublabel: "Peserta didik terdaftar",
+        },
+        {
+          label: "Rata-rata Kehadiran",
+          value: loadingRekap ? "..." : `${avgPersen}%`,
+          sublabel: `${totalHadir} total presensi hadir`,
+          tone: "emerald",
+        },
+        {
+          label: "Total Ketidakhadiran",
+          value: loadingRekap ? "..." : totalAbsen,
+          sublabel: "Gabungan Izin, Sakit & Alfa",
+          tone: totalAbsen > 0 ? "amber" : "default",
+        },
+      ]}
+      actions={
         <Button
           variant="outline"
           size="sm"
@@ -379,12 +498,13 @@ export default function GuruRekapPage() {
           onClick={handleExport}
           disabled={rekapData.length === 0}
         >
-          <Download className="h-3.5 w-3.5 text-slate-500" /> Ekspor Rekap Excel
+          <Download className="h-3.5 w-3.5" /> Ekspor Rekap Excel
         </Button>
-      </PageHeader>
-
+      }
+      sheetClassName="p-5 sm:p-6 space-y-6"
+    >
       {classes.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-10 text-center space-y-2">
+        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-10 text-center space-y-2">
           <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 border border-slate-200 text-slate-400">
             <Users className="h-5 w-5" />
           </div>
@@ -396,59 +516,20 @@ export default function GuruRekapPage() {
             terdaftar.
           </p>
         </div>
+      ) : loadingRekap ? (
+        <div className="flex py-16 justify-center">
+          <Loader2 className="animate-spin h-7 w-7 text-blue-600" />
+        </div>
       ) : (
-        <Tabs value={selectedClass} onValueChange={handleClassTabChange}>
-          <TabsList className="flex flex-wrap h-auto">
-            {classes.map((c) => (
-              <TabsTrigger key={c.id} value={c.namaKelas} className="cursor-pointer">
-                Kelas {c.namaKelas}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-
-          <TabsContent value={selectedClass} className="space-y-6 mt-4">
-            {loadingRekap ? (
-              <div className="flex py-16 justify-center">
-                <Loader2 className="animate-spin h-7 w-7 text-blue-600" />
-              </div>
-            ) : (
-              <>
-                {/* KPI Row */}
-                <div className="rounded-2xl border border-slate-200 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 grid sm:grid-cols-3 bg-white overflow-hidden shadow-xs">
-                  <StatCard
-                    title={`Siswa Kelas ${selectedClass}`}
-                    value={rekapData.length}
-                    icon={Users}
-                    color="blue"
-                    footerLeft="Peserta didik terdaftar"
-                    footerRight="Kelas Aktif"
-                  />
-                  <StatCard
-                    title="Rata-rata Kehadiran"
-                    value={`${avgPersen}%`}
-                    icon={CheckCircle2}
-                    color="emerald"
-                    footerLeft={`${totalHadir} total presensi hadir`}
-                    footerRight="Akumulasi"
-                  />
-                  <StatCard
-                    title="Total Ketidakhadiran"
-                    value={totalAbsen}
-                    icon={BarChart3}
-                    color="amber"
-                    footerLeft="Gabungan Izin, Sakit & Alfa"
-                    footerRight="Log Sesi"
-                  />
-                </div>
-
-                {/* Chart */}
-                <div className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs transition-all duration-300 hover:bg-[#091524] hover:border-slate-800 hover:shadow-xl group space-y-3 cursor-pointer">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3.5 border-b border-slate-100 group-hover:border-slate-800/80 transition-colors">
+        <>
+          {/* Chart */}
+          <div className="rounded-xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-2xs space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3.5 border-b border-slate-100 transition-colors">
                     <div>
-                      <CardTitle className="text-base font-semibold text-slate-900 group-hover:text-white tracking-tight transition-colors">
+                      <CardTitle className="text-base font-semibold text-slate-900 tracking-tight transition-colors">
                         Distribusi Kehadiran Tersimpan
                       </CardTitle>
-                      <CardDescription className="text-xs text-slate-500 group-hover:text-slate-400 mt-0.5 transition-colors">
+                      <CardDescription className="text-xs text-slate-500 mt-0.5 transition-colors">
                         Kelas {selectedClass} ·{" "}
                         {selectedTanggal
                           ? `Tanggal: ${selectedTanggal}`
@@ -462,7 +543,7 @@ export default function GuruRekapPage() {
                           setSelectedMapel(val || "Semua Mata Pelajaran")
                         }
                       >
-                        <SelectTrigger className="w-[200px] h-8 text-xs group-hover:bg-slate-900/90 group-hover:border-slate-700 group-hover:text-white transition-colors">
+                        <SelectTrigger className="w-[200px] h-8 text-xs transition-colors">
                           <SelectValue placeholder="Pilih Mata Pelajaran" />
                         </SelectTrigger>
                         <SelectContent>
@@ -482,14 +563,14 @@ export default function GuruRekapPage() {
                         type="date"
                         value={selectedTanggal}
                         onChange={(e) => setSelectedTanggal(e.target.value)}
-                        className="w-auto h-8 text-xs group-hover:bg-slate-900/90 group-hover:border-slate-700 group-hover:text-white group-hover:[color-scheme:dark] transition-colors"
+                        className="w-auto h-8 text-xs transition-colors"
                       />
                       {selectedTanggal && (
                         <Button
                           variant="ghost"
                           size="xs"
                           onClick={() => setSelectedTanggal("")}
-                          className="group-hover:text-slate-300 group-hover:hover:bg-slate-800 group-hover:hover:text-white transition-colors"
+                          className=" transition-colors"
                         >
                           Reset
                         </Button>
@@ -497,8 +578,8 @@ export default function GuruRekapPage() {
                     </div>
                   </div>
                   {/* Custom Modern Legend Header */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-1 pt-1 border-b border-slate-100 group-hover:border-slate-800/80 transition-colors">
-                    <div className="flex items-center gap-4 text-xs font-medium text-slate-600 group-hover:text-slate-300 transition-colors">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-1 pt-1 border-b border-slate-100 transition-colors">
+                    <div className="flex items-center gap-4 text-xs font-medium text-slate-600 transition-colors">
                       <div className="flex items-center gap-1.5">
                         <span className="h-2.5 w-2.5 rounded-full bg-[#10B981]" />
                         <span>Hadir</span>
@@ -516,7 +597,7 @@ export default function GuruRekapPage() {
                         <span>Alfa</span>
                       </div>
                     </div>
-                    <span className="text-[11px] text-slate-400 group-hover:text-slate-400 font-normal transition-colors">
+                    <span className="text-[11px] text-slate-400 font-normal transition-colors">
                       Perbandingan jumlah per kategori kehadiran
                     </span>
                   </div>
@@ -536,12 +617,12 @@ export default function GuruRekapPage() {
                           />
                           <XAxis
                             dataKey="status"
-                            tick={{ fontSize: 12, fill: "#94A3B8", fontWeight: 600 }}
-                            axisLine={{ stroke: "#94A3B8", strokeOpacity: 0.3 }}
+                            tick={{ fontSize: 12, fill: "#64748B", fontWeight: 600 }}
+                            axisLine={{ stroke: "#CBD5E1", strokeOpacity: 0.8 }}
                             tickLine={false}
                           />
                           <YAxis
-                            tick={{ fontSize: 11, fill: "#94A3B8" }}
+                            tick={{ fontSize: 11, fill: "#64748B" }}
                             axisLine={false}
                             tickLine={false}
                             allowDecimals={false}
@@ -579,7 +660,7 @@ export default function GuruRekapPage() {
                 <div className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs space-y-3">
                   <div className="pb-3 border-b border-slate-100">
                     <CardTitle className="text-base font-semibold text-slate-900 tracking-tight">
-                      Matriks Detail Per Siswa
+                      Rincian Rekap Per Siswa
                     </CardTitle>
                   </div>
                   <div className="overflow-x-auto">
@@ -628,31 +709,31 @@ export default function GuruRekapPage() {
                           rekapData.map((r) => (
                             <TableRow
                               key={r.id}
-                              className="group/row transition-all duration-200 hover:bg-[#091524] hover:shadow-md cursor-pointer border-b border-slate-100 last:border-0"
+                              className="group/row transition-colors duration-200 hover:bg-slate-50/90 border-b border-slate-100 last:border-0"
                             >
-                              <TableCell className="pl-6 font-mono text-slate-600 group-hover/row:text-slate-400 whitespace-nowrap transition-colors">
+                              <TableCell className="pl-6 font-mono text-slate-600 whitespace-nowrap transition-colors">
                                 {r.nis}
                               </TableCell>
-                              <TableCell className="font-semibold text-slate-800 group-hover/row:text-white whitespace-nowrap transition-colors">
+                              <TableCell className="font-semibold text-slate-800 whitespace-nowrap transition-colors">
                                 {r.nama}
                               </TableCell>
                               <TableCell className="text-center">
-                                <span className="inline-flex min-w-7 justify-center px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-emerald-50 group-hover/row:bg-emerald-500/15 text-emerald-700 group-hover/row:text-emerald-300 border border-emerald-200 group-hover/row:border-emerald-500/30 transition-colors">
+                                <span className="inline-flex min-w-7 justify-center px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 transition-colors">
                                   {r.hadir}
                                 </span>
                               </TableCell>
                               <TableCell className="text-center">
-                                <span className="inline-flex min-w-7 justify-center px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-amber-50 group-hover/row:bg-amber-500/15 text-amber-700 group-hover/row:text-amber-300 border border-amber-200 group-hover/row:border-amber-500/30 transition-colors">
+                                <span className="inline-flex min-w-7 justify-center px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-amber-50 text-amber-700 border border-amber-200 transition-colors">
                                   {r.izin}
                                 </span>
                               </TableCell>
                               <TableCell className="text-center">
-                                <span className="inline-flex min-w-7 justify-center px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-blue-50 group-hover/row:bg-blue-500/15 text-[#1e3a8a] group-hover/row:text-blue-300 border border-blue-200 group-hover/row:border-blue-500/30 transition-colors">
+                                <span className="inline-flex min-w-7 justify-center px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-blue-50 text-[#1e3a8a] border border-blue-200 transition-colors">
                                   {r.sakit}
                                 </span>
                               </TableCell>
                               <TableCell className="text-center">
-                                <span className="inline-flex min-w-7 justify-center px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-rose-50 group-hover/row:bg-rose-500/15 text-rose-700 group-hover/row:text-rose-300 border border-rose-200 group-hover/row:border-rose-500/30 transition-colors">
+                                <span className="inline-flex min-w-7 justify-center px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-rose-50 text-rose-700 border border-rose-200 transition-colors">
                                   {r.alfa}
                                 </span>
                               </TableCell>
@@ -662,9 +743,9 @@ export default function GuruRekapPage() {
                                 }`}
                               >
                                 <div className="inline-flex items-center justify-end gap-2">
-                                  <div className="w-14 bg-slate-100 group-hover/row:bg-slate-800 h-1.5 rounded-xs overflow-hidden hidden sm:block transition-colors">
+                                  <div className="w-14 bg-slate-100 h-1.5 rounded-xs overflow-hidden hidden sm:block transition-colors">
                                     <div
-                                      className="bg-[#1e3a8a] group-hover/row:bg-blue-500 h-full rounded-xs transition-colors"
+                                      className="bg-[#1e3a8a] h-full rounded-xs transition-colors"
                                       style={{
                                         width: `${Math.min(100, Math.max(0, r.persen))}%`,
                                       }}
@@ -673,10 +754,10 @@ export default function GuruRekapPage() {
                                   <span
                                     className={`font-mono font-bold transition-colors ${
                                       r.persen >= 90
-                                        ? "text-emerald-700 group-hover/row:text-emerald-400"
+                                        ? "text-emerald-700 "
                                         : r.persen >= 75
-                                          ? "text-amber-700 group-hover/row:text-amber-400"
-                                          : "text-rose-700 group-hover/row:text-rose-400"
+                                          ? "text-amber-700 "
+                                          : "text-rose-700 "
                                     }`}
                                   >
                                     {r.persen}%
@@ -690,8 +771,8 @@ export default function GuruRekapPage() {
                                     key={k}
                                     className={`text-right font-mono font-semibold whitespace-nowrap transition-colors ${
                                       scoreVal !== null && scoreVal !== undefined
-                                        ? "text-slate-700 group-hover/row:text-slate-300"
-                                        : "text-slate-400 group-hover/row:text-slate-500"
+                                        ? "text-slate-700 "
+                                        : "text-slate-400 "
                                     } ${
                                       idx === criteriaKeys.length - 1
                                         ? "pr-6"
@@ -720,11 +801,8 @@ export default function GuruRekapPage() {
                     </Table>
                   </div>
                 </div>
-              </>
-            )}
-          </TabsContent>
-        </Tabs>
+        </>
       )}
-    </div>
+    </ModulePageShell>
   );
 }

@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
+import { getPortalForRole } from "@/lib/rbac";
+import { logActivity } from "@/lib/audit-server";
+import { getLocalIsoDate } from "@/lib/counseling";
 import {
   getStudentMonitoringLogs,
   createStudentMonitoringLog,
 } from "@/lib/counseling-server";
+import { parseJsonBody, monitoringCreateSchema } from "@/lib/api-validation";
 
 // GET /api/counseling/monitoring — Mengambil log pemantauan perkembangan karakter siswa
 export async function GET(req: NextRequest) {
@@ -43,7 +47,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
+    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
+    const portal = getPortalForRole(appRole || "");
+    if (portal !== "/admin" && portal !== "/guru") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    const parsed = await parseJsonBody(req, monitoringCreateSchema);
+    if (!parsed.success) return parsed.response;
     const {
       studentId,
       tanggal,
@@ -51,17 +62,10 @@ export async function POST(req: NextRequest) {
       catatanPerkembangan,
       rekomendasi,
       recordedByCustom,
-    } = body;
-
-    if (!studentId || !aspekPengamatan || !catatanPerkembangan) {
-      return NextResponse.json(
-        { error: "Siswa, aspek pengamatan, dan catatan perkembangan wajib diisi" },
-        { status: 400 }
-      );
-    }
+    } = parsed.data;
 
     const recordedBy = recordedByCustom || session.user.name || "Guru Pendamping";
-    const realDate = tanggal || new Date().toISOString().split("T")[0];
+    const realDate = tanggal || getLocalIsoDate();
 
     const created = await createStudentMonitoringLog({
       studentId,
@@ -70,6 +74,18 @@ export async function POST(req: NextRequest) {
       aspekPengamatan,
       catatanPerkembangan,
       rekomendasi,
+    });
+
+    await logActivity({
+      userId: session.user.id,
+      userName: session.user.name || "Guru Pendamping",
+      userRole: appRole || "guru",
+      action: "CREATE",
+      module: "KONSELING_BK",
+      targetId: studentId,
+      targetName: "Catatan Pantauan Siswa",
+      description: `Menambahkan catatan pantauan karakter (${aspekPengamatan})`,
+      details: { monitoringId: created.id, aspekPengamatan },
     });
 
     return NextResponse.json(created, { status: 201 });

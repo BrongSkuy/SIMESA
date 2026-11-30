@@ -2,7 +2,12 @@
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import Link from "next/link";
-import * as XLSX from "xlsx";
+import {
+  downloadStyledExcel,
+  parseExcelSheetSmart,
+  attendanceStatusCellStyle,
+  scoreCellStyle,
+} from "@/lib/excel-styled";
 import {
   ClipboardCheck,
   Save,
@@ -12,15 +17,13 @@ import {
   Loader2,
   Trash2,
   AlertCircle,
-  FileSpreadsheet,
-  ChevronLeft,
-  ChevronRight,
   BookOpen,
   ArrowRight,
 } from "lucide-react";
 import { toast } from "sonner";
-import { getTodayWIB, cn } from "@/lib/utils";
-import { PageHeader } from "@/components/shared/page-header";
+import { getTodayWIB } from "@/lib/utils";
+import { ModulePageShell } from "@/components/shared/module-page-shell";
+import { AttendanceHistoryMatrix } from "@/components/absensi/attendance-history-matrix";
 import {
   SessionSetup,
   formatTanggalID,
@@ -82,13 +85,13 @@ const statusActiveStyles: Record<Status, string> = {
 
 const statusHistoryBadge: Record<string, string> = {
   Hadir:
-    "bg-emerald-50 group-hover/matrix:bg-emerald-500/20 text-emerald-700 group-hover/matrix:text-emerald-300 border-emerald-200 group-hover/matrix:border-emerald-500/30",
+    "bg-emerald-50 text-emerald-700 border-emerald-200",
   Izin:
-    "bg-amber-50 group-hover/matrix:bg-amber-500/20 text-amber-700 group-hover/matrix:text-amber-300 border-amber-200 group-hover/matrix:border-amber-500/30",
+    "bg-amber-50 text-amber-700 border-amber-200",
   Sakit:
-    "bg-indigo-50 group-hover/matrix:bg-indigo-500/20 text-indigo-700 group-hover/matrix:text-indigo-300 border-indigo-200 group-hover/matrix:border-indigo-500/30",
+    "bg-indigo-50 text-indigo-700 border-indigo-200",
   Alfa:
-    "bg-rose-50 group-hover/matrix:bg-rose-500/20 text-rose-700 group-hover/matrix:text-rose-300 border-rose-200 group-hover/matrix:border-rose-500/30",
+    "bg-rose-50 text-rose-700 border-rose-200",
 };
 
 const statusList: Status[] = ["Hadir", "Izin", "Sakit", "Alfa"];
@@ -185,8 +188,8 @@ export default function GuruAbsensiPage() {
 
         const subjectsData: MapelRow[] = Array.isArray(subjectsRes?.subjects)
           ? subjectsRes.subjects.filter(
-              (s: MapelRow) => s.namaMapel && s.namaMapel !== "Umum"
-            )
+            (s: MapelRow) => s.namaMapel && s.namaMapel !== "Umum"
+          )
           : [];
         setSubjects(subjectsData);
 
@@ -210,7 +213,7 @@ export default function GuruAbsensiPage() {
 
         const matchedQueryClass =
           queryKelas &&
-          filteredClasses.some((c: KelasRow) => c.namaKelas === queryKelas)
+            filteredClasses.some((c: KelasRow) => c.namaKelas === queryKelas)
             ? queryKelas
             : null;
         const firstClass =
@@ -400,7 +403,7 @@ export default function GuruAbsensiPage() {
     alfa: Object.values(attendanceData).filter((s) => s === "Alfa").length,
   };
 
-  const handleDownloadTemplate = () => {
+  const handleDownloadTemplate = async () => {
     if (!showGrid || siswaList.length === 0) {
       toast.error("Muat absensi terlebih dahulu untuk men-download template");
       return;
@@ -411,18 +414,91 @@ export default function GuruAbsensiPage() {
       NamaLengkap: s.namaLengkap,
       StatusKehadiran: "",
     }));
-    const ws = XLSX.utils.json_to_sheet(templateData);
-    ws["!cols"] = [{ wch: 5 }, { wch: 12 }, { wch: 25 }, { wch: 18 }];
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Absensi");
-    XLSX.writeFile(
-      wb,
-      `template_absensi_${selectedKelas}_${selectedMapel}_${tanggal}.xlsx`
-    );
-    toast.success("Template absensi berhasil diunduh!");
+    try {
+      await downloadStyledExcel(
+        `template_absensi_${selectedKelas}_${selectedMapel}_${tanggal}.xlsx`,
+        [
+          {
+            name: "Absensi",
+            title: "Template Presensi Kehadiran Siswa",
+            theme: "navy",
+            metadata: [
+              { label: "Kelas", value: selectedKelas },
+              { label: "Mata Pelajaran", value: selectedMapel },
+              { label: "Tanggal", value: tanggal },
+              { label: "Total Siswa", value: `${siswaList.length} Siswa` },
+            ],
+            columns: [
+              { key: "No", header: "No", width: 6, align: "center" },
+              {
+                key: "NIS",
+                header: "NIS",
+                minWidth: 14,
+                align: "center",
+                numFmt: "@",
+              },
+              {
+                key: "NamaLengkap",
+                header: "NamaLengkap",
+                minWidth: 28,
+                align: "left",
+              },
+              {
+                key: "StatusKehadiran",
+                header: "StatusKehadiran",
+                minWidth: 22,
+                align: "center",
+                isInputColumn: true,
+                validation: {
+                  type: "list",
+                  options: ["Hadir", "Izin", "Sakit", "Alfa"],
+                  promptTitle: "Pilih Status Kehadiran",
+                  prompt: "Pilih Hadir, Izin, Sakit, atau Alfa (bisa juga ketik H / I / S / A).",
+                  errorTitle: "Status Tidak Valid",
+                  error: "Gunakan salah satu: Hadir, Izin, Sakit, atau Alfa.",
+                },
+              },
+            ],
+            rows: templateData,
+            footerNote:
+              "Pilih status kehadiran pada kolom berwarna kuning menggunakan dropdown (Hadir / Izin / Sakit / Alfa). Jangan mengubah kolom NIS dan header tabel.",
+          },
+        ],
+        {
+          title: "Panduan Pengisian Template Presensi",
+          theme: "navy",
+          steps: [
+            "Buka sheet 'Absensi' dan isi kolom 'StatusKehadiran' (berwarna kuning).",
+            "Gunakan dropdown Excel pada tiap baris atau ketik langsung: Hadir (H), Izin (I), Sakit (S), atau Alfa (A).",
+            "Jangan mengubah nomor NIS maupun baris judul header pada baris 5.",
+            "Simpan file (.xlsx) lalu unggah kembali lewat tombol 'Impor Excel' di halaman Presensi.",
+          ],
+          columnsGuide: [
+            {
+              kolom: "No & NIS",
+              aturan: "Identitas siswa otomatis dari sistem (jangan diubah).",
+              contoh: "2024001",
+            },
+            {
+              kolom: "NamaLengkap",
+              aturan: "Nama lengkap siswa sesuai kelas (jangan diubah).",
+              contoh: "Andi Prasetyo",
+            },
+            {
+              kolom: "StatusKehadiran",
+              aturan: "Wajib salah satu dari: Hadir, Izin, Sakit, Alfa (atau singkat H, I, S, A).",
+              contoh: "Hadir",
+            },
+          ],
+        }
+      );
+      toast.success("Template absensi berhasil diunduh!");
+    } catch {
+      toast.error("Gagal mengunduh template absensi");
+    }
   };
 
-  const handleExportData = () => {
+  const handleExportData = async () => {
     if (!showGrid || siswaList.length === 0) {
       toast.error("Muat absensi terlebih dahulu untuk mengekspor data");
       return;
@@ -433,15 +509,60 @@ export default function GuruAbsensiPage() {
       NamaLengkap: s.namaLengkap,
       StatusKehadiran: attendanceData[s.studentId] || "Hadir",
     }));
-    const ws = XLSX.utils.json_to_sheet(exportData);
-    ws["!cols"] = [{ wch: 5 }, { wch: 12 }, { wch: 25 }, { wch: 18 }];
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Absensi");
-    XLSX.writeFile(
-      wb,
-      `data_absensi_${selectedKelas}_${selectedMapel}_${tanggal}.xlsx`
-    );
-    toast.success("Data absensi berhasil diekspor!");
+    try {
+      await downloadStyledExcel(
+        `data_absensi_${selectedKelas}_${selectedMapel}_${tanggal}.xlsx`,
+        [
+          {
+            name: "Absensi",
+            title: "Daftar Presensi Kehadiran Siswa",
+            theme: "navy",
+            metadata: [
+              { label: "Kelas", value: selectedKelas },
+              { label: "Mata Pelajaran", value: selectedMapel },
+              { label: "Tanggal", value: tanggal },
+              {
+                label: "Ringkasan",
+                value: `H:${summary.hadir}  I:${summary.izin}  S:${summary.sakit}  A:${summary.alfa}`,
+              },
+            ],
+            columns: [
+              { key: "No", header: "No", width: 6, align: "center" },
+              {
+                key: "NIS",
+                header: "NIS",
+                minWidth: 14,
+                align: "center",
+                numFmt: "@",
+              },
+              {
+                key: "NamaLengkap",
+                header: "Nama Lengkap",
+                minWidth: 28,
+                align: "left",
+              },
+              {
+                key: "StatusKehadiran",
+                header: "Status Kehadiran",
+                minWidth: 20,
+                align: "center",
+                semanticStyle: attendanceStatusCellStyle,
+              },
+            ],
+            rows: exportData,
+            summaryRow: {
+              No: "",
+              NIS: "",
+              NamaLengkap: `Total: ${siswaList.length} Siswa`,
+              StatusKehadiran: `H:${summary.hadir} | I:${summary.izin} | S:${summary.sakit} | A:${summary.alfa}`,
+            },
+          },
+        ]
+      );
+      toast.success("Data absensi berhasil diekspor!");
+    } catch {
+      toast.error("Gagal mengekspor data absensi");
+    }
   };
 
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -455,9 +576,9 @@ export default function GuruAbsensiPage() {
     setImporting(true);
     try {
       const data = await file.arrayBuffer();
-      const workbook = XLSX.read(data);
-      const sheet = workbook.Sheets[workbook.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json<Record<string, string>>(sheet);
+      const rows = parseExcelSheetSmart(data, {
+        expectedHeaders: ["NIS", "NamaLengkap", "StatusKehadiran", "Status"],
+      });
 
       if (rows.length === 0) {
         toast.error("File kosong atau format tidak sesuai");
@@ -474,12 +595,12 @@ export default function GuruAbsensiPage() {
           .trim();
         const rawStatus = String(
           row.StatusKehadiran ||
-            row.Status ||
-            row.statusKehadiran ||
-            row.status ||
-            row.Keterangan ||
-            row.keterangan ||
-            ""
+          row.Status ||
+          row.statusKehadiran ||
+          row.status ||
+          row.Keterangan ||
+          row.keterangan ||
+          ""
         ).trim();
 
         const upperStatus = rawStatus.toUpperCase();
@@ -575,14 +696,54 @@ export default function GuruAbsensiPage() {
       return rowObj;
     });
 
-    const ws = XLSX.utils.json_to_sheet(rows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Rekap Matriks");
-    XLSX.writeFile(
-      wb,
-      `rekap_matriks_${selectedKelas}_${selectedMapel}.xlsx`
-    );
-    toast.success("Rekap matriks absensi berhasil diekspor!");
+    void downloadStyledExcel(
+      `rekap_kehadiran_${selectedKelas}_${selectedMapel}.xlsx`,
+      [
+        {
+          name: "Rekap Kehadiran",
+          title: "Rekap Matriks Riwayat Kehadiran Siswa",
+          theme: "navy",
+          landscape: true,
+          metadata: [
+            { label: "Kelas", value: selectedKelas },
+            { label: "Mata Pelajaran", value: selectedMapel },
+            { label: "Jumlah Pertemuan", value: `${historyData.dates.length} Sesi` },
+          ],
+          columns: [
+            { key: "No", header: "No", width: 6, align: "center" },
+            {
+              key: "NIS",
+              header: "NIS",
+              minWidth: 13,
+              align: "center",
+              numFmt: "@",
+            },
+            { key: "Nama", header: "Nama Siswa", minWidth: 25, align: "left" },
+            ...historyData.dates.map((d) => ({
+              key: d,
+              header: d,
+              width: 11,
+              align: "center" as const,
+              semanticStyle: attendanceStatusCellStyle,
+            })),
+            { key: "Total Hadir", header: "Hadir", width: 9, align: "center" },
+            { key: "Total Izin", header: "Izin", width: 8, align: "center" },
+            { key: "Total Sakit", header: "Sakit", width: 8, align: "center" },
+            { key: "Total Alfa", header: "Alfa", width: 8, align: "center" },
+            {
+              key: "% Kehadiran",
+              header: "% Hadir",
+              width: 11,
+              align: "center",
+              semanticStyle: scoreCellStyle,
+            },
+          ],
+          rows,
+        },
+      ]
+    )
+      .then(() => toast.success("Rekap kehadiran berhasil diekspor"))
+      .catch(() => toast.error("Gagal mengekspor rekap kehadiran"));
   };
 
   const totalDatesCount = historyData.dates.length;
@@ -609,6 +770,15 @@ export default function GuruAbsensiPage() {
     setDateWindowIndex((prev) => Math.min(maxStartIndex, prev + WINDOW_SIZE));
   };
 
+  const attendanceSummary = useMemo(() => {
+    const values = Object.values(attendanceData);
+    return {
+      hadir: values.filter((s) => s === "Hadir").length,
+      izinSakit: values.filter((s) => s === "Izin" || s === "Sakit").length,
+      alfa: values.filter((s) => s === "Alfa").length,
+    };
+  }, [attendanceData]);
+
   if (loadingInitial) {
     return (
       <div className="flex h-64 items-center justify-center">
@@ -618,14 +788,55 @@ export default function GuruAbsensiPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Presensi & Absensi Siswa"
-        badge="Portal Guru"
-        description="Input kehadiran siswa spesifik pada mata pelajaran dan kelas yang Anda ampu"
-        icon={ClipboardCheck}
-      >
-        {showGrid && (
+    <ModulePageShell
+      title="Presensi & Absensi Siswa"
+      eyebrow="Operasional | Portal Guru"
+      description="Input kehadiran siswa spesifik pada mata pelajaran dan kelas yang Anda ampu."
+      icon={ClipboardCheck}
+      theme="navy"
+      stats={
+        showGrid
+          ? [
+            {
+              label: "Total Siswa",
+              value: siswaList.length,
+              sublabel: `Kelas ${selectedKelas}`,
+            },
+            {
+              label: "Hadir",
+              value: attendanceSummary.hadir,
+              sublabel: "Tercatat hadir",
+              tone: "emerald",
+            },
+            {
+              label: "Izin & Sakit",
+              value: attendanceSummary.izinSakit,
+              sublabel: "Tidak hadir berizin",
+              tone: attendanceSummary.izinSakit > 0 ? "amber" : "default",
+            },
+            {
+              label: "Alfa",
+              value: attendanceSummary.alfa,
+              sublabel: "Tanpa keterangan",
+              tone: attendanceSummary.alfa > 0 ? "rose" : "default",
+            },
+          ]
+          : [
+            {
+              label: "Kelas Diampu",
+              value: classes.length,
+              sublabel: `${subjects.length} mapel aktif`,
+            },
+            {
+              label: "Tanggal Aktif",
+              value: formatTanggalID(tanggal),
+              sublabel: "WIB",
+              tone: "blue",
+            },
+          ]
+      }
+      actions={
+        showGrid ? (
           <>
             <Button
               variant="outline"
@@ -633,7 +844,7 @@ export default function GuruAbsensiPage() {
               className="gap-1.5"
               onClick={handleDownloadTemplate}
             >
-              <Download className="h-3.5 w-3.5 text-slate-500" /> Template
+              <Download className="h-3.5 w-3.5" /> Template
             </Button>
             <Button
               variant="outline"
@@ -641,7 +852,7 @@ export default function GuruAbsensiPage() {
               className="gap-1.5"
               onClick={handleExportData}
             >
-              <Save className="h-3.5 w-3.5 text-slate-500" /> Ekspor Excel
+              <Save className="h-3.5 w-3.5" /> Ekspor Excel
             </Button>
             <Button
               variant="outline"
@@ -653,7 +864,7 @@ export default function GuruAbsensiPage() {
               {importing ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <Upload className="h-3.5 w-3.5 text-slate-500" />
+                <Upload className="h-3.5 w-3.5" />
               )}
               Impor Excel
             </Button>
@@ -665,8 +876,38 @@ export default function GuruAbsensiPage() {
               onChange={handleImport}
             />
           </>
-        )}
-      </PageHeader>
+        ) : undefined
+      }
+      sheetClassName="p-5 sm:p-6 space-y-6"
+      afterSheet={
+        showGrid && siswaList.length > 0 ? (
+          <div className="fixed bottom-0 inset-x-0 z-40 p-3 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-xl md:hidden flex items-center justify-between gap-2.5">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-10 text-xs gap-1.5 shrink-0 border-slate-300"
+              onClick={handleMarkAllPresent}
+            >
+              <CheckCheck className="h-3.5 w-3.5 text-emerald-600" />
+              Semua Hadir
+            </Button>
+            <Button
+              size="sm"
+              className="h-10 text-xs font-semibold gap-1.5 flex-1 bg-[#1e3a8a] hover:bg-[#1e3a8a]/90 text-white shadow-xs"
+              onClick={handleSave}
+              disabled={saving}
+            >
+              {saving ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="h-3.5 w-3.5" />
+              )}
+              {saving ? "Menyimpan..." : "Simpan Presensi"}
+            </Button>
+          </div>
+        ) : undefined
+      }
+    >
 
       {classes.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-10 text-center space-y-3">
@@ -785,11 +1026,10 @@ export default function GuruAbsensiPage() {
               <Input
                 type="date"
                 max={getTodayWIB()}
-                className={`h-9 w-full bg-white text-xs ${
-                  isSunday
-                    ? "border-amber-400 focus-visible:ring-amber-400"
-                    : "border-slate-200"
-                }`}
+                className={`h-9 w-full bg-white text-xs ${isSunday
+                  ? "border-amber-400 focus-visible:ring-amber-400"
+                  : "border-slate-200"
+                  }`}
                 value={tanggal}
                 onChange={(e) => setTanggal(e.target.value)}
               />
@@ -916,20 +1156,20 @@ export default function GuruAbsensiPage() {
                         return (
                           <tr
                             key={siswa.studentId}
-                            className="group/row transition-all duration-200 hover:bg-[#091524] hover:shadow-md cursor-pointer"
+                            className="group/row transition-colors duration-200 hover:bg-slate-50/90"
                           >
-                            <td className="px-5 py-3 text-slate-500 group-hover/row:text-slate-400 font-mono transition-colors">
+                            <td className="px-5 py-3 text-slate-500 font-mono transition-colors">
                               {i + 1}
                             </td>
-                            <td className="px-4 py-3 font-mono text-slate-600 group-hover/row:text-slate-400 transition-colors">
+                            <td className="px-4 py-3 font-mono text-slate-600 transition-colors">
                               {siswa.nis}
                             </td>
                             <td className="px-4 py-3">
                               <div className="flex items-center gap-2.5">
-                                <div className="h-7 w-7 rounded-md bg-slate-100 group-hover/row:bg-slate-800 text-slate-700 group-hover/row:text-white font-semibold flex items-center justify-center text-xs border border-slate-200 group-hover/row:border-slate-700 shrink-0 transition-colors">
+                                <div className="h-7 w-7 rounded-md bg-slate-100 text-slate-700 font-semibold flex items-center justify-center text-xs border border-slate-200 shrink-0 transition-colors">
                                   {getInitials(siswa.namaLengkap)}
                                 </div>
-                                <span className="font-semibold text-slate-800 group-hover/row:text-white transition-colors">
+                                <span className="font-semibold text-slate-800 transition-colors">
                                   {siswa.namaLengkap}
                                 </span>
                               </div>
@@ -948,11 +1188,10 @@ export default function GuruAbsensiPage() {
                                           status
                                         )
                                       }
-                                      className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-                                        isActive
-                                          ? statusActiveStyles[status]
-                                          : "border-slate-200 bg-white group-hover/row:bg-slate-900/80 group-hover/row:border-slate-700 text-slate-500 group-hover/row:text-slate-300 hover:bg-slate-50 hover:text-slate-700 group-hover/row:hover:bg-slate-800 group-hover/row:hover:text-white"
-                                      }`}
+                                      className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${isActive
+                                        ? statusActiveStyles[status]
+                                        : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700"
+                                        }`}
                                       aria-label={`Tandai ${siswa.namaLengkap} ${status}`}
                                     >
                                       {status}
@@ -1014,11 +1253,10 @@ export default function GuruAbsensiPage() {
                                 onClick={() =>
                                   handleStatusChange(siswa.studentId, status)
                                 }
-                                className={`py-2 px-1 text-xs font-semibold rounded-lg border text-center transition-all cursor-pointer ${
-                                  isActive
-                                    ? statusActiveStyles[status] + " shadow-xs font-bold"
-                                    : "border-slate-200 bg-slate-50/60 text-slate-600 hover:bg-slate-100 active:scale-95"
-                                }`}
+                                className={`py-2 px-1 text-xs font-semibold rounded-lg border text-center transition-all cursor-pointer ${isActive
+                                  ? statusActiveStyles[status] + " shadow-xs font-bold"
+                                  : "border-slate-200 bg-slate-50/60 text-slate-600 hover:bg-slate-100 active:scale-95"
+                                  }`}
                                 aria-label={`Tandai ${siswa.namaLengkap} ${status}`}
                               >
                                 {status}
@@ -1049,453 +1287,31 @@ export default function GuruAbsensiPage() {
                 </Button>
               </div>
 
-              {/* Floating Mobile Sticky Save Bar (Visible only on mobile < md when students are present) */}
-              {siswaList.length > 0 && (
-                <div className="fixed bottom-0 inset-x-0 z-40 p-3 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-xl md:hidden flex items-center justify-between gap-2.5">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-10 text-xs gap-1.5 shrink-0 border-slate-300"
-                    onClick={handleMarkAllPresent}
-                  >
-                    <CheckCheck className="h-3.5 w-3.5 text-emerald-600" />
-                    Semua Hadir
-                  </Button>
-                  <Button
-                    size="sm"
-                    className="h-10 text-xs font-semibold gap-1.5 flex-1 bg-[#1e3a8a] hover:bg-[#1e3a8a]/90 text-white shadow-xs"
-                    onClick={handleSave}
-                    disabled={saving}
-                  >
-                    {saving ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Save className="h-3.5 w-3.5" />
-                    )}
-                    {saving ? "Menyimpan..." : "Simpan Presensi"}
-                  </Button>
-                </div>
-              )}
-
               {/* History Table */}
-              <div className="pt-2 space-y-4">
-                <div className="pb-3 border-b border-slate-200 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-                  <div>
-                    <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-                      Matriks Riwayat Kehadiran ({selectedMapel})
-                      {loadingHistory && (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" />
-                      )}
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      Rekam jejak presensi seluruh pertemuan yang telah tersimpan
-                      untuk mata pelajaran ini
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {historyData.dates.length > WINDOW_SIZE && (
-                      <div className="flex items-center rounded-lg border border-slate-200 bg-white p-0.5 shadow-2xs">
-                        <button
-                          type="button"
-                          onClick={() => setViewAllDates(false)}
-                          className={cn(
-                            "rounded-md px-2.5 py-1 text-xs font-semibold transition-colors",
-                            !viewAllDates
-                              ? "bg-slate-900 text-white"
-                              : "text-slate-600 hover:text-slate-900"
-                          )}
-                        >
-                          5 Hari
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setViewAllDates(true)}
-                          className={cn(
-                            "rounded-md px-2.5 py-1 text-xs font-semibold transition-colors",
-                            viewAllDates
-                              ? "bg-slate-900 text-white"
-                              : "text-slate-600 hover:text-slate-900"
-                          )}
-                        >
-                          Semua ({historyData.dates.length})
-                        </button>
-                      </div>
-                    )}
-
-                    {historyData.dates.length > 0 && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleExportMatrix}
-                        className="h-8 gap-1.5 text-xs font-semibold bg-white border-slate-200 hover:bg-slate-50 text-slate-700 shadow-2xs self-start md:self-auto"
-                      >
-                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-                        Ekspor Rekap Matriks
-                      </Button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Legend & Pagination Controls */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 px-3.5 py-2 rounded-lg border border-slate-200 text-xs">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span className="font-semibold text-slate-700">
-                      Keterangan:
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="inline-flex h-5 w-5 items-center justify-center rounded border bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold">
-                        H
-                      </span>
-                      <span className="text-slate-600 font-medium">Hadir</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="inline-flex h-5 w-5 items-center justify-center rounded border bg-amber-50 text-amber-700 border-amber-200 text-[10px] font-bold">
-                        I
-                      </span>
-                      <span className="text-slate-600 font-medium">Izin</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="inline-flex h-5 w-5 items-center justify-center rounded border bg-indigo-50 text-indigo-700 border-indigo-200 text-[10px] font-bold">
-                        S
-                      </span>
-                      <span className="text-slate-600 font-medium">Sakit</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="inline-flex h-5 w-5 items-center justify-center rounded border bg-rose-50 text-rose-700 border-rose-200 text-[10px] font-bold">
-                        A
-                      </span>
-                      <span className="text-slate-600 font-medium">Alfa</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-slate-400">
-                      <span className="inline-flex h-5 w-5 items-center justify-center rounded border bg-slate-100 text-slate-400 border-slate-200 text-[10px] font-bold">
-                        -
-                      </span>
-                      <span>Belum Tercatat</span>
-                    </span>
-                  </div>
-
-                  {historyData.dates.length > WINDOW_SIZE && !viewAllDates ? (
-                    <div className="flex items-center gap-2 self-end sm:self-auto">
-                      <span className="text-[11px] font-medium text-slate-600 tabular-nums">
-                        Pertemuan{" "}
-                        <span className="font-bold text-slate-900">
-                          {currentStartNum}–{currentEndNum}
-                        </span>{" "}
-                        dari{" "}
-                        <span className="font-bold text-slate-900">
-                          {totalDatesCount}
-                        </span>
-                      </span>
-                      <div className="flex items-center gap-1">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-7 w-7 p-0 bg-white border-slate-200 hover:bg-slate-100 text-slate-700 disabled:opacity-40"
-                          onClick={handlePrevDates}
-                          disabled={!canPrev}
-                          title="5 Pertemuan Sebelumnya"
-                        >
-                          <ChevronLeft className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-7 w-7 p-0 bg-white border-slate-200 hover:bg-slate-100 text-slate-700 disabled:opacity-40"
-                          onClick={handleNextDates}
-                          disabled={!canNext}
-                          title="5 Pertemuan Berikutnya"
-                        >
-                          <ChevronRight className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <span className="text-[11px] text-slate-400 italic">
-                      * Kolom No, NIS, &amp; Nama Siswa terkunci (sticky) saat
-                      digulir
-                    </span>
-                  )}
-                </div>
-
-                <div className="border border-slate-200 rounded-lg overflow-hidden bg-white shadow-2xs">
-                  {historyData.dates.length === 0 ? (
-                    <div className="p-10 text-center text-xs text-slate-500">
-                      Belum ada riwayat absensi yang disimpan untuk mata
-                      pelajaran ini.
-                    </div>
-                  ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full min-w-max text-left border-collapse">
-                        <thead className="bg-slate-50 border-b border-slate-200 text-xs text-slate-600">
-                          <tr>
-                            {/* Sticky Left Columns */}
-                            <th className="sticky left-0 z-20 bg-slate-50 px-3 py-3 font-semibold w-12 min-w-[48px] text-center border-r border-slate-200">
-                              No
-                            </th>
-                            <th className="sticky left-12 z-20 bg-slate-50 px-3 py-3 font-semibold w-24 min-w-[96px] text-center border-r border-slate-200">
-                              NIS
-                            </th>
-                            <th className="sticky left-[144px] z-20 bg-slate-50 px-4 py-3 font-semibold min-w-[200px] border-r-2 border-slate-300 shadow-[4px_0_8px_-3px_rgba(0,0,0,0.06)]">
-                              Nama Siswa
-                            </th>
-
-                            {/* Visible Dates */}
-                            {visibleDates.map((date) => {
-                              const dateObj = new Date(`${date}T00:00:00`);
-                              const dayName = dateObj.toLocaleDateString(
-                                "id-ID",
-                                {
-                                  weekday: "short",
-                                }
-                              );
-                              const dayMonth = dateObj.toLocaleDateString(
-                                "id-ID",
-                                {
-                                  day: "2-digit",
-                                  month: "short",
-                                }
-                              );
-                              const isWeekend =
-                                dateObj.getDay() === 0 ||
-                                dateObj.getDay() === 6;
-                              return (
-                                <th
-                                  key={date}
-                                  className={`px-3 py-2.5 text-center font-semibold whitespace-nowrap border-r border-slate-100 ${
-                                    isWeekend
-                                      ? "bg-amber-50/60 text-amber-900"
-                                      : ""
-                                  }`}
-                                >
-                                  <div className="text-[10px] text-slate-400 font-normal uppercase">
-                                    {dayName}
-                                  </div>
-                                  <div className="text-xs text-slate-700 font-semibold">
-                                    {dayMonth}
-                                  </div>
-                                </th>
-                              );
-                            })}
-
-                            {/* Summary Columns */}
-                            <th
-                              className="px-3 py-2.5 text-center font-bold text-emerald-700 bg-emerald-50/60 border-l-2 border-slate-300 w-12 min-w-[48px]"
-                              title="Total Hadir"
-                            >
-                              H
-                            </th>
-                            <th
-                              className="px-3 py-2.5 text-center font-bold text-amber-700 bg-amber-50/60 border-l border-slate-200 w-12 min-w-[48px]"
-                              title="Total Izin"
-                            >
-                              I
-                            </th>
-                            <th
-                              className="px-3 py-2.5 text-center font-bold text-indigo-700 bg-indigo-50/60 border-l border-slate-200 w-12 min-w-[48px]"
-                              title="Total Sakit"
-                            >
-                              S
-                            </th>
-                            <th
-                              className="px-3 py-2.5 text-center font-bold text-rose-700 bg-rose-50/60 border-l border-slate-200 w-12 min-w-[48px]"
-                              title="Total Alfa"
-                            >
-                              A
-                            </th>
-                            <th
-                              className="px-3.5 py-2.5 text-center font-bold text-slate-700 bg-slate-100/80 border-l border-slate-200 min-w-[76px]"
-                              title="Persentase Kehadiran"
-                            >
-                              % Hadir
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 text-xs">
-                          {historyData.records.map((siswa, index) => {
-                            const counts = historyData.dates.reduce(
-                              (acc, d) => {
-                                const st = siswa.history[d];
-                                if (st === "Hadir") acc.h++;
-                                else if (st === "Izin") acc.i++;
-                                else if (st === "Sakit") acc.s++;
-                                else if (st === "Alfa") acc.a++;
-                                return acc;
-                              },
-                              { h: 0, i: 0, s: 0, a: 0 }
-                            );
-                            const totalM =
-                              counts.h + counts.i + counts.s + counts.a;
-                            const pct =
-                              totalM > 0
-                                ? Math.round((counts.h / totalM) * 100)
-                                : 0;
-                            const pctBadgeClass =
-                              pct >= 85
-                                ? "bg-emerald-50 group-hover/matrix:bg-emerald-500/20 text-emerald-700 group-hover/matrix:text-emerald-300 border-emerald-200 group-hover/matrix:border-emerald-500/30"
-                                : pct >= 70
-                                  ? "bg-amber-50 group-hover/matrix:bg-amber-500/20 text-amber-700 group-hover/matrix:text-amber-300 border-amber-200 group-hover/matrix:border-amber-500/30"
-                                  : "bg-rose-50 group-hover/matrix:bg-rose-500/20 text-rose-700 group-hover/matrix:text-rose-300 border-rose-200 group-hover/matrix:border-rose-500/30";
-
-                            return (
-                              <tr
-                                key={siswa.id}
-                                className="group/matrix transition-all duration-200 hover:bg-[#091524] cursor-pointer"
-                              >
-                                {/* Sticky Left Body Cells */}
-                                <td className="sticky left-0 z-10 w-12 min-w-[48px] bg-white group-hover/matrix:bg-[#091524] px-3 py-2.5 text-slate-500 group-hover/matrix:text-slate-400 tabular-nums text-center border-r border-slate-200 group-hover/matrix:border-slate-800 font-mono transition-colors">
-                                  {index + 1}
-                                </td>
-                                <td className="sticky left-12 z-10 w-24 min-w-[96px] bg-white group-hover/matrix:bg-[#091524] px-3 py-2.5 tabular-nums text-slate-600 group-hover/matrix:text-slate-400 text-center border-r border-slate-200 group-hover/matrix:border-slate-800 font-mono transition-colors">
-                                  {siswa.nis}
-                                </td>
-                                <td className="sticky left-[144px] z-10 min-w-[200px] bg-white group-hover/matrix:bg-[#091524] px-4 py-2.5 font-semibold text-slate-800 group-hover/matrix:text-white border-r-2 border-slate-300 group-hover/matrix:border-slate-700 shadow-[4px_0_8px_-3px_rgba(0,0,0,0.06)] transition-colors">
-                                  {siswa.nama}
-                                </td>
-
-                                {/* Visible Date Badges */}
-                                {visibleDates.map((date) => {
-                                  const status = siswa.history[date];
-                                  const pillStyle =
-                                    statusHistoryBadge[status] ||
-                                    "bg-slate-50 text-slate-400 border-slate-200 group-hover/matrix:bg-slate-900 group-hover/matrix:border-slate-700";
-                                  const shortCode =
-                                    status === "Hadir"
-                                      ? "H"
-                                      : status === "Izin"
-                                        ? "I"
-                                        : status === "Sakit"
-                                          ? "S"
-                                          : status === "Alfa"
-                                            ? "A"
-                                            : "-";
-                                  return (
-                                    <td
-                                      key={date}
-                                      className="px-2.5 py-2 text-center border-r border-slate-100 group-hover/matrix:border-slate-800/80 transition-colors"
-                                    >
-                                      <span
-                                        className={`inline-flex h-6 w-6 items-center justify-center rounded-md border text-xs font-bold transition-colors ${pillStyle}`}
-                                      >
-                                        {shortCode}
-                                      </span>
-                                    </td>
-                                  );
-                                })}
-
-                                {/* Summary Columns Data */}
-                                <td className="px-3 py-2 text-center font-bold text-emerald-700 group-hover/matrix:text-emerald-400 bg-emerald-50/30 group-hover/matrix:bg-emerald-950/20 border-l-2 border-slate-300 group-hover/matrix:border-slate-700 tabular-nums transition-colors">
-                                  {counts.h}
-                                </td>
-                                <td className="px-3 py-2 text-center font-bold text-amber-700 group-hover/matrix:text-amber-400 bg-amber-50/30 group-hover/matrix:bg-amber-950/20 border-l border-slate-200 group-hover/matrix:border-slate-800 tabular-nums transition-colors">
-                                  {counts.i}
-                                </td>
-                                <td className="px-3 py-2 text-center font-bold text-indigo-700 group-hover/matrix:text-indigo-400 bg-indigo-50/30 group-hover/matrix:bg-indigo-950/20 border-l border-slate-200 group-hover/matrix:border-slate-800 tabular-nums transition-colors">
-                                  {counts.s}
-                                </td>
-                                <td className="px-3 py-2 text-center font-bold text-rose-700 group-hover/matrix:text-rose-400 bg-rose-50/30 group-hover/matrix:bg-rose-950/20 border-l border-slate-200 group-hover/matrix:border-slate-800 tabular-nums transition-colors">
-                                  {counts.a}
-                                </td>
-                                <td className="px-3 py-2 text-center border-l border-slate-200 group-hover/matrix:border-slate-800 transition-colors">
-                                  <span
-                                    className={`inline-block px-2 py-0.5 rounded text-xs font-bold border tabular-nums transition-colors ${pctBadgeClass}`}
-                                  >
-                                    {pct}%
-                                  </span>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-
-                        {/* Footer Row */}
-                        {(() => {
-                          const grandTotals = historyData.dates.reduce(
-                            (acc, date) => {
-                              historyData.records.forEach((s) => {
-                                const st = s.history[date];
-                                if (st === "Hadir") acc.h++;
-                                else if (st === "Izin") acc.i++;
-                                else if (st === "Sakit") acc.s++;
-                                else if (st === "Alfa") acc.a++;
-                              });
-                              return acc;
-                            },
-                            { h: 0, i: 0, s: 0, a: 0 }
-                          );
-                          const grandTotalAll =
-                            grandTotals.h +
-                            grandTotals.i +
-                            grandTotals.s +
-                            grandTotals.a;
-                          const grandTotalPct =
-                            grandTotalAll > 0
-                              ? Math.round(
-                                  (grandTotals.h / grandTotalAll) * 100
-                                )
-                              : 0;
-
-                          return (
-                            <tfoot className="bg-slate-50 font-semibold text-xs border-t-2 border-slate-300">
-                              <tr>
-                                <td
-                                  colSpan={3}
-                                  className="sticky left-0 z-20 bg-slate-100 px-4 py-2.5 text-slate-700 border-r-2 border-slate-300 shadow-[4px_0_8px_-3px_rgba(0,0,0,0.06)]"
-                                >
-                                  <div className="flex items-center justify-between">
-                                    <span className="font-bold">
-                                      Total Hadir Harian
-                                    </span>
-                                    <span className="text-[11px] text-slate-500 font-normal">
-                                      ({historyData.records.length} Siswa)
-                                    </span>
-                                  </div>
-                                </td>
-
-                                {visibleDates.map((date) => {
-                                  const dailyHadir = historyData.records.filter(
-                                    (r) => r.history[date] === "Hadir"
-                                  ).length;
-                                  return (
-                                    <td
-                                      key={date}
-                                      className="px-2 py-2 text-center border-r border-slate-100"
-                                    >
-                                      <span className="inline-block px-1.5 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800">
-                                        {dailyHadir}
-                                      </span>
-                                    </td>
-                                  );
-                                })}
-
-                                <td className="px-3 py-2 text-center font-bold text-emerald-800 bg-emerald-100/70 border-l-2 border-slate-300 tabular-nums">
-                                  {grandTotals.h}
-                                </td>
-                                <td className="px-3 py-2 text-center font-bold text-amber-800 bg-amber-100/70 border-l border-slate-200 tabular-nums">
-                                  {grandTotals.i}
-                                </td>
-                                <td className="px-3 py-2 text-center font-bold text-indigo-800 bg-indigo-100/70 border-l border-slate-200 tabular-nums">
-                                  {grandTotals.s}
-                                </td>
-                                <td className="px-3 py-2 text-center font-bold text-rose-800 bg-rose-100/70 border-l border-slate-200 tabular-nums">
-                                  {grandTotals.a}
-                                </td>
-                                <td className="px-3 py-2 text-center font-bold text-slate-800 bg-slate-200/80 border-l border-slate-200 tabular-nums">
-                                  {grandTotalPct}%
-                                </td>
-                              </tr>
-                            </tfoot>
-                          );
-                        })()}
-                      </table>
-                    </div>
-                  )}
-                </div>
-              </div>
+              <AttendanceHistoryMatrix
+                selectedMapel={selectedMapel}
+                loadingHistory={loadingHistory}
+                historyData={historyData}
+                windowSize={WINDOW_SIZE}
+                viewAllDates={viewAllDates}
+                onViewAllDatesChange={setViewAllDates}
+                visibleDates={visibleDates}
+                currentStartNum={currentStartNum}
+                currentEndNum={currentEndNum}
+                totalDatesCount={totalDatesCount}
+                canPrev={canPrev}
+                canNext={canNext}
+                onPrevDates={handlePrevDates}
+                onNextDates={handleNextDates}
+                onExportMatrix={handleExportMatrix}
+                statusHistoryBadge={statusHistoryBadge}
+                titlePrefix="Tabel Riwayat Kehadiran"
+                exportButtonLabel="Ekspor Rekap Kehadiran"
+              />
             </>
           )}
         </>
       )}
-    </div>
+    </ModulePageShell>
   );
 }

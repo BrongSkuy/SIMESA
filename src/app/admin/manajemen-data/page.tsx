@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import {
-  Database,
   Download,
   Trash2,
   Loader2,
@@ -18,7 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { getTodayWIB } from "@/lib/utils";
-import { PageHeader } from "@/components/shared/page-header";
+import { ModulePageShell } from "@/components/shared/module-page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -301,18 +300,27 @@ export default function ManajemenDataPage() {
     academicYears.filter((y) => y.isActive).length === 1;
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Manajemen Data & Periode Akademik"
-        badge="Administrasi Sistem"
-        description="Kelola siklus tahun ajaran aktif, ekspor cadangan basis data Excel, dan pemeliharaan sistem"
-        icon={Database}
-      />
-
+    <ModulePageShell
+      theme="obsidian"
+      eyebrow="Administrasi Sistem | Portal Admin"
+      title="Manajemen Data & Periode Akademik"
+      description="Kelola siklus tahun ajaran aktif, ekspor cadangan basis data Excel, dan pemeliharaan sistem."
+      stats={[
+        {
+          label: "Periode Aktif",
+          value: activePeriod
+            ? `${activePeriod.tahunAjaran} (${activePeriod.semester})`
+            : "Belum diatur",
+          tone: activePeriod ? "emerald" : "amber",
+        },
+        { label: "Total Periode", value: academicYears.length },
+      ]}
+      sheetClassName="p-5 sm:p-6"
+    >
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Left Column: Academic Years Management */}
         <div className="lg:col-span-2">
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs space-y-5">
+          <div className="rounded-xl border border-slate-200/75 bg-slate-50/35 p-5 sm:p-6 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200">
               <div>
                 <CardTitle className="flex items-center gap-2 text-sm font-semibold text-slate-900">
@@ -347,7 +355,7 @@ export default function ManajemenDataPage() {
                         Periode Aktif Saat Ini
                       </p>
                       <h3 className="text-base font-bold tracking-tight text-slate-900 mt-0.5">
-                        Tahun Ajaran {activePeriod.tahunAjaran} — Semester{" "}
+                        Tahun Ajaran {activePeriod.tahunAjaran}, Semester{" "}
                         {activePeriod.semester}
                       </h3>
                     </div>
@@ -511,12 +519,12 @@ export default function ManajemenDataPage() {
             </div>
             <div>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 mb-4">
-                <ul className="text-xs text-slate-600 space-y-1.5">
-                  <li>• Master Siswa, Guru, Kelas & Mata Pelajaran</li>
-                  <li>• Riwayat Lengkap Presensi & Absensi</li>
-                  <li>• Rincian Nilai, Kategori & Bobot Kriteria SPK</li>
-                  <li>• Relasi Pengajaran & Daftar Periode Akademik</li>
-                  <li>• Peringkat Leaderboard SPK SAW (Umum & Kelas)</li>
+                <ul className="list-disc pl-4 text-xs text-slate-600 space-y-1.5">
+                  <li>Master Siswa, Guru, Kelas, dan Mata Pelajaran</li>
+                  <li>Riwayat Lengkap Presensi dan Absensi</li>
+                  <li>Rincian Nilai, Kategori, dan Bobot Kriteria SPK</li>
+                  <li>Relasi Pengajaran dan Daftar Periode Akademik</li>
+                  <li>Peringkat Leaderboard SPK SAW (Umum dan Kelas)</li>
                 </ul>
               </div>
               <Button
@@ -540,7 +548,7 @@ export default function ManajemenDataPage() {
             <div className="pb-3 border-b border-rose-200">
               <CardTitle className="flex items-center gap-2 text-sm font-semibold text-rose-900">
                 <ShieldAlert className="h-4 w-4 text-rose-600" />
-                Zona Bahaya — Reset Operasional
+                Zona Bahaya: Reset Operasional
               </CardTitle>
               <CardDescription className="text-xs text-rose-700/80 mt-0.5">
                 Bersihkan seluruh data transaksi operasional dengan tetap
@@ -896,6 +904,6 @@ export default function ManajemenDataPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </ModulePageShell>
   );
 }

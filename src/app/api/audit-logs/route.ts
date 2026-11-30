@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { parseJsonBody, auditLogPostSchema } from "@/lib/api-validation";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { getUserFullRoles } from "@/lib/rbac-server";
 import { getActivityLogs, logActivity, purgeOldAuditLogs } from "@/lib/audit-server";
-import { AUDIT_ACTIONS, AUDIT_MODULES } from "@/lib/audit";
 
 // GET /api/audit-logs — Mengambil daftar log aktivitas dengan filter dan paginasi
 // Hak akses terbatas khusus untuk: SUPERADMIN, ADMIN, dan KEPALA_SEKOLAH
@@ -68,22 +68,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
-    const { action, module: auditModule, targetId, targetName, description, details } = body;
-
-    if (!action || !auditModule || !description) {
-      return NextResponse.json(
-        { error: "Parameter action, module, dan description wajib diisi" },
-        { status: 400 }
-      );
-    }
-
-    if (!AUDIT_ACTIONS.includes(action) || !AUDIT_MODULES.includes(auditModule)) {
-      return NextResponse.json(
-        { error: "Nilai action atau module tidak valid" },
-        { status: 400 }
-      );
-    }
+    const parsed = await parseJsonBody(req, auditLogPostSchema);
+    if (!parsed.success) return parsed.response;
+    const { action, module: auditModule, targetId, targetName, description, details } =
+      parsed.data;
 
     // Mendapatkan alamat IP dari headers
     const reqHeaders = await headers();

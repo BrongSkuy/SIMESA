@@ -2,7 +2,11 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import Image from "next/image";
-import * as XLSX from "xlsx";
+import {
+  downloadStyledExcel,
+  parseExcelSheetSmart,
+  statusBadgeCellStyle,
+} from "@/lib/excel-styled";
 import {
   Users,
   Plus,
@@ -19,7 +23,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { toast } from "sonner";
-import { PageHeader } from "@/components/shared/page-header";
+import { ModulePageShell } from "@/components/shared/module-page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { compressImage } from "@/lib/image-compress";
@@ -289,49 +293,211 @@ export default function AdminSiswaPage() {
     }
   };
 
-  const handleDownloadTemplate = () => {
+  const handleDownloadTemplate = async () => {
+    const classNames = classes.map((c) => c.namaKelas).filter(Boolean);
+    const defaultKelas = classNames[0] || "X-A";
     const templateData = [
       {
         NIS: "2024001",
         NamaLengkap: "Contoh Nama Siswa",
-        Kelas: "X-A",
+        Kelas: defaultKelas,
         Angkatan: "2024",
         JenisKelamin: "L",
       },
     ];
-    const ws = XLSX.utils.json_to_sheet(templateData);
-    ws["!cols"] = [
-      { wch: 12 },
-      { wch: 25 },
-      { wch: 10 },
-      { wch: 10 },
-      { wch: 14 },
-    ];
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Data Siswa");
-    XLSX.writeFile(wb, "template_data_siswa.xlsx");
-    toast.success("Template berhasil diunduh!");
+    try {
+      await downloadStyledExcel(
+        "template_data_siswa.xlsx",
+        [
+          {
+            name: "Data Siswa",
+            title: "Template Impor Data Siswa Baru",
+            theme: "navy",
+            metadata: [
+              { label: "Total Kelas Terdaftar", value: `${classNames.length} Kelas` },
+              { label: "Format", value: "Isi mulai baris 6 (hapus/timpa baris contoh)" },
+            ],
+            columns: [
+              {
+                key: "NIS",
+                header: "NIS",
+                minWidth: 16,
+                align: "center",
+                numFmt: "@",
+                isInputColumn: true,
+              },
+              {
+                key: "NamaLengkap",
+                header: "NamaLengkap",
+                minWidth: 28,
+                align: "left",
+                isInputColumn: true,
+              },
+              {
+                key: "Kelas",
+                header: "Kelas",
+                minWidth: 14,
+                align: "center",
+                isInputColumn: true,
+                ...(classNames.length > 0
+                  ? {
+                      validation: {
+                        type: "list" as const,
+                        options: classNames,
+                        promptTitle: "Pilih Kelas",
+                        prompt: "Pilih kelas yang sudah terdaftar di SIMESA.",
+                        errorTitle: "Kelas Tidak Terdaftar",
+                        error: "Gunakan nama kelas yang terdaftar di sistem.",
+                      },
+                    }
+                  : {}),
+              },
+              {
+                key: "Angkatan",
+                header: "Angkatan",
+                minWidth: 14,
+                align: "center",
+                numFmt: "@",
+                isInputColumn: true,
+              },
+              {
+                key: "JenisKelamin",
+                header: "JenisKelamin",
+                minWidth: 16,
+                align: "center",
+                isInputColumn: true,
+                validation: {
+                  type: "list",
+                  options: ["L", "P"],
+                  promptTitle: "Jenis Kelamin",
+                  prompt: "Pilih L (Laki-laki) atau P (Perempuan).",
+                  errorTitle: "Format Salah",
+                  error: "Gunakan L untuk Laki-laki atau P untuk Perempuan.",
+                },
+              },
+            ],
+            rows: templateData,
+            extraInputRows: 25,
+            footerNote:
+              "Timpa baris contoh di baris 6 dengan data siswa sebenarnya. Jangan mengubah nama header pada baris 5.",
+          },
+        ],
+        {
+          title: "Panduan Pengisian Template Data Siswa",
+          theme: "navy",
+          steps: [
+            "Buka sheet 'Data Siswa' lalu ganti baris contoh (baris 6) dengan data siswa sebenarnya.",
+            "Tambahkan siswa baru pada baris kuning yang sudah disiapkan di bawahnya.",
+            "Gunakan dropdown Excel pada kolom 'Kelas' dan 'JenisKelamin' agar tidak terjadi salah ketik.",
+            "Simpan berkas (.xlsx), lalu unggah melalui tombol 'Impor Excel' di halaman Data Siswa.",
+          ],
+          columnsGuide: [
+            {
+              kolom: "NIS",
+              aturan: "Nomor Induk Siswa unik (wajib diisi, tidak boleh duplikat).",
+              contoh: "2024001",
+            },
+            {
+              kolom: "NamaLengkap",
+              aturan: "Nama lengkap peserta didik.",
+              contoh: "Putri Ayu Wulandari",
+            },
+            {
+              kolom: "Kelas",
+              aturan: "Nama kelas aktif sesuai Data Kelas SIMESA.",
+              contoh: defaultKelas,
+            },
+            {
+              kolom: "Angkatan",
+              aturan: "Tahun masuk siswa (4 digit).",
+              contoh: "2024",
+            },
+            {
+              kolom: "JenisKelamin",
+              aturan: "Wajib 'L' (Laki-laki) atau 'P' (Perempuan).",
+              contoh: "L",
+            },
+          ],
+        }
+      );
+      toast.success("Template berhasil diunduh!");
+    } catch {
+      toast.error("Gagal mengunduh template data siswa");
+    }
   };
 
-  const handleExportData = () => {
+  const handleExportData = async () => {
     if (filtered.length === 0) {
       toast.error("Tidak ada data siswa untuk diekspor");
       return;
     }
-    const templateData = filtered.map((s, i) => ({
+    const exportRows = filtered.map((s, i) => ({
       No: i + 1,
       NIS: s.nis,
-      "Nama Lengkap": s.namaLengkap,
+      NamaLengkap: s.namaLengkap,
       Kelas: s.kelas,
       Angkatan: s.angkatan,
-      "Jenis Kelamin": s.jenisKelamin,
+      JenisKelamin: s.jenisKelamin,
       Status: s.status,
     }));
-    const ws = XLSX.utils.json_to_sheet(templateData);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Data Siswa");
-    XLSX.writeFile(wb, `Data_Siswa_Export.xlsx`);
-    toast.success("Data siswa berhasil diekspor!");
+    try {
+      await downloadStyledExcel("Data_Siswa_Export.xlsx", [
+        {
+          name: "Data Siswa",
+          title: "Daftar Data Siswa Aktif",
+          theme: "navy",
+          landscape: true,
+          metadata: [
+            {
+              label: "Filter Kelas",
+              value: filterKelas === "all" ? "Semua Kelas" : `Kelas ${filterKelas}`,
+            },
+            { label: "Total Siswa", value: `${filtered.length} Siswa` },
+          ],
+          columns: [
+            { key: "No", header: "No", width: 6, align: "center" },
+            {
+              key: "NIS",
+              header: "NIS",
+              minWidth: 14,
+              align: "center",
+              numFmt: "@",
+            },
+            {
+              key: "NamaLengkap",
+              header: "Nama Lengkap",
+              minWidth: 28,
+              align: "left",
+            },
+            { key: "Kelas", header: "Kelas", width: 12, align: "center" },
+            {
+              key: "Angkatan",
+              header: "Angkatan",
+              width: 12,
+              align: "center",
+              numFmt: "@",
+            },
+            {
+              key: "JenisKelamin",
+              header: "Jenis Kelamin",
+              width: 15,
+              align: "center",
+            },
+            {
+              key: "Status",
+              header: "Status",
+              width: 14,
+              align: "center",
+              semanticStyle: statusBadgeCellStyle,
+            },
+          ],
+          rows: exportRows,
+        },
+      ]);
+      toast.success("Data siswa berhasil diekspor!");
+    } catch {
+      toast.error("Gagal mengekspor data siswa");
+    }
   };
 
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -340,9 +506,16 @@ export default function AdminSiswaPage() {
     setImporting(true);
     try {
       const data = await file.arrayBuffer();
-      const workbook = XLSX.read(data);
-      const sheet = workbook.Sheets[workbook.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json<Record<string, string>>(sheet);
+      const rows = parseExcelSheetSmart(data, {
+        expectedHeaders: [
+          "NIS",
+          "NamaLengkap",
+          "Nama Lengkap",
+          "Kelas",
+          "Angkatan",
+          "JenisKelamin",
+        ],
+      });
 
       if (rows.length === 0) {
         toast.error("File kosong atau format tidak sesuai");
@@ -395,64 +568,105 @@ export default function AdminSiswaPage() {
 
   if (loading) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-7 w-7 animate-spin text-blue-600" />
-      </div>
+      <ModulePageShell
+        title="Data Siswa"
+        eyebrow="Data Master | Portal Admin"
+        description="Profil lengkap, biodata, NIS, dan alokasi kelas seluruh siswa."
+        icon={Users}
+        theme="navy"
+        stats={[
+          { label: "Total Siswa", value: "...", sublabel: "Terdaftar di sistem" },
+          { label: "Siswa Aktif", value: "...", sublabel: "Status aktif belajar", tone: "emerald" },
+          { label: "Total Kelas", value: "...", sublabel: "Rombel tersedia", tone: "blue" },
+        ]}
+        sheetClassName="p-8"
+      >
+        <div className="flex flex-col items-center justify-center py-20 gap-2.5 text-slate-500">
+          <Loader2 className="h-7 w-7 animate-spin text-blue-600" />
+          <p className="text-xs font-medium">Memuat data siswa...</p>
+        </div>
+      </ModulePageShell>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Data Siswa"
-        badge={`${students.length} Terdaftar`}
-        description="Profil lengkap, biodata, NIS, dan alokasi kelas seluruh siswa."
-        icon={Users}
-      >
-        <Button variant="outline" size="sm" onClick={handleDownloadTemplate}>
-          <Download className="h-3.5 w-3.5 text-slate-500" />
-          Template
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => importRef.current?.click()}
-          disabled={importing}
-        >
-          {importing ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Upload className="h-3.5 w-3.5 text-blue-600" />
-          )}
-          Import Excel
-        </Button>
-        <Button variant="outline" size="sm" onClick={handleExportData}>
-          <Download className="h-3.5 w-3.5 text-emerald-600" />
-          Export Data
-        </Button>
-        <input
-          ref={importRef}
-          type="file"
-          accept=".xlsx,.xls"
-          className="hidden"
-          onChange={handleImport}
-        />
-
-        <Dialog
-          open={dialogOpen}
-          onOpenChange={(open) => {
-            setDialogOpen(open);
-            if (!open) resetForm();
-          }}
-        >
-          <DialogTrigger
-            render={
-              <Button size="sm">
-                <Plus className="h-3.5 w-3.5" />
-                Tambah Siswa
-              </Button>
-            }
+    <ModulePageShell
+      title="Data Siswa"
+      eyebrow="Data Master | Portal Admin"
+      description="Profil lengkap, biodata, NIS, dan alokasi kelas seluruh siswa."
+      icon={Users}
+      theme="navy"
+      stats={[
+        {
+          label: "Total Siswa",
+          value: students.length,
+          sublabel: "Terdaftar di sistem",
+          onClick: () => {
+            setFilterKelas("all");
+            setSearch("");
+          },
+          active: filterKelas === "all" && !search,
+        },
+        {
+          label: "Siswa Aktif",
+          value: students.filter((s) => s.status === "aktif").length,
+          sublabel: "Status aktif belajar",
+          tone: "emerald",
+        },
+        {
+          label: "Total Kelas",
+          value: classes.length,
+          sublabel: "Rombel tersedia",
+          tone: "blue",
+        },
+      ]}
+      sheetClassName="p-5 sm:p-6 space-y-5"
+      actions={
+        <>
+          <Button variant="outline" size="sm" onClick={handleDownloadTemplate}>
+            <Download className="h-3.5 w-3.5" />
+            Template
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => importRef.current?.click()}
+            disabled={importing}
+          >
+            {importing ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Upload className="h-3.5 w-3.5" />
+            )}
+            Import Excel
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleExportData}>
+            <Download className="h-3.5 w-3.5" />
+            Export Data
+          </Button>
+          <input
+            ref={importRef}
+            type="file"
+            accept=".xlsx,.xls"
+            className="hidden"
+            onChange={handleImport}
           />
+
+          <Dialog
+            open={dialogOpen}
+            onOpenChange={(open) => {
+              setDialogOpen(open);
+              if (!open) resetForm();
+            }}
+          >
+            <DialogTrigger
+              render={
+                <Button size="sm">
+                  <Plus className="h-3.5 w-3.5" />
+                  Tambah Siswa
+                </Button>
+              }
+            />
           <DialogContent className="max-w-lg rounded-lg border-slate-200">
             <DialogHeader>
               <DialogTitle className="text-base font-bold text-slate-900">
@@ -793,10 +1007,12 @@ export default function AdminSiswaPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-      </PageHeader>
+        </>
+      }
+    >
 
       {/* Enterprise Filter Toolbar */}
-      <div className="py-3.5 border-y border-slate-200 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="pb-3.5 border-b border-slate-200 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1 max-w-md">
           <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
           <Input
@@ -862,14 +1078,14 @@ export default function AdminSiswaPage() {
                 paginatedStudents.map((siswa, i) => (
                   <TableRow
                     key={siswa.id}
-                    className="group/row transition-all duration-200 hover:bg-[#091524] hover:shadow-md cursor-pointer border-b border-slate-100 last:border-0"
+                    className="group/row transition-colors duration-200 hover:bg-slate-50/90 border-b border-slate-100 last:border-0"
                   >
-                    <TableCell className="text-center font-mono text-slate-400 group-hover/row:text-slate-500">
+                    <TableCell className="text-center font-mono text-slate-400 ">
                       {(safePage - 1) * ITEMS_PER_PAGE + i + 1}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-md bg-slate-100 group-hover/row:bg-slate-800 text-slate-700 group-hover/row:text-slate-200 font-semibold flex items-center justify-center text-xs border border-slate-200 group-hover/row:border-slate-700 shrink-0 overflow-hidden transition-colors">
+                        <div className="w-8 h-8 rounded-md bg-slate-100 text-slate-700 font-semibold flex items-center justify-center text-xs border border-slate-200 shrink-0 overflow-hidden transition-colors">
                           {siswa.foto ? (
                             <Image
                               src={siswa.foto}
@@ -884,29 +1100,29 @@ export default function AdminSiswaPage() {
                           )}
                         </div>
                         <div>
-                          <div className="font-semibold text-slate-900 group-hover/row:text-white transition-colors">
+                          <div className="font-semibold text-slate-900 transition-colors">
                             {siswa.namaLengkap}
                           </div>
-                          <div className="text-xs text-slate-500 group-hover/row:text-slate-400 tabular-nums transition-colors">
+                          <div className="text-xs text-slate-500 tabular-nums transition-colors">
                             NIS: {siswa.nis}
                           </div>
                         </div>
                       </div>
                     </TableCell>
                     <TableCell>
-                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 group-hover/row:bg-slate-800 text-slate-700 group-hover/row:text-slate-200 border border-slate-200 group-hover/row:border-slate-700 transition-colors">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 transition-colors">
                         {siswa.kelas}
                       </span>
                     </TableCell>
-                    <TableCell className="tabular-nums text-slate-600 group-hover/row:text-slate-300 transition-colors">
+                    <TableCell className="tabular-nums text-slate-600 transition-colors">
                       {siswa.angkatan}
                     </TableCell>
                     <TableCell>
                       <span
                         className={
                           siswa.jenisKelamin === "L"
-                            ? "inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-50 group-hover/row:bg-blue-500/15 text-blue-700 group-hover/row:text-blue-300 border border-blue-200 group-hover/row:border-blue-500/30 transition-colors"
-                            : "inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-indigo-50 group-hover/row:bg-indigo-500/15 text-indigo-700 group-hover/row:text-indigo-300 border border-indigo-200 group-hover/row:border-indigo-500/30 transition-colors"
+                            ? "inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 transition-colors"
+                            : "inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200 transition-colors"
                         }
                       >
                         {siswa.jenisKelamin === "L" ? "Laki-laki" : "Perempuan"}
@@ -916,8 +1132,8 @@ export default function AdminSiswaPage() {
                       <span
                         className={
                           siswa.status === "aktif"
-                            ? "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium bg-emerald-50 group-hover/row:bg-emerald-500/15 text-emerald-700 group-hover/row:text-emerald-300 border border-emerald-200 group-hover/row:border-emerald-500/30 transition-colors"
-                            : "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 group-hover/row:bg-slate-800 text-slate-600 group-hover/row:text-slate-400 border border-slate-200 group-hover/row:border-slate-700 transition-colors"
+                            ? "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 transition-colors"
+                            : "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200 transition-colors"
                         }
                       >
                         <span
@@ -936,7 +1152,7 @@ export default function AdminSiswaPage() {
                           type="button"
                           aria-label={`Edit ${siswa.namaLengkap}`}
                           onClick={() => openEdit(siswa)}
-                          className="inline-flex items-center justify-center h-7.5 w-7.5 rounded-md text-slate-600 group-hover/row:text-slate-300 hover:text-blue-400 hover:bg-slate-800 border border-transparent transition-colors cursor-pointer"
+                          className="inline-flex items-center justify-center h-7.5 w-7.5 rounded-md text-slate-600 hover:text-blue-600 hover:bg-blue-50 border border-transparent transition-colors cursor-pointer"
                         >
                           <Edit className="h-3.5 w-3.5" />
                         </button>
@@ -944,7 +1160,7 @@ export default function AdminSiswaPage() {
                           type="button"
                           aria-label={`Hapus ${siswa.namaLengkap}`}
                           onClick={() => setDeleteTarget(siswa)}
-                          className="inline-flex items-center justify-center h-7.5 w-7.5 rounded-md text-slate-500 group-hover/row:text-slate-400 hover:text-rose-400 hover:bg-slate-800 border border-transparent transition-colors cursor-pointer"
+                          className="inline-flex items-center justify-center h-7.5 w-7.5 rounded-md text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-transparent transition-colors cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -1137,6 +1353,6 @@ export default function AdminSiswaPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </ModulePageShell>
   );
 }

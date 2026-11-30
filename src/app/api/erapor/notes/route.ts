@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { parseJsonBody, eraporNotePostSchema } from "@/lib/api-validation";
 import { db } from "@/db";
-import { studentReportNotes, academicYears, students } from "@/db/schema";
+import { studentReportNotes, academicYears, students, spkScores } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
@@ -70,21 +71,16 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = await request.json();
-    const studentId = body.studentId?.trim();
-    let periode = body.periode?.trim();
-    const catatanWaliKelas = body.catatanWaliKelas?.trim() || null;
-    const ekskulNama = body.ekskulNama?.trim() || null;
-    const ekskulNilai = body.ekskulNilai?.trim() || null;
-    const ekskulKeterangan = body.ekskulKeterangan?.trim() || null;
+    const parsed = await parseJsonBody(request, eraporNotePostSchema);
+    if (!parsed.success) return parsed.response;
+    const body = parsed.data;
+    const studentId = body.studentId;
+    let periode = body.periode;
+    const catatanWaliKelas = body.catatanWaliKelas || null;
+    const ekskulNama = body.ekskulNama || null;
+    const ekskulNilai = body.ekskulNilai || null;
+    const ekskulKeterangan = body.ekskulKeterangan || null;
     const statusRapor = (body.statusRapor || "Draf") as "Draf" | "Disahkan" | "Diterbitkan";
-
-    if (!studentId) {
-      return NextResponse.json(
-        { error: "ID Siswa wajib diisi" },
-        { status: 400 }
-      );
-    }
 
     const [existingStudent] = await db
       .select({ id: students.id })
@@ -105,6 +101,33 @@ export async function POST(request: NextRequest) {
       periode = activeYear
         ? `${activeYear.tahunAjaran}-${activeYear.semester}`
         : DEFAULT_PERIODE;
+    }
+
+    // Validasi: jangan izinkan menerbitkan rapor bila belum ada nilai mapel sama sekali
+    if (statusRapor === "Diterbitkan") {
+      const studentScores = await db
+        .select({ mapel: spkScores.mapel })
+        .from(spkScores)
+        .where(
+          and(
+            eq(spkScores.studentId, studentId),
+            eq(spkScores.periode, periode)
+          )
+        )
+        .all();
+
+      const hasMapelScore = studentScores.some(
+        (s) => s.mapel && s.mapel !== "Umum"
+      );
+      if (!hasMapelScore) {
+        return NextResponse.json(
+          {
+            error:
+              "Rapor belum dapat diterbitkan karena siswa belum memiliki nilai mata pelajaran pada periode ini.",
+          },
+          { status: 400 }
+        );
+      }
     }
 
     const existing = await db

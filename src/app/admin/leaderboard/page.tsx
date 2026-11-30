@@ -17,8 +17,13 @@ import {
   Printer,
 } from "lucide-react";
 import { toast } from "sonner";
-import * as XLSX from "xlsx";
-import { PageHeader } from "@/components/shared/page-header";
+import {
+  downloadStyledExcel,
+  podiumRowStyle,
+  scoreCellStyle,
+} from "@/lib/excel-styled";
+import { ModulePageShell } from "@/components/shared/module-page-shell";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import LeaderboardCard, {
   LeaderboardPagination,
   LEADERBOARD_ITEMS_PER_PAGE,
@@ -47,6 +52,15 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
 interface SpkResult {
   studentId: string;
@@ -86,7 +100,7 @@ function RankBadge({ rank }: { rank: number }) {
     return (
       <span
         title="Juara 1 (Emas)"
-        className="relative inline-flex items-center justify-center w-7 h-7 rounded-full bg-gradient-to-b from-amber-300 via-amber-400 to-amber-600 text-white font-black text-xs shadow-[0_0_12px_rgba(245,158,11,0.45)] ring-2 ring-amber-300"
+        className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-500 text-white font-bold text-xs shadow-2xs ring-2 ring-amber-200"
       >
         1
       </span>
@@ -96,7 +110,7 @@ function RankBadge({ rank }: { rank: number }) {
     return (
       <span
         title="Juara 2 (Perak)"
-        className="relative inline-flex items-center justify-center w-7 h-7 rounded-full bg-gradient-to-b from-slate-200 via-slate-300 to-slate-500 text-white font-bold text-xs shadow-xs ring-2 ring-slate-300"
+        className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-400 text-white font-bold text-xs shadow-2xs ring-2 ring-slate-200"
       >
         2
       </span>
@@ -106,14 +120,14 @@ function RankBadge({ rank }: { rank: number }) {
     return (
       <span
         title="Juara 3 (Perunggu)"
-        className="relative inline-flex items-center justify-center w-7 h-7 rounded-full bg-gradient-to-b from-amber-600 via-amber-700 to-amber-900 text-white font-bold text-xs shadow-xs ring-2 ring-amber-400/80"
+        className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-700 text-white font-bold text-xs shadow-2xs ring-2 ring-amber-200/80"
       >
         3
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-100 group-hover/row:bg-slate-800 text-slate-600 group-hover/row:text-slate-300 font-semibold text-xs border border-slate-200/80 group-hover/row:border-slate-700 transition-colors">
+    <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-100 text-slate-600 font-semibold text-xs border border-slate-200/80">
       {rank}
     </span>
   );
@@ -124,20 +138,20 @@ function getPredikatBadge(rawScore: number) {
     return {
       label: "Sangat Baik",
       className:
-        "bg-emerald-50 group-hover/row:bg-emerald-500/15 text-emerald-700 group-hover/row:text-emerald-300 border-emerald-200 group-hover/row:border-emerald-500/30",
+        "bg-emerald-50 text-emerald-700 border-emerald-200",
     };
   }
   if (rawScore >= 0.8) {
     return {
       label: "Baik",
       className:
-        "bg-blue-50 group-hover/row:bg-blue-500/15 text-blue-700 group-hover/row:text-blue-300 border-blue-200 group-hover/row:border-blue-500/30",
+        "bg-blue-50 text-blue-700 border-blue-200",
     };
   }
   return {
     label: "Cukup",
     className:
-      "bg-slate-100 group-hover/row:bg-slate-800 text-slate-700 group-hover/row:text-slate-300 border-slate-200 group-hover/row:border-slate-700",
+      "bg-slate-100 text-slate-700 border-slate-200",
   };
 }
 
@@ -161,6 +175,11 @@ export default function AdminLeaderboardPage() {
   const [showMissingDialog, setShowMissingDialog] = useState(false);
 
   const [archives, setArchives] = useState<ArchiveRow[]>([]);
+  const [deleteArchiveTarget, setDeleteArchiveTarget] = useState<{
+    id: string;
+    namaFile: string;
+  } | null>(null);
+  const [deletingArchive, setDeletingArchive] = useState(false);
   const archiveRef = useRef<HTMLInputElement>(null);
 
   const fetchArchives = async () => {
@@ -268,20 +287,77 @@ export default function AdminLeaderboardPage() {
     }
   };
 
-  const handleExport = () => {
+  const handleExport = async () => {
     if (data.length === 0) return;
-    const templateData = data.map((d) => ({
+    const rows = data.map((d) => ({
       Rank: d.rank,
       NIS: d.nis,
       NamaSiswa: d.namaLengkap,
       Kelas: d.kelas,
-      SkorSPK_Persen: d.persentase,
-      RawScore: d.rawScore,
+      SkorSPK_Persen: `${d.persentase}%`,
+      RawScore: Number(d.rawScore.toFixed(4)),
     }));
-    const ws = XLSX.utils.json_to_sheet(templateData);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Leaderboard " + activeTab);
-    XLSX.writeFile(wb, `Leaderboard_${activeTab}_SPK.xlsx`);
+    try {
+      await downloadStyledExcel(`Leaderboard_${activeTab}_SPK.xlsx`, [
+        {
+          name: `Leaderboard ${activeTab}`,
+          title:
+            activeTab === "umum"
+              ? "Peringkat Umum Siswa Berprestasi (SPK SAW)"
+              : `Peringkat Siswa Berprestasi Kelas ${activeTab}`,
+          theme: "royal",
+          metadata: [
+            {
+              label: "Periode",
+              value: publishStatus?.periode || "Semester Aktif",
+            },
+            {
+              label: "Cakupan",
+              value: activeTab === "umum" ? "Seluruh Kelas" : `Kelas ${activeTab}`,
+            },
+            { label: "Total Peserta", value: `${data.length} Siswa` },
+          ],
+          columns: [
+            { key: "Rank", header: "Peringkat", width: 12, align: "center" },
+            {
+              key: "NIS",
+              header: "NIS",
+              minWidth: 14,
+              align: "center",
+              numFmt: "@",
+            },
+            {
+              key: "NamaSiswa",
+              header: "Nama Lengkap Siswa",
+              minWidth: 28,
+              align: "left",
+            },
+            { key: "Kelas", header: "Kelas", width: 12, align: "center" },
+            {
+              key: "SkorSPK_Persen",
+              header: "Skor Prestasi (%)",
+              width: 18,
+              align: "center",
+              semanticStyle: scoreCellStyle,
+            },
+            {
+              key: "RawScore",
+              header: "Skor SAW",
+              width: 14,
+              align: "center",
+              numFmt: "0.0000",
+            },
+          ],
+          rows,
+          rowStyle: (row) => podiumRowStyle(row.Rank),
+          footerNote:
+            "Baris berwarna emas, perak, dan perunggu menandakan Peringkat 1, 2, dan 3 berdasarkan perhitungan SPK SAW.",
+        },
+      ]);
+      toast.success("Data leaderboard berhasil diekspor!");
+    } catch {
+      toast.error("Gagal mengekspor data leaderboard");
+    }
   };
 
   const handleExportPDF = () => {
@@ -289,66 +365,73 @@ export default function AdminLeaderboardPage() {
   };
 
   // Ekspor daftar penilaian kosong ke Excel (.xlsx) dengan kop formal
-  const handleExportMissingExcel = () => {
+  const handleExportMissingExcel = async () => {
     if (!validation?.missing || validation.missing.length === 0) {
       toast.error("Tidak ada data penilaian kosong untuk diunduh.");
       return;
     }
 
     const periode = publishStatus?.periode || "Semester Aktif";
-    const exportTime = new Date().toLocaleString("id-ID", {
-      dateStyle: "full",
-      timeStyle: "short",
-    });
-
-    // Susun data tabel dengan kop formal
-    const sheetData: (string | number)[][] = [
-      ["DAFTAR PENILAIAN BELUM LENGKAP (SPK SAW)"],
-      ["SMK PENERBANGAN DIRGANTARA — SIMESA"],
-      [`Periode / Semester: ${periode}`],
-      [`Waktu Ekspor: ${exportTime} WIB`],
-      [
-        "Catatan: Mohon Bapak/Ibu Guru pengajar atau Wali Kelas melengkapi item penilaian berikut sebelum perilisan leaderboard resmi.",
-      ],
-      [], // Baris kosong pemisah
-      [
-        "No",
-        "Siswa / Cakupan",
-        "Kelas",
-        "Kriteria / Mata Pelajaran",
-        "Status / Penyebab",
-      ],
-    ];
-
-    validation.missing.forEach((item, index) => {
-      sheetData.push([
-        index + 1,
-        item.studentName,
-        item.kelas,
-        item.criteriaName,
-        item.reason,
-      ]);
-    });
-
-    const worksheet = XLSX.utils.aoa_to_sheet(sheetData);
-
-    // Set lebar kolom yang proporsional
-    worksheet["!cols"] = [
-      { wch: 6 },  // No
-      { wch: 28 }, // Siswa
-      { wch: 14 }, // Kelas
-      { wch: 38 }, // Kriteria / Mata Pelajaran
-      { wch: 35 }, // Status / Penyebab
-    ];
-
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Penilaian Kosong");
-
     const safePeriode = periode.replace(/[/\\?%*:|"<> ]/g, "_");
     const fileName = `Daftar_Penilaian_Kosong_SMK_Dirgantara_${safePeriode}.xlsx`;
 
-    XLSX.writeFile(workbook, fileName);
-    toast.success("Berhasil mengunduh daftar penilaian kosong (.xlsx)!");
+    try {
+      await downloadStyledExcel(fileName, [
+        {
+          name: "Penilaian Kosong",
+          title: "Daftar Penilaian Belum Lengkap (SPK SAW)",
+          theme: "royal",
+          landscape: true,
+          metadata: [
+            { label: "Periode Semester", value: periode },
+            {
+              label: "Total Belum Lengkap",
+              value: `${validation.missing.length} Item`,
+            },
+          ],
+          columns: [
+            { key: "No", header: "No", width: 6, align: "center" },
+            {
+              key: "Siswa",
+              header: "Siswa / Cakupan",
+              minWidth: 28,
+              align: "left",
+            },
+            { key: "Kelas", header: "Kelas", width: 13, align: "center" },
+            {
+              key: "Kriteria",
+              header: "Kriteria / Mata Pelajaran",
+              minWidth: 34,
+              align: "left",
+              wrapText: true,
+            },
+            {
+              key: "Status",
+              header: "Status & Penyebab",
+              minWidth: 34,
+              align: "left",
+              wrapText: true,
+              semanticStyle: () => ({
+                fillArgb: "FFFFF7ED",
+                fontArgb: "FF9A3412",
+              }),
+            },
+          ],
+          rows: validation.missing.map((item, index) => ({
+            No: index + 1,
+            Siswa: item.studentName,
+            Kelas: item.kelas,
+            Kriteria: item.criteriaName,
+            Status: item.reason,
+          })),
+          footerNote:
+            "Mohon Bapak/Ibu Guru pengajar atau Wali Kelas melengkapi item penilaian di atas sebelum perilisan leaderboard resmi.",
+        },
+      ]);
+      toast.success("Berhasil mengunduh daftar penilaian kosong (.xlsx)!");
+    } catch {
+      toast.error("Gagal mengunduh daftar penilaian kosong");
+    }
   };
 
   const handleUploadArsip = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -387,23 +470,34 @@ export default function AdminLeaderboardPage() {
     if (archiveRef.current) archiveRef.current.value = "";
   };
 
-  const handleDeleteArsip = async (id: string, namaFile: string) => {
-    if (!confirm("Apakah Anda yakin ingin menghapus arsip " + namaFile + "?")) {
-      return;
-    }
+  const handleDeleteArsip = (id: string, namaFile: string) => {
+    setDeleteArchiveTarget({ id, namaFile });
+  };
+
+  const executeDeleteArsip = async () => {
+    if (!deleteArchiveTarget) return;
+    setDeletingArchive(true);
     try {
-      const r = await fetch(`/api/spk/archives?id=${encodeURIComponent(id)}`, {
-        method: "DELETE",
-      });
+      const r = await fetch(
+        `/api/spk/archives?id=${encodeURIComponent(deleteArchiveTarget.id)}`,
+        {
+          method: "DELETE",
+        }
+      );
       if (!r.ok) {
         const res = await r.json().catch(() => ({}));
         toast.error(res.error || "Gagal menghapus arsip.");
         return;
       }
-      setArchives((prev) => prev.filter((arc) => arc.id !== id));
+      setArchives((prev) =>
+        prev.filter((arc) => arc.id !== deleteArchiveTarget.id)
+      );
+      setDeleteArchiveTarget(null);
       toast.success("Arsip berhasil dihapus dari database.");
     } catch {
       toast.error("Terjadi kesalahan saat menghapus arsip.");
+    } finally {
+      setDeletingArchive(false);
     }
   };
 
@@ -426,41 +520,102 @@ export default function AdminLeaderboardPage() {
   const hasMissing = validation ? !validation.isValid : false;
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Peringkat Leaderboard & Arsip SPK"
-        badge="SPK SAW"
-        description="Pemeringkatan siswa berprestasi berbasis Simple Additive Weighting (SAW) dan manajemen publikasi semester"
-        icon={Trophy}
-      >
-        <Button
-          variant="outline"
-          size="sm"
-          className="gap-1.5 hide-on-print"
-          onClick={handleExport}
-          disabled={data.length === 0}
-        >
-          <Download className="h-3.5 w-3.5 text-slate-500" /> Ekspor Excel
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="gap-1.5 hide-on-print"
-          onClick={handleExportPDF}
-          disabled={data.length === 0}
-        >
-          <Printer className="h-3.5 w-3.5 text-slate-500" /> Cetak / PDF
-        </Button>
-      </PageHeader>
+    <ModulePageShell
+      title="Peringkat Leaderboard & Arsip SPK"
+      eyebrow="SPK SAW | Portal Admin"
+      description="Pemeringkatan siswa berprestasi berbasis Simple Additive Weighting (SAW) dan manajemen publikasi semester."
+      icon={Trophy}
+      theme="royal"
+      tabsLabel="Filter peringkat per kelas"
+      tabs={[
+        { key: "umum", label: "Peringkat Umum" },
+        ...classes.map((c) => ({
+          key: c.namaKelas,
+          label: `Kelas ${c.namaKelas}`,
+        })),
+      ]}
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      stats={[
+        {
+          label: "Periode Aktif",
+          value: publishStatus?.periode || "Aktif",
+          sublabel: "Tahun ajaran berjalan",
+        },
+        {
+          label: "Status Rilis",
+          value: publishStatus?.isPublished ? "Terpublikasi" : "Mode Draf",
+          sublabel: publishStatus?.isPublished
+            ? "Terbuka di portal siswa"
+            : "Internal admin",
+          tone: publishStatus?.isPublished ? "emerald" : "amber",
+        },
+        {
+          label: "Siswa Terperingkat",
+          value: loading ? "..." : data.length,
+          sublabel: activeTab === "umum" ? "Semua kelas" : `Kelas ${activeTab}`,
+          tone: "blue",
+        },
+        {
+          label: "Arsip Rapor",
+          value: archives.length,
+          sublabel: "Dokumen tersimpan",
+        },
+      ]}
+      actions={
+        <>
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5 hide-on-print"
+            onClick={handleExport}
+            disabled={data.length === 0}
+          >
+            <Download className="h-3.5 w-3.5" /> Ekspor Excel
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5 hide-on-print"
+            onClick={handleExportPDF}
+            disabled={data.length === 0}
+          >
+            <Printer className="h-3.5 w-3.5" /> Cetak PDF
+          </Button>
+        </>
+      }
+      sheetClassName="p-5 sm:p-6 space-y-6"
+      afterSheet={
+        <ConfirmDialog
+          open={Boolean(deleteArchiveTarget)}
+          onOpenChange={(open) => {
+            if (!open) setDeleteArchiveTarget(null);
+          }}
+          title="Hapus Arsip Nilai Rapor?"
+          description={
+            deleteArchiveTarget
+              ? `Arsip ${deleteArchiveTarget.namaFile} akan dihapus permanen dari database.`
+              : ""
+          }
+          confirmLabel="Ya, Hapus Arsip"
+          variant="destructive"
+          loading={deletingArchive}
+          onConfirm={executeDeleteArsip}
+        />
+      }
+    >
 
       <style
         dangerouslySetInnerHTML={{
           __html: `
         @media print {
-          body * { visibility: hidden; }
-          .print-area, .print-area * { visibility: visible; }
-          .print-area { position: absolute; left: 0; top: 0; width: 100%; }
-          .hide-on-print { display: none !important; }
+          header, nav, footer, .hide-on-print { display: none !important; }
+          .print-area {
+            position: static !important;
+            width: 100% !important;
+            border: none !important;
+            box-shadow: none !important;
+          }
         }
       `,
         }}
@@ -594,48 +749,48 @@ export default function AdminLeaderboardPage() {
 
           {/* Validation Notice Panel inside Status card */}
           {hasMissing && !publishStatus.isPublished && (
-            <div className="mt-5 p-4 rounded-lg bg-amber-950/40 border border-amber-800/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="mt-5 p-4 rounded-xl bg-amber-50 border border-amber-200/90 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="flex gap-3 items-start">
-                <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+                <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
                 <div>
-                  <h4 className="text-xs font-bold text-amber-200">
+                  <h4 className="text-xs font-bold text-amber-900">
                     Validasi Kriteria Belum Lengkap ({validation?.missing.length}{" "}
                     Item Kosong)
                   </h4>
-                  <p className="text-xs text-amber-300/80 leading-relaxed mt-0.5">
+                  <p className="text-xs text-amber-800/90 leading-relaxed mt-0.5">
                     Beberapa nilai kriteria manual belum diinput oleh guru atau
                     siswa belum tercatat pada presensi periode aktif.
                   </p>
                 </div>
               </div>
 
-              <AlertDialog
+              <Dialog
                 open={showMissingDialog}
                 onOpenChange={setShowMissingDialog}
               >
-                <AlertDialogTrigger
+                <DialogTrigger
                   render={
                     <Button
                       variant="outline"
                       size="sm"
-                      className="bg-amber-950/60 border-amber-700 text-amber-200 hover:bg-amber-900/70 hover:text-white whitespace-nowrap shrink-0"
+                      className="bg-white border-amber-300 text-amber-900 hover:bg-amber-100 hover:border-amber-400 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       Lihat Rincian Kosong
                     </Button>
                   }
                 />
-                <AlertDialogContent className="max-w-2xl">
-                  <AlertDialogHeader>
-                    <AlertDialogTitle className="flex items-center gap-2 text-slate-900">
+                <DialogContent className="sm:max-w-2xl">
+                  <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2 text-slate-900">
                       <AlertTriangle className="h-5 w-5 text-amber-500" />
                       Daftar Penilaian Kosong (SPK SAW)
-                    </AlertDialogTitle>
-                    <AlertDialogDescription className="text-slate-500 text-xs">
+                    </DialogTitle>
+                    <DialogDescription className="text-slate-500 text-xs">
                       Item penilaian berikut belum dilengkapi untuk semester
                       aktif ({publishStatus.periode}). Lengkapi seluruh item
                       sebelum merilis leaderboard resmi.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
+                    </DialogDescription>
+                  </DialogHeader>
 
                   <div className="my-3 border border-slate-200 rounded-lg max-h-[300px] overflow-y-auto bg-white">
                     <Table>
@@ -645,7 +800,7 @@ export default function AdminLeaderboardPage() {
                           <TableHead className="py-2.5">Kelas</TableHead>
                           <TableHead className="py-2.5">Kriteria</TableHead>
                           <TableHead className="py-2.5 pr-4">
-                            Status / Penyebab
+                            Status dan Penyebab
                           </TableHead>
                         </TableRow>
                       </TableHeader>
@@ -672,7 +827,7 @@ export default function AdminLeaderboardPage() {
                     </Table>
                   </div>
 
-                  <AlertDialogFooter className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-2">
+                  <DialogFooter className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-2">
                     <div className="text-xs text-slate-500 text-left">
                       Total:{" "}
                       <span className="font-semibold text-slate-800 font-mono">
@@ -680,39 +835,31 @@ export default function AdminLeaderboardPage() {
                       </span>{" "}
                       item belum lengkap
                     </div>
-                    <div className="flex items-center justify-end gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="text-xs gap-1.5 border-emerald-600/40 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 font-medium"
-                        onClick={handleExportMissingExcel}
-                        disabled={!validation?.missing || validation.missing.length === 0}
-                      >
-                        <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-                        Unduh Excel (.xlsx)
-                      </Button>
-                      <AlertDialogAction
-                        onClick={() => setShowMissingDialog(false)}
-                        className="text-xs"
-                      >
-                        Tutup Rincian
-                      </AlertDialogAction>
-                    </div>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="text-xs gap-1.5 border-emerald-600/40 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 font-medium"
+                      onClick={handleExportMissingExcel}
+                      disabled={!validation?.missing || validation.missing.length === 0}
+                    >
+                      <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                      Unduh Excel (.xlsx)
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
             </div>
           )}
 
           {!hasMissing && !publishStatus.isPublished && (
-            <div className="mt-5 p-4 rounded-lg bg-emerald-950/40 border border-emerald-800/60 flex items-center gap-3">
-              <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+            <div className="mt-5 p-4 rounded-xl bg-emerald-50 border border-emerald-200/90 flex items-center gap-3">
+              <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
               <div>
-                <h4 className="text-xs font-bold text-emerald-200">
+                <h4 className="text-xs font-bold text-emerald-900">
                   Validasi Penilaian Lengkap (100%)
                 </h4>
-                <p className="text-xs text-emerald-300/80 leading-relaxed">
+                <p className="text-xs text-emerald-800/90 leading-relaxed mt-0.5">
                   Seluruh kriteria manual dan otomatis telah terisi untuk setiap
                   siswa. Hasil perhitungan SPK SAW siap dipublikasikan.
                 </p>
@@ -741,6 +888,7 @@ export default function AdminLeaderboardPage() {
                 : "Kalkulasi normalisasi matriks SPK..."
             }
             period={publishStatus?.periode || "Aktif"}
+            badgeMethod="Metode SAW Multi-Kriteria"
             activeTab={activeTab}
             onTabChange={setActiveTab}
             classes={classes}
@@ -788,7 +936,7 @@ export default function AdminLeaderboardPage() {
                     return (
                       <TableRow
                         key={entry.studentId}
-                        className={`group/row transition-all duration-200 hover:bg-[#091524] hover:shadow-md cursor-pointer border-b border-slate-100 last:border-0 ${rowAccent}`}
+                        className={`group/row transition-colors duration-200 hover:bg-slate-50/90 border-b border-slate-100 last:border-0 ${rowAccent}`}
                       >
                         <TableCell className="pl-6">
                           <RankBadge rank={entry.rank} />
@@ -796,45 +944,45 @@ export default function AdminLeaderboardPage() {
                         <TableCell>
                           <div>
                             <div className="flex items-center gap-1.5">
-                              <p className="font-semibold text-slate-900 group-hover/row:text-white text-sm transition-colors">
+                              <p className="font-semibold text-slate-900 text-sm transition-colors">
                                 {entry.namaLengkap}
                               </p>
                               {entry.rank === 1 && (
-                                <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-sm bg-amber-100 text-amber-800 group-hover/row:bg-amber-500/20 group-hover/row:text-amber-300 border border-amber-300/80 transition-colors">
+                                <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-sm bg-amber-100 text-amber-800 border border-amber-300/80 transition-colors">
                                   Top 1
                                 </span>
                               )}
                             </div>
-                            <p className="text-xs text-slate-500 group-hover/row:text-slate-400 tabular-nums transition-colors">
+                            <p className="text-xs text-slate-500 tabular-nums transition-colors">
                               NIS: {entry.nis}
                             </p>
                           </div>
                         </TableCell>
                         <TableCell>
-                          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 group-hover/row:bg-slate-800 text-slate-700 group-hover/row:text-slate-200 border border-slate-200 group-hover/row:border-slate-700 transition-colors">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 transition-colors">
                             {entry.kelas}
                           </span>
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-slate-900 group-hover/row:text-white tabular-nums transition-colors">
+                            <span className="font-semibold text-slate-900 tabular-nums transition-colors">
                               {entry.rawScore.toFixed(4)}
                             </span>
-                            <div className="w-16 bg-slate-100 group-hover/row:bg-slate-800 h-1.5 rounded-full overflow-hidden hidden sm:block transition-colors">
+                            <div className="w-16 bg-slate-100 h-1.5 rounded-full overflow-hidden hidden sm:block transition-colors">
                               <div
                                 className={`h-full rounded-full transition-all ${
                                   entry.rank === 1
-                                    ? "bg-gradient-to-r from-amber-400 to-amber-600 group-hover/row:from-amber-300 group-hover/row:to-amber-500"
+                                    ? "bg-gradient-to-r from-amber-400 to-amber-600"
                                     : entry.rank <= 3
-                                    ? "bg-gradient-to-r from-blue-600 to-amber-500 group-hover/row:from-blue-400 group-hover/row:to-amber-400"
-                                    : "bg-[#1e3a8a] group-hover/row:bg-blue-400"
+                                    ? "bg-gradient-to-r from-blue-600 to-amber-500"
+                                    : "bg-[#1e3a8a] "
                                 }`}
                                 style={{ width: `${pct}%` }}
                               />
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell className="text-center font-semibold text-blue-700 group-hover/row:text-blue-300 tabular-nums transition-colors">
+                        <TableCell className="text-center font-semibold text-blue-700 tabular-nums transition-colors">
                           {entry.persentase}%
                         </TableCell>
                         <TableCell className="text-right pr-6">
@@ -958,6 +1106,6 @@ export default function AdminLeaderboardPage() {
           </div>
         </div>
       </div>
-    </div>
+    </ModulePageShell>
   );
 }

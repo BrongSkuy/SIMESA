@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { StatCard } from "@/components/shared/stat-card";
+import { ModulePageShell } from "@/components/shared/module-page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -28,9 +28,6 @@ import {
 } from "@/components/ui/select";
 import {
   Activity,
-  GraduationCap,
-  ShieldCheck,
-  KeyRound,
   Search,
   RotateCcw,
   Eye,
@@ -51,7 +48,11 @@ import {
   ArrowLeft,
   ShieldAlert,
 } from "lucide-react";
-import * as XLSX from "xlsx";
+import {
+  downloadStyledExcel,
+  statusBadgeCellStyle,
+  type StyledColumnDef,
+} from "@/lib/excel-styled";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
@@ -69,7 +70,6 @@ import {
   getInitials,
   getActionBadgeStyle,
   getModuleBadgeStyle,
-  buildActivityLogExportData,
 } from "@/lib/audit";
 
 export function ActivityLogView() {
@@ -103,8 +103,8 @@ export function ActivityLogView() {
 
   // Superadmin Pembersihan Riwayat Lama State
   const { data: session } = authClient.useSession();
-  const rawRole = (
-    (session?.user as { appRole?: string } | undefined)?.appRole || ""
+  const rawRole = String(
+    (session?.user as Record<string, unknown> | undefined)?.appRole || ""
   ).toUpperCase();
   const isSuperadmin = rawRole === "SUPERADMIN";
   const [purgeModalOpen, setPurgeModalOpen] = useState(false);
@@ -142,47 +142,125 @@ export function ActivityLogView() {
     setPurgeModalOpen(true);
   };
 
-  const createAndDownloadExcel = (
+  const downloadStyledAuditWorkbook = async (
     data: ActivityLogItem[],
     options: {
       fileName: string;
+      title: string;
       filterSummary: string;
       includeIpAddress: boolean;
     }
   ) => {
-    const dataset = buildActivityLogExportData(data, {
-      filterSummary: options.filterSummary,
-      includeIpAddress: options.includeIpAddress,
-      summary,
+    const dateStr = new Date().toISOString().split("T")[0];
+
+    const mainColumns: StyledColumnDef[] = [
+      { key: "No", header: "No", width: 6, align: "center" },
+      { key: "Waktu", header: "Waktu Pencatatan", width: 24, align: "center" },
+      { key: "Pengguna", header: "Nama Pengguna", minWidth: 22, align: "left" },
+      { key: "Peran", header: "Peran", width: 18, align: "center" },
+      { key: "Modul", header: "Modul", width: 22, align: "center" },
+      {
+        key: "Aksi",
+        header: "Jenis Aksi",
+        width: 18,
+        align: "center",
+        semanticStyle: statusBadgeCellStyle,
+      },
+      { key: "Target", header: "Data Terkait", minWidth: 22, align: "left" },
+      {
+        key: "Uraian",
+        header: "Uraian Aktivitas",
+        width: 44,
+        align: "left",
+        wrapText: true,
+      },
+    ];
+
+    if (options.includeIpAddress) {
+      mainColumns.push(
+        { key: "IP", header: "Alamat IP", width: 16, align: "center" },
+        {
+          key: "Metadata",
+          header: "Rincian Tambahan",
+          width: 34,
+          align: "left",
+          wrapText: true,
+        }
+      );
+    }
+
+    const mainRows = data.map((item, idx) => {
+      const base: Record<string, string | number> = {
+        No: idx + 1,
+        Waktu: formatAuditTimestamp(item.createdAt),
+        Pengguna: item.userName || "-",
+        Peran: formatRoleLabel(item.userRole),
+        Modul: MODULE_LABELS[item.module] || item.module,
+        Aksi: ACTION_LABELS[item.action] || item.action,
+        Target: item.targetName || "-",
+        Uraian: item.description || "-",
+      };
+      if (options.includeIpAddress) {
+        base.IP = item.ipAddress || "127.0.0.1";
+        base.Metadata = item.details || "-";
+      }
+      return base;
     });
 
-    const wb = XLSX.utils.book_new();
+    const moduleCounts: Record<string, number> = {};
+    data.forEach((item) => {
+      const label = MODULE_LABELS[item.module] || item.module;
+      moduleCounts[label] = (moduleCounts[label] || 0) + 1;
+    });
 
-    const wsMain = XLSX.utils.aoa_to_sheet(dataset.mainSheetRows);
-    wsMain["!cols"] = dataset.mainColWidths;
-    wsMain["!merges"] = [
-      { s: { r: 0, c: 0 }, e: { r: 0, c: dataset.mainLastColIndex } },
-      { s: { r: 1, c: 0 }, e: { r: 1, c: dataset.mainLastColIndex } },
-      { s: { r: 2, c: 0 }, e: { r: 2, c: dataset.mainLastColIndex } },
+    const summaryRows = [
+      { Kategori: "Aktivitas Hari Ini (Ringkasan Sistem)", Jumlah: summary.totalHariIni },
+      { Kategori: "Akademik dan Nilai (Ringkasan Sistem)", Jumlah: summary.akademikNilaiCount },
+      { Kategori: "Kesiswaan dan Disiplin (Ringkasan Sistem)", Jumlah: summary.kesiswaanDisiplinCount },
+      { Kategori: "Keamanan dan Akses (Ringkasan Sistem)", Jumlah: summary.keamananAkunCount },
+      ...AUDIT_MODULES.map((mod) => {
+        const label = MODULE_LABELS[mod];
+        return {
+          Kategori: `Rekap Modul: ${label}`,
+          Jumlah: moduleCounts[label] || 0,
+        };
+      }),
     ];
-    const lastColLetter = XLSX.utils.encode_col(dataset.mainLastColIndex);
-    const headerRowNum = dataset.mainHeaderRowIndex + 1;
-    const lastRowNum = dataset.mainSheetRows.length;
-    wsMain["!autofilter"] = {
-      ref: `A${headerRowNum}:${lastColLetter}${lastRowNum}`,
-    };
-    XLSX.utils.book_append_sheet(wb, wsMain, "Riwayat Aktivitas");
 
-    const wsSummary = XLSX.utils.aoa_to_sheet(dataset.summarySheetRows);
-    wsSummary["!cols"] = dataset.summaryColWidths;
-    wsSummary["!merges"] = [
-      { s: { r: 0, c: 0 }, e: { r: 0, c: 1 } },
-      { s: { r: 1, c: 0 }, e: { r: 1, c: 1 } },
-      { s: { r: 2, c: 0 }, e: { r: 2, c: 1 } },
-    ];
-    XLSX.utils.book_append_sheet(wb, wsSummary, "Ringkasan Statistik");
-
-    XLSX.writeFile(wb, options.fileName);
+    await downloadStyledExcel(options.fileName, [
+      {
+        name: "Riwayat Aktivitas",
+        title: options.title,
+        theme: "obsidian",
+        landscape: true,
+        metadata: [
+          { label: "Cakupan", value: options.filterSummary },
+          { label: "Total Catatan", value: `${mainRows.length} Catatan` },
+          { label: "Tanggal Ekspor", value: dateStr },
+        ],
+        columns: mainColumns,
+        rows: mainRows,
+      },
+      {
+        name: "Ringkasan Statistik",
+        title: "Ringkasan Statistik Riwayat Aktivitas",
+        theme: "obsidian",
+        landscape: false,
+        metadata: [
+          { label: "Cakupan", value: options.filterSummary },
+          { label: "Total Data Berkas", value: `${mainRows.length} Catatan` },
+        ],
+        columns: [
+          { key: "Kategori", header: "Kategori Ringkasan", width: 42, align: "left" },
+          { key: "Jumlah", header: "Jumlah Catatan", width: 18, align: "center" },
+        ],
+        rows: summaryRows,
+        summaryRow: {
+          Kategori: "Total Catatan dalam Berkas Ini",
+          Jumlah: mainRows.length,
+        },
+      },
+    ]);
   };
 
   const handleDownloadExcel = async () => {
@@ -199,8 +277,9 @@ export function ActivityLogView() {
       }
 
       const dateStr = new Date().toISOString().split("T")[0];
-      createAndDownloadExcel(data, {
+      await downloadStyledAuditWorkbook(data, {
         fileName: `Cadangan_Riwayat_Aktivitas_SIMESA_${dateStr}.xlsx`,
+        title: "Arsip Cadangan Riwayat Aktivitas Sistem",
         filterSummary: "Seluruh Riwayat Sistem (Cadangan Penuh)",
         includeIpAddress: true,
       });
@@ -349,8 +428,9 @@ export function ActivityLogView() {
       }
 
       const dateStr = new Date().toISOString().split("T")[0];
-      createAndDownloadExcel(exportData, {
+      await downloadStyledAuditWorkbook(exportData, {
         fileName: `Laporan_Riwayat_Aktivitas_SIMESA_${dateStr}.xlsx`,
+        title: "Laporan Riwayat Aktivitas Sistem",
         filterSummary:
           activeFilterParts.length > 0
             ? activeFilterParts.join(", ")
@@ -400,124 +480,83 @@ export function ActivityLogView() {
       : 0;
 
   return (
-    <div className="space-y-6">
-      {/* 1. Header Cockpit Banner Menyatu - Persis Beranda & Konseling BK */}
-      <section className="relative overflow-hidden -mt-6 -mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 pt-7 pb-8 bg-gradient-to-b from-[#091424] via-[#0d1e38] to-[#0a1526] border-b border-white/10 text-white shadow-xs">
-        {/* Ambient Glow */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[700px] h-44 bg-blue-500/10 blur-3xl pointer-events-none rounded-full" />
+    <ModulePageShell
+      title="Riwayat Aktivitas Sistem"
+      eyebrow="Pemantauan Sistem | Portal Admin"
+      description="Catatan aktivitas operasional sekolah, perubahan data akademik siswa, dan keamanan akun pengguna."
+      icon={Activity}
+      theme="obsidian"
+      stats={[
+        {
+          label: "Aktivitas Hari Ini",
+          value: loading ? "..." : summary.totalHariIni,
+          sublabel: "Tanggal berjalan",
+          onClick: handleResetFilters,
+          action: renderKpiInfoButton("hari_ini", "Aktivitas Hari Ini"),
+        },
+        {
+          label: "Akademik dan Nilai",
+          value: loading ? "..." : summary.akademikNilaiCount,
+          sublabel: "Nilai dan rapor",
+          tone: "blue",
+          action: renderKpiInfoButton("akademik_nilai", "Akademik dan Nilai"),
+        },
+        {
+          label: "Kesiswaan dan Disiplin",
+          value: loading ? "..." : summary.kesiswaanDisiplinCount,
+          sublabel: "Buku poin dan BK",
+          tone: "amber",
+          action: renderKpiInfoButton(
+            "kesiswaan_disiplin",
+            "Kesiswaan dan Disiplin"
+          ),
+        },
+        {
+          label: "Keamanan dan Akses",
+          value: loading ? "..." : summary.keamananAkunCount,
+          sublabel: "Sesi dan proteksi akun",
+          action: renderKpiInfoButton("keamanan_akses", "Keamanan dan Akses"),
+        },
+      ]}
+      actions={
+        <>
+          <button
+            type="button"
+            disabled={isExportingExcel}
+            onClick={handleExportExcel}
+            className="inline-flex items-center gap-1.5 bg-white/[0.08] hover:bg-white/15 border border-white/20 rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-100 backdrop-blur-xs transition-all cursor-pointer disabled:opacity-50"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
+            {isExportingExcel ? "Menyiapkan Excel..." : "Ekspor Laporan Excel"}
+          </button>
 
-        <div className="relative z-10 max-w-7xl mx-auto">
-          {/* Header Title, Subtitle & Action Pills */}
-          <div className="flex flex-col items-center justify-center text-center max-w-3xl mx-auto pb-8 space-y-3.5">
-            <div className="space-y-1.5">
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white drop-shadow-xs">
-                Riwayat Aktivitas Sistem
-              </h1>
-              <p className="text-xs sm:text-sm text-blue-200/75 max-w-2xl leading-relaxed">
-                Pemantauan catatan aktivitas operasional sekolah, perubahan data akademik siswa, dan keamanan akun pengguna
-              </p>
-            </div>
+          <button
+            type="button"
+            onClick={() => {
+              fetchSummary();
+              fetchLogs(1);
+            }}
+            className="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 border border-blue-400/25 rounded-xl px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-all cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Segarkan Data
+          </button>
 
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-              <button
-                type="button"
-                disabled={isExportingExcel}
-                onClick={handleExportExcel}
-                className="inline-flex items-center bg-white/[0.06] hover:bg-white/10 active:bg-white/15 border border-white/15 rounded-xl px-4 py-2 text-xs font-semibold text-white shadow-xs transition-all cursor-pointer disabled:opacity-50"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-emerald-300" />
-                {isExportingExcel ? "Menyiapkan Excel..." : "Ekspor Laporan Excel"}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  fetchSummary();
-                  fetchLogs(1);
-                }}
-                className="inline-flex items-center bg-blue-600 hover:bg-blue-500 active:bg-blue-700 border border-blue-400/40 rounded-xl px-4 py-2 text-xs font-semibold text-white shadow-xs hover:shadow-[0_0_15px_rgba(37,99,235,0.35)] transition-all cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5 mr-2 text-blue-100" />
-                Segarkan Data
-              </button>
-
-              {isSuperadmin && (
-                <button
-                  type="button"
-                  onClick={openPurgeModal}
-                  className="inline-flex items-center bg-rose-500/15 hover:bg-rose-500/25 active:bg-rose-500/35 border border-rose-400/30 rounded-xl px-4 py-2 text-xs font-semibold text-rose-200 shadow-xs transition-all cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5 mr-2 text-rose-300" />
-                  Bersihkan Riwayat Lama
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* 4 Kartu Metrik Utama - Sleek Semi-Transparent Glass Cards (Persis Dashboard) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-            <StatCard
-              variant="dark"
-              className="rounded-xl bg-white/[0.035] backdrop-blur-xs border border-white/10 hover:border-blue-400/50 hover:bg-white/[0.07] hover:shadow-[0_0_20px_rgba(37,99,235,0.15)] transition-all duration-200 shadow-xs"
-              title="AKTIVITAS HARI INI"
-              headerAction={renderKpiInfoButton("hari_ini", "Aktivitas Hari Ini")}
-              value={loading ? "..." : summary.totalHariIni}
-              icon={Activity}
-              color="blue"
-              footerLeft="Aktivitas Terkini"
-              footerRight="Tanggal Berjalan"
-            />
-
-            <StatCard
-              variant="dark"
-              className="rounded-xl bg-white/[0.035] backdrop-blur-xs border border-white/10 hover:border-blue-400/50 hover:bg-white/[0.07] hover:shadow-[0_0_20px_rgba(59,130,246,0.15)] transition-all duration-200 shadow-xs"
-              title="AKADEMIK DAN NILAI"
-              headerAction={renderKpiInfoButton(
-                "akademik_nilai",
-                "Akademik dan Nilai"
-              )}
-              value={loading ? "..." : summary.akademikNilaiCount}
-              icon={GraduationCap}
-              color="blue"
-              footerLeft="Capaian Belajar"
-              footerRight="Nilai dan Rapor"
-            />
-
-            <StatCard
-              variant="dark"
-              className="rounded-xl bg-white/[0.035] backdrop-blur-xs border border-white/10 hover:border-amber-400/50 hover:bg-white/[0.07] hover:shadow-[0_0_20px_rgba(251,191,36,0.15)] transition-all duration-200 shadow-xs"
-              title="KESISWAAN DAN DISIPLIN"
-              headerAction={renderKpiInfoButton(
-                "kesiswaan_disiplin",
-                "Kesiswaan dan Disiplin"
-              )}
-              value={loading ? "..." : summary.kesiswaanDisiplinCount}
-              icon={ShieldCheck}
-              color="amber"
-              footerLeft="Buku Poin Siswa"
-              footerRight="Layanan BK"
-            />
-
-            <StatCard
-              variant="dark"
-              className="rounded-xl bg-white/[0.035] backdrop-blur-xs border border-white/10 hover:border-slate-400/50 hover:bg-white/[0.07] hover:shadow-[0_0_20px_rgba(148,163,184,0.15)] transition-all duration-200 shadow-xs"
-              title="KEAMANAN DAN AKSES"
-              headerAction={renderKpiInfoButton(
-                "keamanan_akses",
-                "Keamanan dan Akses"
-              )}
-              value={loading ? "..." : summary.keamananAkunCount}
-              icon={KeyRound}
-              color="slate"
-              footerLeft="Sesi Pengguna"
-              footerRight="Proteksi Akun"
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* 2. Filter Bar Interaktif */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
+          {isSuperadmin && (
+            <button
+              type="button"
+              onClick={openPurgeModal}
+              className="inline-flex items-center gap-1.5 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 rounded-xl px-3.5 py-2 text-xs font-semibold text-rose-200 transition-all cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Bersihkan Riwayat Lama
+            </button>
+          )}
+        </>
+      }
+    >
+      {/* 2. Filter Bar Interaktif menyatu di bagian atas White Sheet */}
+      <div className="p-4 sm:p-5 border-b border-slate-100 space-y-4">
         <div className="flex flex-col lg:flex-row gap-3.5 items-stretch lg:items-center justify-between">
           {/* Kolom Pencarian Cerdas */}
           <div className="relative flex-1">
@@ -527,7 +566,7 @@ export function ActivityLogView() {
               placeholder="Cari nama pengguna, data terkait, atau uraian aktivitas..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 h-10 rounded-xl bg-slate-50 dark:bg-slate-950/50 border-slate-200 dark:border-slate-800 text-xs sm:text-sm focus:ring-2 focus:ring-blue-500/20"
+              className="pl-10 h-10 rounded-xl bg-slate-50 border-slate-200 text-xs sm:text-sm focus:ring-2 focus:ring-blue-500/20"
             />
           </div>
 
@@ -538,7 +577,7 @@ export function ActivityLogView() {
               value={selectedModule}
               onValueChange={(val) => setSelectedModule(val || "all")}
             >
-              <SelectTrigger className="h-10 text-xs w-[170px] rounded-xl bg-slate-50 dark:bg-slate-950/50 border-slate-200 dark:border-slate-800">
+              <SelectTrigger className="h-10 text-xs w-[170px] rounded-xl bg-slate-50 border-slate-200">
                 <SelectValue placeholder="Semua Modul" />
               </SelectTrigger>
               <SelectContent>
@@ -556,7 +595,7 @@ export function ActivityLogView() {
               value={selectedAction}
               onValueChange={(val) => setSelectedAction(val || "all")}
             >
-              <SelectTrigger className="h-10 text-xs w-[160px] rounded-xl bg-slate-50 dark:bg-slate-950/50 border-slate-200 dark:border-slate-800">
+              <SelectTrigger className="h-10 text-xs w-[160px] rounded-xl bg-slate-50 border-slate-200">
                 <SelectValue placeholder="Semua Jenis Aksi" />
               </SelectTrigger>
               <SelectContent>
@@ -574,7 +613,7 @@ export function ActivityLogView() {
               value={selectedRole}
               onValueChange={(val) => setSelectedRole(val || "all")}
             >
-              <SelectTrigger className="h-10 text-xs w-[150px] rounded-xl bg-slate-50 dark:bg-slate-950/50 border-slate-200 dark:border-slate-800">
+              <SelectTrigger className="h-10 text-xs w-[150px] rounded-xl bg-slate-50 border-slate-200">
                 <SelectValue placeholder="Semua Peran" />
               </SelectTrigger>
               <SelectContent>
@@ -599,7 +638,7 @@ export function ActivityLogView() {
                 variant="ghost"
                 size="sm"
                 onClick={handleResetFilters}
-                className="h-10 px-3 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-xl"
+                className="h-10 px-3 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-xl"
               >
                 <RotateCcw className="w-3.5 h-3.5 mr-1" />
                 Reset
@@ -609,43 +648,43 @@ export function ActivityLogView() {
         </div>
 
         {/* Informasi Status Filter */}
-        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800/60">
+        <div className="flex items-center justify-between text-xs text-slate-500 pt-1 border-t border-slate-100">
           <div>
-            Menampilkan <span className="font-semibold text-slate-800 dark:text-slate-200">{logs.length}</span> dari{" "}
-            <span className="font-semibold text-slate-800 dark:text-slate-200">{totalRecords}</span> catatan aktivitas
+            Menampilkan <span className="font-semibold text-slate-800 ">{logs.length}</span> dari{" "}
+            <span className="font-semibold text-slate-800 ">{totalRecords}</span> catatan aktivitas
           </div>
           <div>
-            Halaman <span className="font-semibold text-slate-800 dark:text-slate-200">{currentPage}</span> dari{" "}
-            <span className="font-semibold text-slate-800 dark:text-slate-200">{totalPages}</span>
+            Halaman <span className="font-semibold text-slate-800 ">{currentPage}</span> dari{" "}
+            <span className="font-semibold text-slate-800 ">{totalPages}</span>
           </div>
         </div>
       </div>
 
       {/* 3. Tabel Interaktif SIMESA */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
+      <div className="overflow-hidden">
         <div className="overflow-x-auto">
           <Table>
-            <TableHeader className="bg-slate-50/80 dark:bg-slate-950/50 border-b border-slate-200/80 dark:border-slate-800">
+            <TableHeader className="bg-slate-50/80 border-b border-slate-200/80">
               <TableRow className="hover:bg-transparent">
-                <TableHead className="w-[180px] text-xs font-bold text-slate-700 dark:text-slate-300 py-3.5 pl-5">
+                <TableHead className="w-[180px] text-xs font-bold text-slate-700 py-3.5 pl-5">
                   WAKTU PENCATATAN
                 </TableHead>
-                <TableHead className="w-[200px] text-xs font-bold text-slate-700 dark:text-slate-300 py-3.5">
+                <TableHead className="w-[200px] text-xs font-bold text-slate-700 py-3.5">
                   PENGGUNA
                 </TableHead>
-                <TableHead className="w-[160px] text-xs font-bold text-slate-700 dark:text-slate-300 py-3.5">
+                <TableHead className="w-[160px] text-xs font-bold text-slate-700 py-3.5">
                   MODUL
                 </TableHead>
-                <TableHead className="w-[140px] text-xs font-bold text-slate-700 dark:text-slate-300 py-3.5">
+                <TableHead className="w-[140px] text-xs font-bold text-slate-700 py-3.5">
                   JENIS AKSI
                 </TableHead>
-                <TableHead className="w-[160px] text-xs font-bold text-slate-700 dark:text-slate-300 py-3.5">
+                <TableHead className="w-[160px] text-xs font-bold text-slate-700 py-3.5">
                   DATA TERKAIT
                 </TableHead>
-                <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-300 py-3.5">
+                <TableHead className="text-xs font-bold text-slate-700 py-3.5">
                   URAIAN AKTIVITAS
                 </TableHead>
-                <TableHead className="w-[80px] text-right text-xs font-bold text-slate-700 dark:text-slate-300 py-3.5 pr-5">
+                <TableHead className="w-[80px] text-right text-xs font-bold text-slate-700 py-3.5 pr-5">
                   AKSI
                 </TableHead>
               </TableRow>
@@ -664,8 +703,8 @@ export function ActivityLogView() {
                 <TableRow>
                   <TableCell colSpan={7} className="h-44 text-center">
                     <div className="flex flex-col items-center justify-center space-y-2 text-slate-400">
-                      <Info className="w-8 h-8 stroke-1 text-slate-300 dark:text-slate-600" />
-                      <span className="text-sm font-medium text-slate-600 dark:text-slate-400">
+                      <Info className="w-8 h-8 stroke-1 text-slate-300 " />
+                      <span className="text-sm font-medium text-slate-600 ">
                         Belum ada catatan aktivitas yang sesuai
                       </span>
                       <span className="text-xs text-slate-400">
@@ -683,24 +722,24 @@ export function ActivityLogView() {
                     <TableRow
                       key={log.id}
                       onClick={() => handleOpenLogDetail(log)}
-                      className="group/row transition-all duration-200 hover:bg-[#091524] hover:shadow-md cursor-pointer border-b border-slate-100 dark:border-slate-800 last:border-0"
+                      className="group/row transition-all duration-200 hover:bg-slate-50/90 cursor-pointer border-b border-slate-100 last:border-0"
                     >
                       {/* Waktu */}
-                      <TableCell className="py-3.5 pl-5 text-xs font-mono text-slate-500 dark:text-slate-400 group-hover/row:text-slate-300 whitespace-nowrap">
+                      <TableCell className="py-3.5 pl-5 text-xs font-mono text-slate-500 whitespace-nowrap">
                         {formatAuditTimestamp(log.createdAt)}
                       </TableCell>
 
                       {/* Pengguna */}
                       <TableCell className="py-3.5">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-md bg-blue-100 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/50 group-hover/row:bg-blue-950 group-hover/row:border-blue-700/60 flex items-center justify-center font-bold text-xs text-blue-700 dark:text-blue-300 group-hover/row:text-blue-200 shrink-0 transition-colors">
+                          <div className="w-8 h-8 rounded-md bg-blue-100 border border-blue-200 flex items-center justify-center font-bold text-xs text-blue-700 shrink-0 transition-colors">
                             {getInitials(log.userName)}
                           </div>
                           <div className="min-w-0">
-                            <div className="font-semibold text-xs text-slate-900 dark:text-slate-100 truncate group-hover/row:text-white transition-colors">
+                            <div className="font-semibold text-xs text-slate-900 truncate transition-colors">
                               {log.userName}
                             </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 group-hover/row:text-slate-300">
+                            <div className="text-[11px] text-slate-500">
                               {formatRoleLabel(log.userRole)}
                             </div>
                           </div>
@@ -726,12 +765,12 @@ export function ActivityLogView() {
                       </TableCell>
 
                       {/* Data Terkait */}
-                      <TableCell className="py-3.5 text-xs font-medium text-slate-700 dark:text-slate-300 group-hover/row:text-slate-200 truncate max-w-[160px]">
+                      <TableCell className="py-3.5 text-xs font-medium text-slate-700 truncate max-w-[160px]">
                         {log.targetName || "-"}
                       </TableCell>
 
                       {/* Uraian Aktivitas */}
-                      <TableCell className="py-3.5 text-xs text-slate-600 dark:text-slate-300 group-hover/row:text-slate-100 leading-relaxed whitespace-normal break-words">
+                      <TableCell className="py-3.5 text-xs text-slate-600 leading-relaxed whitespace-normal break-words">
                         {log.description}
                       </TableCell>
 
@@ -743,7 +782,7 @@ export function ActivityLogView() {
                             e.stopPropagation();
                             handleOpenLogDetail(log);
                           }}
-                          className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/50 group-hover/row:text-blue-400 transition-colors cursor-pointer"
+                          className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-blue-500 hover:bg-blue-50 transition-colors cursor-pointer"
                           title="Lihat Detail Aktivitas"
                         >
                           <Eye className="w-4 h-4" />
@@ -759,8 +798,8 @@ export function ActivityLogView() {
 
         {/* Paginasi Modern */}
         {totalPages > 1 && (
-          <div className="flex items-center justify-between px-5 py-3.5 bg-slate-50/50 dark:bg-slate-950/30 border-t border-slate-100 dark:border-slate-800">
-            <div className="text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex items-center justify-between px-5 py-3.5 bg-slate-50/50 border-t border-slate-100">
+            <div className="text-xs text-slate-500 ">
               Menampilkan halaman {currentPage} dari {totalPages}
             </div>
             <div className="flex items-center gap-1.5">
@@ -775,7 +814,7 @@ export function ActivityLogView() {
                 <ChevronLeft className="w-3.5 h-3.5 mr-1" />
                 Sebelumnya
               </Button>
-              <div className="px-3 py-1 text-xs font-semibold rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900">
+              <div className="px-3 py-1 text-xs font-semibold rounded-lg bg-blue-50 text-blue-600 border border-blue-200">
                 {currentPage}
               </div>
               <Button
@@ -801,9 +840,9 @@ export function ActivityLogView() {
           if (!open) handleCloseLogDetail();
         }}
       >
-        <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
-          <DialogHeader className="space-y-1.5 pb-4 border-b border-slate-100 dark:border-slate-800">
-            <DialogTitle className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+        <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border-slate-200 bg-white p-6">
+          <DialogHeader className="space-y-1.5 pb-4 border-b border-slate-100 ">
+            <DialogTitle className="text-lg font-bold text-slate-900 flex items-center gap-2">
               <Activity className="w-5 h-5 text-blue-600" />
               Detail Riwayat Aktivitas
             </DialogTitle>
@@ -812,10 +851,10 @@ export function ActivityLogView() {
           {selectedLog && (
             <div className="space-y-4 py-2 text-xs">
               {/* Ringkasan Metadata Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800/80">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-100">
                 <div className="space-y-1">
                   <span className="text-[11px] text-slate-400 font-medium">Waktu Pencatatan</span>
-                  <p className="font-semibold text-slate-800 dark:text-slate-200 font-mono">
+                  <p className="font-semibold text-slate-800 font-mono">
                     {formatAuditTimestamp(selectedLog.createdAt)}
                   </p>
                 </div>
@@ -825,7 +864,7 @@ export function ActivityLogView() {
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {isIpRevealed ? (
                       <>
-                        <span className="font-semibold text-slate-800 dark:text-slate-200 font-mono">
+                        <span className="font-semibold text-slate-800 font-mono">
                           {selectedLog.ipAddress || "127.0.0.1"}
                         </span>
                         <button
@@ -835,7 +874,7 @@ export function ActivityLogView() {
                           }
                           title="Salin Alamat IP"
                           aria-label="Salin Alamat IP"
-                          className="inline-flex items-center justify-center w-6 h-6 rounded-md text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50 transition-colors cursor-pointer"
+                          className="inline-flex items-center justify-center w-6 h-6 rounded-md text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
                         >
                           <Copy className="w-3.5 h-3.5" />
                         </button>
@@ -844,7 +883,7 @@ export function ActivityLogView() {
                           onClick={() => setIsIpRevealed(false)}
                           title="Sembunyikan Alamat IP"
                           aria-label="Sembunyikan Alamat IP"
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-200/70 transition-colors cursor-pointer"
                         >
                           <EyeOff className="w-3.5 h-3.5" />
                           <span>Sembunyikan</span>
@@ -852,7 +891,7 @@ export function ActivityLogView() {
                       </>
                     ) : (
                       <>
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium text-[11px]">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-200/70 text-slate-600 font-medium text-[11px]">
                           <Lock className="w-3 h-3 text-slate-500" />
                           Disembunyikan
                         </span>
@@ -861,7 +900,7 @@ export function ActivityLogView() {
                           onClick={() => setIsIpRevealed(true)}
                           title="Tampilkan Alamat IP"
                           aria-label="Tampilkan Alamat IP"
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-blue-200 dark:border-blue-800/60 bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-950/70 text-[11px] font-semibold transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-blue-200 bg-blue-50/70 text-blue-700 hover:bg-blue-100 text-[11px] font-semibold transition-colors cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5" />
                           <span>Lihat</span>
@@ -873,14 +912,14 @@ export function ActivityLogView() {
 
                 <div className="space-y-1">
                   <span className="text-[11px] text-slate-400 font-medium">Pelaksana</span>
-                  <p className="font-semibold text-slate-800 dark:text-slate-200">
+                  <p className="font-semibold text-slate-800">
                     {selectedLog.userName} ({formatRoleLabel(selectedLog.userRole)})
                   </p>
                 </div>
 
                 <div className="space-y-1">
                   <span className="text-[11px] text-slate-400 font-medium">Data Terkait</span>
-                  <p className="font-semibold text-slate-800 dark:text-slate-200">
+                  <p className="font-semibold text-slate-800">
                     {selectedLog.targetName || "-"}
                   </p>
                 </div>
@@ -914,7 +953,7 @@ export function ActivityLogView() {
                 <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                   Uraian Lengkap Aktivitas
                 </label>
-                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-slate-800 text-slate-800 dark:text-slate-200 leading-relaxed font-medium">
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 text-slate-800 leading-relaxed font-medium">
                   {selectedLog.description}
                 </div>
               </div>
@@ -930,20 +969,20 @@ export function ActivityLogView() {
           if (!open) setActiveKpiInfoKey(null);
         }}
       >
-        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border-slate-200 bg-white p-6">
           {activeKpiInfo && (
             <>
-              <DialogHeader className="space-y-1.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+              <DialogHeader className="space-y-1.5 pb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
                     Total Tercatat: {activeKpiCount}
                   </span>
                 </div>
-                <DialogTitle className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 pt-1">
+                <DialogTitle className="text-base font-bold text-slate-900 flex items-center gap-2 pt-1">
                   <CircleAlert className="w-5 h-5 text-blue-600 shrink-0" />
                   Cakupan Kartu: {activeKpiInfo.judul}
                 </DialogTitle>
-                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                <p className="text-xs text-slate-500 leading-relaxed">
                   {activeKpiInfo.ringkasan}
                 </p>
               </DialogHeader>
@@ -957,18 +996,18 @@ export function ActivityLogView() {
                   {activeKpiInfo.halamanTercakup.map((item) => (
                     <div
                       key={item.halaman}
-                      className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-1"
+                      className="p-3 rounded-xl border border-slate-200/80 bg-slate-50/70 space-y-1"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-100">
+                        <div className="flex items-center gap-2 font-semibold text-slate-900">
                           <FileText className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                           <span>{item.halaman}</span>
                         </div>
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-white text-slate-600 border border-slate-200 shrink-0">
                           {item.lokasiMenu}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed pl-5">
+                      <p className="text-[11px] text-slate-600 leading-relaxed pl-5">
                         {item.aktivitas}
                       </p>
                     </div>
@@ -976,8 +1015,8 @@ export function ActivityLogView() {
                 </div>
 
                 {activeKpiInfo.catatan && (
-                  <div className="p-3 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 flex items-start gap-2 text-amber-800 dark:text-amber-300">
-                    <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                  <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200 flex items-start gap-2 text-amber-800">
+                    <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
                     <p className="text-[11px] leading-relaxed">
                       {activeKpiInfo.catatan}
                     </p>
@@ -991,27 +1030,27 @@ export function ActivityLogView() {
 
       {/* 5. Modal Pembersihan Riwayat Lama & Pengingat Unduh Cadangan Excel */}
       <Dialog open={purgeModalOpen} onOpenChange={setPurgeModalOpen}>
-        <DialogContent className="sm:max-w-lg rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
+        <DialogContent className="sm:max-w-lg rounded-2xl border-slate-200 bg-white p-6">
           {purgeStep === 1 ? (
             /* ======================================================== */
             /* LANGKAH 1: Pengingat Wajib Unduh Cadangan Excel          */
             /* ======================================================== */
             <>
-              <DialogHeader className="space-y-1.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+              <DialogHeader className="space-y-1.5 pb-3 border-b border-slate-100 ">
                 <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
                     Langkah 1 dari 2: Cadangan Data
                   </span>
                 </div>
-                <DialogTitle className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 pt-1">
-                  <FileSpreadsheet className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                <DialogTitle className="text-base font-bold text-slate-900 flex items-center gap-2 pt-1">
+                  <FileSpreadsheet className="w-5 h-5 text-emerald-600 " />
                   Pengingat Cadangan: Unduh Berkas Excel Riwayat
                 </DialogTitle>
               </DialogHeader>
 
               <div className="space-y-4 py-3 text-xs">
-                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 flex items-center gap-2.5 text-amber-800 dark:text-amber-300">
-                  <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center gap-2.5 text-amber-800">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 " />
                   <p className="text-xs leading-relaxed">
                     <span className="font-semibold">Pemberitahuan: </span>
                     Unduh cadangan berkas <strong>Excel (.xlsx)</strong> sebagai arsip resmi sebelum menghapus riwayat aktivitas secara permanen.
@@ -1019,18 +1058,18 @@ export function ActivityLogView() {
                 </div>
 
                 {/* Kartu Tombol Unduh Excel */}
-                <div className="p-4 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/20 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/60 flex flex-col sm:flex-row items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-200 dark:border-emerald-800">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-200">
                       <FileSpreadsheet className="w-5 h-5" />
                     </div>
                     <div>
-                      <div className="font-bold text-slate-900 dark:text-slate-100 text-xs">
+                      <div className="font-bold text-slate-900 text-xs">
                         Cadangan Riwayat Aktivitas (.xlsx)
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      <div className="text-[11px] text-slate-500 mt-0.5">
                         {hasDownloadedExcel ? (
-                          <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
+                          <span className="text-emerald-600 font-semibold flex items-center gap-1">
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             Berkas cadangan telah berhasil diunduh
                           </span>
@@ -1063,7 +1102,7 @@ export function ActivityLogView() {
                 </div>
 
                 {!hasDownloadedExcel && (
-                  <label className="flex items-start gap-2 pt-1 text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer">
+                  <label className="flex items-start gap-2 pt-1 text-[11px] text-slate-600 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={confirmWithoutDownload}
@@ -1077,7 +1116,7 @@ export function ActivityLogView() {
                 )}
               </div>
 
-              <DialogFooter className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+              <DialogFooter className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                 <Button
                   type="button"
                   variant="outline"
@@ -1105,28 +1144,28 @@ export function ActivityLogView() {
             /* LANGKAH 2: Konfirmasi Penghapusan Log                    */
             /* ======================================================== */
             <>
-              <DialogHeader className="space-y-1.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+              <DialogHeader className="space-y-1.5 pb-3 border-b border-slate-100 ">
                 <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-800 border border-rose-200">
                     Langkah 2 dari 2: Eksekusi Pembersihan
                   </span>
                 </div>
-                <DialogTitle className="text-base font-bold text-rose-600 dark:text-rose-400 flex items-center gap-2 pt-1">
-                  <Trash2 className="w-5 h-5 text-rose-600 dark:text-rose-400" />
+                <DialogTitle className="text-base font-bold text-rose-600 flex items-center gap-2 pt-1">
+                  <Trash2 className="w-5 h-5 text-rose-600" />
                   Konfirmasi Pembersihan Riwayat Lama
                 </DialogTitle>
               </DialogHeader>
 
               <div className="space-y-4 py-3 text-xs">
-                <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 flex items-start gap-2.5 text-rose-800 dark:text-rose-300">
-                  <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-rose-800">
+                  <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 " />
                   <div className="space-y-1 text-xs leading-relaxed">
                     <p className="font-semibold">Tindakan Permanen</p>
                     <p>
                       Seluruh catatan riwayat aktivitas yang lebih lama dari rentang waktu yang Anda pilih di bawah ini akan dihapus secara permanen dari sistem SIMESA.
                     </p>
                     {hasDownloadedExcel && (
-                      <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
+                      <p className="text-[11px] text-emerald-700 font-medium">
                         ✓ Berkas cadangan Excel telah tersimpan di perangkat Anda.
                       </p>
                     )}
@@ -1134,11 +1173,11 @@ export function ActivityLogView() {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <label className="text-xs font-semibold text-slate-700">
                     Pilih Usia Riwayat yang Dihapus
                   </label>
                   <Select value={purgeDays} onValueChange={(val) => setPurgeDays(val || "180")}>
-                    <SelectTrigger className="h-10 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800">
+                    <SelectTrigger className="h-10 text-xs rounded-xl bg-slate-50 border-slate-200">
                       <SelectValue placeholder="Pilih batas waktu" />
                     </SelectTrigger>
                     <SelectContent>
@@ -1151,7 +1190,7 @@ export function ActivityLogView() {
                 </div>
               </div>
 
-              <DialogFooter className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+              <DialogFooter className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                 <Button
                   type="button"
                   variant="outline"
@@ -1179,6 +1218,6 @@ export function ActivityLogView() {
           )}
         </DialogContent>
       </Dialog>
-    </div>
+    </ModulePageShell>
   );
 }

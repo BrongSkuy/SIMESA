@@ -2,7 +2,11 @@
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import Link from "next/link";
-import * as XLSX from "xlsx";
+import {
+  downloadStyledExcel,
+  parseExcelSheetSmart,
+  scoreCellStyle,
+} from "@/lib/excel-styled";
 import {
   PenLine,
   Save,
@@ -16,7 +20,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { toast } from "sonner";
-import { PageHeader } from "@/components/shared/page-header";
+import { ModulePageShell } from "@/components/shared/module-page-shell";
 import { SessionSetup } from "@/components/shared/session-setup";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Button } from "@/components/ui/button";
@@ -389,9 +393,11 @@ export default function GuruNilaiPage() {
     .toLowerCase()
     .includes("akademik");
 
-  const handleDownloadTemplate = () => {
-    const templateData = siswaList.map((s) => {
+  const handleDownloadTemplate = async () => {
+    if (siswaList.length === 0) return toast.error("Tidak ada siswa");
+    const templateData = siswaList.map((s, idx) => {
       const baseRow: Record<string, string | number> = {
+        No: idx + 1,
         NIS: s.nis,
         NamaLengkap: s.namaLengkap,
       };
@@ -400,17 +406,99 @@ export default function GuruNilaiPage() {
       });
       return baseRow;
     });
-    if (templateData.length === 0) return toast.error("Tidak ada siswa");
-    const ws = XLSX.utils.json_to_sheet(templateData);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Format Nilai");
-    XLSX.writeFile(wb, `Template_Nilai_${selectedKelas}_${selectedMapel}.xlsx`);
-    toast.success("Template nilai berhasil diunduh!");
+    try {
+      await downloadStyledExcel(
+        `Template_Nilai_${selectedKelas}_${selectedMapel}.xlsx`,
+        [
+          {
+            name: "Format Nilai",
+            title: "Template Input Nilai Siswa",
+            theme: "navy",
+            metadata: [
+              { label: "Kelas", value: selectedKelas },
+              { label: "Mata Pelajaran", value: selectedMapel },
+              {
+                label: "Kriteria",
+                value: activeCriteriaObj?.namaKriteria || "-",
+              },
+              { label: "Jumlah Siswa", value: `${siswaList.length} Siswa` },
+            ],
+            columns: [
+              { key: "No", header: "No", width: 6, align: "center" },
+              {
+                key: "NIS",
+                header: "NIS",
+                minWidth: 14,
+                align: "center",
+                numFmt: "@",
+              },
+              {
+                key: "NamaLengkap",
+                header: "NamaLengkap",
+                minWidth: 26,
+                align: "left",
+              },
+              ...categories.map((c) => ({
+                key: c,
+                header: c,
+                minWidth: 14,
+                align: "center" as const,
+                isInputColumn: true,
+                validation: {
+                  type: "decimal" as const,
+                  min: 0,
+                  max: 100,
+                  promptTitle: `Input Nilai ${c}`,
+                  prompt: "Masukkan angka antara 0 sampai 100.",
+                  errorTitle: "Nilai Di Luar Batas",
+                  error: "Nilai harus berupa angka antara 0 sampai 100.",
+                },
+              })),
+            ],
+            rows: templateData,
+            footerNote:
+              "Isi nilai hanya pada kolom berwarna kuning (rentang 0-100). Jangan mengubah kolom NIS dan nama header tabel agar proses impor berhasil.",
+          },
+        ],
+        {
+          title: "Panduan Pengisian Template Input Nilai",
+          theme: "navy",
+          steps: [
+            "Buka sheet 'Format Nilai' dan isi angka nilai hanya pada kolom berwarna kuning.",
+            "Pastikan nilai berada dalam rentang 0 sampai 100 (boleh menggunakan desimal, misal 85.5).",
+            "Jangan mengubah urutan atau isi kolom NIS dan Nama Header pada baris 5.",
+            "Simpan berkas (.xlsx), lalu unggah kembali melalui tombol 'Impor Excel' di SIMESA.",
+          ],
+          columnsGuide: [
+            {
+              kolom: "No & NIS",
+              aturan: "Identitas referensi siswa dari sistem (jangan diubah).",
+              contoh: "2024001",
+            },
+            {
+              kolom: "NamaLengkap",
+              aturan: "Nama lengkap siswa terdaftar (jangan diubah).",
+              contoh: "Andi Prasetyo",
+            },
+            {
+              kolom: categories.join(" / ") || "Kategori Nilai",
+              aturan: "Kolom input wajib diisi angka 0 sampai 100. Kosongkan jika belum ada nilai.",
+              contoh: "88",
+            },
+          ],
+        }
+      );
+      toast.success("Template nilai berhasil diunduh!");
+    } catch {
+      toast.error("Gagal mengunduh template nilai");
+    }
   };
 
-  const handleExportExcel = () => {
-    const dataToExport = siswaList.map((s) => {
+  const handleExportExcel = async () => {
+    if (siswaList.length === 0) return toast.error("Tidak ada siswa");
+    const dataToExport = siswaList.map((s, idx) => {
       const row: Record<string, string | number> = {
+        No: idx + 1,
         NIS: s.nis,
         NamaLengkap: s.namaLengkap,
       };
@@ -424,12 +512,85 @@ export default function GuruNilaiPage() {
       row["Rata-rata"] = avg !== null ? avg : "";
       return row;
     });
-    if (dataToExport.length === 0) return toast.error("Tidak ada siswa");
-    const ws = XLSX.utils.json_to_sheet(dataToExport);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Data Nilai");
-    XLSX.writeFile(wb, `Data_Nilai_${selectedKelas}_${selectedMapel}.xlsx`);
-    toast.success("Data nilai berhasil diekspor!");
+
+    const summaryRow: Record<string, string | number> = {
+      No: "",
+      NIS: "",
+      NamaLengkap: "Rata-rata Kelas",
+    };
+    categories.forEach((c) => {
+      const vals = dataToExport
+        .map((r) => (r[c] === "" ? NaN : Number(r[c])))
+        .filter((v) => Number.isFinite(v));
+      summaryRow[c] =
+        vals.length > 0
+          ? Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1))
+          : "-";
+    });
+    const avgVals = dataToExport
+      .map((r) => (r["Rata-rata"] === "" ? NaN : Number(r["Rata-rata"])))
+      .filter((v) => Number.isFinite(v));
+    summaryRow["Rata-rata"] =
+      avgVals.length > 0
+        ? Number((avgVals.reduce((a, b) => a + b, 0) / avgVals.length).toFixed(1))
+        : "-";
+
+    try {
+      await downloadStyledExcel(
+        `Data_Nilai_${selectedKelas}_${selectedMapel}.xlsx`,
+        [
+          {
+            name: "Data Nilai",
+            title: "Rekap Data Penilaian Siswa",
+            theme: "navy",
+            metadata: [
+              { label: "Kelas", value: selectedKelas },
+              { label: "Mata Pelajaran", value: selectedMapel },
+              {
+                label: "Kriteria",
+                value: activeCriteriaObj?.namaKriteria || "-",
+              },
+              { label: "Total Siswa", value: `${siswaList.length} Siswa` },
+            ],
+            columns: [
+              { key: "No", header: "No", width: 6, align: "center" },
+              {
+                key: "NIS",
+                header: "NIS",
+                minWidth: 14,
+                align: "center",
+                numFmt: "@",
+              },
+              {
+                key: "NamaLengkap",
+                header: "Nama Lengkap",
+                minWidth: 26,
+                align: "left",
+              },
+              ...categories.map((c) => ({
+                key: c,
+                header: c,
+                minWidth: 13,
+                align: "center" as const,
+                semanticStyle: scoreCellStyle,
+              })),
+              {
+                key: "Rata-rata",
+                header: "Rata-rata",
+                minWidth: 13,
+                align: "center",
+                semanticStyle: scoreCellStyle,
+              },
+            ],
+            rows: dataToExport,
+            summaryRow,
+          },
+        ]
+      );
+      toast.success("Data nilai berhasil diekspor!");
+    } catch {
+      toast.error("Gagal mengekspor data nilai");
+    }
   };
 
   const handleImportExcel = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -438,10 +599,9 @@ export default function GuruNilaiPage() {
     setImporting(true);
     try {
       const data = await file.arrayBuffer();
-      const workbook = XLSX.read(data);
-      const sheet = workbook.Sheets[workbook.SheetNames[0]];
-      const rows =
-        XLSX.utils.sheet_to_json<Record<string, string | number>>(sheet);
+      const rows = parseExcelSheetSmart(data, {
+        expectedHeaders: ["NIS", "NamaLengkap", ...categories],
+      });
 
       if (rows.length === 0) {
         toast.error("File excel kosong");
@@ -541,14 +701,56 @@ export default function GuruNilaiPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Input Nilai Multi-Kategori"
-        badge="Portal Guru"
-        description="Kelola komponen penilaian Tugas, UTS, UAS, Praktek, maupun kriteria non-akademik SPK SAW"
-        icon={PenLine}
-      >
-        {showGrid && (
+    <ModulePageShell
+      title="Input Nilai Multi-Kategori"
+      eyebrow="Akademik | Portal Guru"
+      description="Kelola penilaian Tugas, UTS, UAS, Praktik, dan aspek penilaian sikap siswa."
+      icon={PenLine}
+      theme="navy"
+      stats={
+        showGrid
+          ? [
+              {
+                label: "Total Siswa",
+                value: siswaList.length,
+                sublabel: `Kelas ${selectedKelas}`,
+              },
+              {
+                label: "Kategori Penilaian",
+                value: categories.length,
+                sublabel: isAkademik ? "Kolom nilai aktif" : "Aspek penilaian",
+                tone: "blue",
+              },
+              {
+                label: "Mata Pelajaran",
+                value: selectedMapel || "-",
+                sublabel: "Mapel diampu",
+              },
+              {
+                label: "Bobot Kriteria",
+                value: activeCriteriaObj
+                  ? `${formatBobotPct(activeCriteriaObj.bobot)}%`
+                  : "-",
+                sublabel: activeCriteriaObj?.namaKriteria || "SPK SAW",
+                tone: "emerald",
+              },
+            ]
+          : [
+              {
+                label: "Kelas Diampu",
+                value: classes.length,
+                sublabel: "Penugasan aktif",
+              },
+              {
+                label: "Kriteria Penilaian",
+                value: criteria.length,
+                sublabel: "Parameter evaluasi",
+                tone: "blue",
+              },
+            ]
+      }
+      actions={
+        showGrid ? (
           <>
             <Button
               variant="outline"
@@ -556,7 +758,7 @@ export default function GuruNilaiPage() {
               className="gap-1.5"
               onClick={handleDownloadTemplate}
             >
-              <Download className="h-3.5 w-3.5 text-slate-500" /> Template
+              <Download className="h-3.5 w-3.5" /> Template
             </Button>
             <Button
               variant="outline"
@@ -564,7 +766,7 @@ export default function GuruNilaiPage() {
               className="gap-1.5"
               onClick={handleExportExcel}
             >
-              <Save className="h-3.5 w-3.5 text-slate-500" /> Ekspor Excel
+              <Save className="h-3.5 w-3.5" /> Ekspor Excel
             </Button>
             <Button
               variant="outline"
@@ -576,7 +778,7 @@ export default function GuruNilaiPage() {
               {importing ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <Upload className="h-3.5 w-3.5 text-slate-500" />
+                <Upload className="h-3.5 w-3.5" />
               )}
               Impor Excel
             </Button>
@@ -588,8 +790,10 @@ export default function GuruNilaiPage() {
               onChange={handleImportExcel}
             />
           </>
-        )}
-      </PageHeader>
+        ) : undefined
+      }
+      sheetClassName="p-5 sm:p-6 space-y-6"
+    >
 
       {classes.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-10 text-center space-y-3">
@@ -647,7 +851,7 @@ export default function GuruNilaiPage() {
             icon={PenLine}
             eyebrow="Langkah 1 dari 2"
             title="Mulai Sesi Penilaian Siswa"
-            description="Pilih target kelas penugasan, mata pelajaran, dan kriteria evaluasi SPK SAW untuk membuka lembar pengisian nilai."
+            description="Pilih kelas penugasan, mata pelajaran, dan aspek penilaian untuk membuka lembar pengisian nilai."
             submitLabel="Buka Lembar Penilaian"
             onSubmit={handleLoad}
             loading={loading}
@@ -700,7 +904,7 @@ export default function GuruNilaiPage() {
 
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-slate-700">
-                Kriteria Penilaian SPK
+                Aspek Penilaian
               </Label>
               <Select
                 value={selectedCriteria}
@@ -904,15 +1108,15 @@ export default function GuruNilaiPage() {
                             return (
                               <tr
                                 key={siswa.studentId}
-                                className="group/row transition-all duration-200 hover:bg-[#091524] hover:shadow-md"
+                                className="group/row transition-all duration-200 hover:bg-slate-50/90 "
                               >
-                                <td className="px-4 py-2.5 w-12 min-w-[48px] text-slate-500 group-hover/row:text-slate-400 font-mono sticky left-0 z-10 bg-white group-hover/row:bg-[#091524] transition-colors">
+                                <td className="px-4 py-2.5 w-12 min-w-[48px] text-slate-500 font-mono sticky left-0 z-10 bg-white transition-colors">
                                   {i + 1}
                                 </td>
-                                <td className="px-4 py-2.5 w-24 min-w-[96px] font-mono text-slate-600 group-hover/row:text-slate-400 sticky left-12 z-10 bg-white group-hover/row:bg-[#091524] transition-colors">
+                                <td className="px-4 py-2.5 w-24 min-w-[96px] font-mono text-slate-600 sticky left-12 z-10 bg-white transition-colors">
                                   {siswa.nis}
                                 </td>
-                                <td className="px-4 py-2.5 font-semibold text-slate-800 group-hover/row:text-white transition-colors">
+                                <td className="px-4 py-2.5 font-semibold text-slate-800 transition-colors">
                                   {siswa.namaLengkap}
                                 </td>
 
@@ -951,13 +1155,13 @@ export default function GuruNilaiPage() {
                                             };
                                           });
                                         }}
-                                        className="w-20 h-8 text-center font-mono text-xs font-semibold group-hover/row:bg-slate-900/90 group-hover/row:border-slate-700 group-hover/row:text-white group-hover/row:[color-scheme:dark] transition-colors"
+                                        className="w-20 h-8 text-center font-mono text-xs font-semibold transition-colors"
                                       />
                                     </div>
                                   </td>
                                 ))}
                                 {isAkademik && (
-                                  <td className="px-4 py-2.5 text-center font-mono font-bold bg-blue-50/40 group-hover/row:bg-blue-950/30 text-blue-700 group-hover/row:text-blue-300 transition-colors">
+                                  <td className="px-4 py-2.5 text-center font-mono font-bold bg-blue-50/40 text-blue-700 transition-colors">
                                     {rerata !== null ? rerata : "-"}
                                   </td>
                                 )}
@@ -990,6 +1194,6 @@ export default function GuruNilaiPage() {
           )}
         </>
       )}
-    </div>
+    </ModulePageShell>
   );
 }

@@ -4,7 +4,6 @@ import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
-  User,
   KeyRound,
   Loader2,
   Eye,
@@ -20,7 +19,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { toast } from "sonner";
-import { PageHeader } from "@/components/shared/page-header";
+import { ModulePageShell } from "@/components/shared/module-page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -288,17 +287,21 @@ export default function ProfilSiswaPage() {
   const strength = calculateStrength(newPassword);
 
   return (
-    <div className="space-y-6 w-full">
-      <PageHeader
-        title="Profil & Keamanan Akun Siswa"
-        badge="Portal Siswa"
-        description="Kelola foto profil akun peserta didik dan perbarui kata sandi login Anda"
-        icon={User}
-      />
-
+    <ModulePageShell
+      theme="navy"
+      eyebrow="Akun Saya | Portal Siswa"
+      title="Profil & Keamanan Akun Siswa"
+      description="Kelola foto profil akun peserta didik dan perbarui kata sandi login Anda."
+      stats={[
+        { label: "NIS / Username", value: username },
+        { label: "Kelas", value: studentMeta?.kelas || "Aktif", tone: "blue" },
+        { label: "Status Akun", value: "Aktif", tone: "emerald" },
+      ]}
+      sheetClassName="p-5 sm:p-6"
+    >
       <div className="grid gap-6 md:grid-cols-5">
         {/* Kolom Identitas & Foto */}
-        <div className="md:col-span-2 rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs flex flex-col justify-between space-y-6">
+        <div className="md:col-span-2 md:border-r border-slate-200 md:pr-8 flex flex-col justify-between space-y-6">
           <div className="space-y-5">
             {/* Foto Profil & Info Identitas Bersatu */}
             <div className="flex items-center gap-3.5 pb-4 border-b border-slate-100">
@@ -423,59 +426,59 @@ export default function ProfilSiswaPage() {
               isSaving={uploadingPhoto}
             />
 
-            {/* 4 Kartu Detail Kredensial & Peran dengan Dark Hover */}
+            {/* 4 Kartu Detail Kredensial & Peran */}
             <div className="grid grid-cols-1 gap-2.5 text-xs">
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition-all duration-300 hover:bg-[#091524] hover:border-slate-800 hover:shadow-lg group cursor-pointer flex items-center gap-3">
-                <div className="h-9 w-9 rounded-lg bg-white border border-slate-200/80 flex items-center justify-center text-blue-600 shrink-0 transition-colors group-hover:bg-blue-500/20 group-hover:text-blue-400 group-hover:border-blue-500/30">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 flex items-center gap-3">
+                <div className="h-9 w-9 rounded-lg bg-white border border-slate-200/80 flex items-center justify-center text-blue-600 shrink-0">
                   <IdCard className="h-4 w-4" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 group-hover:text-slate-400 transition-colors">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                     NIS / Username Login
                   </p>
-                  <p className="font-mono text-sm font-bold text-slate-900 group-hover:text-white mt-0.5 truncate transition-colors">
+                  <p className="font-mono text-sm font-bold text-slate-900 mt-0.5 truncate">
                     {username}
                   </p>
                 </div>
               </div>
 
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition-all duration-300 hover:bg-[#091524] hover:border-slate-800 hover:shadow-lg group cursor-pointer flex items-center gap-3">
-                <div className="h-9 w-9 rounded-lg bg-white border border-slate-200/80 flex items-center justify-center text-emerald-600 shrink-0 transition-colors group-hover:bg-emerald-500/20 group-hover:text-emerald-400 group-hover:border-emerald-500/30">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 flex items-center gap-3">
+                <div className="h-9 w-9 rounded-lg bg-white border border-slate-200/80 flex items-center justify-center text-emerald-600 shrink-0">
                   <GraduationCap className="h-4 w-4" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 group-hover:text-slate-400 transition-colors">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                     Kelas & Angkatan
                   </p>
-                  <p className="text-sm font-bold text-slate-900 group-hover:text-white mt-0.5 truncate transition-colors">
+                  <p className="text-sm font-bold text-slate-900 mt-0.5 truncate">
                     {kelasLabel}
                   </p>
                 </div>
               </div>
 
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition-all duration-300 hover:bg-[#091524] hover:border-slate-800 hover:shadow-lg group cursor-pointer flex items-center gap-3">
-                <div className="h-9 w-9 rounded-lg bg-white border border-slate-200/80 flex items-center justify-center text-amber-600 shrink-0 transition-colors group-hover:bg-amber-500/20 group-hover:text-amber-400 group-hover:border-amber-500/30">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 flex items-center gap-3">
+                <div className="h-9 w-9 rounded-lg bg-white border border-slate-200/80 flex items-center justify-center text-amber-600 shrink-0">
                   <Mail className="h-4 w-4" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 group-hover:text-slate-400 transition-colors">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                     Email Akun
                   </p>
-                  <p className="text-xs font-semibold text-slate-800 group-hover:text-white mt-0.5 truncate transition-colors">
+                  <p className="text-xs font-semibold text-slate-800 mt-0.5 truncate">
                     {userEmail}
                   </p>
                 </div>
               </div>
 
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition-all duration-300 hover:bg-[#091524] hover:border-slate-800 hover:shadow-lg group cursor-pointer flex items-center gap-3">
-                <div className="h-9 w-9 rounded-lg bg-white border border-slate-200/80 flex items-center justify-center text-indigo-600 shrink-0 transition-colors group-hover:bg-indigo-500/20 group-hover:text-indigo-400 group-hover:border-indigo-500/30">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 flex items-center gap-3">
+                <div className="h-9 w-9 rounded-lg bg-white border border-slate-200/80 flex items-center justify-center text-indigo-600 shrink-0">
                   <BookUser className="h-4 w-4" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 group-hover:text-slate-400 transition-colors">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                     Role Sistem
                   </p>
-                  <span className="inline-flex items-center gap-1.5 mt-0.5 px-2 py-0.5 rounded text-xs font-semibold bg-blue-50 text-[#1e3a8a] border border-blue-200 group-hover:bg-blue-500/20 group-hover:text-blue-300 group-hover:border-blue-500/30 transition-colors">
+                  <span className="inline-flex items-center gap-1.5 mt-0.5 px-2 py-0.5 rounded text-xs font-semibold bg-blue-50 text-[#1e3a8a] border border-blue-200">
                     {appRole}
                   </span>
                 </div>
@@ -483,8 +486,8 @@ export default function ProfilSiswaPage() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3.5 text-xs text-slate-500 leading-relaxed transition-all duration-300 hover:bg-[#091524] hover:border-slate-800 hover:text-slate-300 hover:shadow-lg group cursor-pointer flex items-start gap-2.5">
-            <ShieldAlert className="h-4 w-4 text-amber-500 group-hover:text-amber-400 shrink-0 mt-0.5 transition-colors" />
+          <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3.5 text-xs text-slate-500 leading-relaxed flex items-start gap-2.5">
+            <ShieldAlert className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
             <span>
               Jangan bagikan kata sandi akun Anda kepada siapapun. Hubungi Wali Kelas atau Administrator bila lupa kata sandi.
             </span>
@@ -492,7 +495,7 @@ export default function ProfilSiswaPage() {
         </div>
 
         {/* Kolom Update Password */}
-        <div className="md:col-span-3 rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="md:col-span-3 space-y-4">
           <div className="pb-3 border-b border-slate-100">
             <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
               <KeyRound className="h-4 w-4 text-blue-600" /> Perbarui Kata Sandi
@@ -503,11 +506,11 @@ export default function ProfilSiswaPage() {
           </div>
 
           <div className="pt-2">
-            <div className="mb-5 rounded-xl border border-slate-200/80 bg-slate-50/80 p-4 text-xs text-slate-600 transition-all duration-300 hover:bg-[#091524] hover:border-slate-800 hover:text-slate-300 hover:shadow-lg group cursor-pointer">
-              <p className="font-semibold text-slate-800 group-hover:text-white mb-1.5 flex items-center gap-1.5 transition-colors">
-                <AlertCircle className="w-3.5 h-3.5 text-blue-600 group-hover:text-blue-400 transition-colors" /> Catatan Keamanan:
+            <div className="mb-5 rounded-xl border border-slate-200/80 bg-slate-50/80 p-4 text-xs text-slate-600">
+              <p className="font-semibold text-slate-800 mb-1.5 flex items-center gap-1.5">
+                <AlertCircle className="w-3.5 h-3.5 text-blue-600" /> Catatan Keamanan:
               </p>
-              <ul className="list-disc pl-4 space-y-1 text-xs text-slate-600 group-hover:text-slate-300 transition-colors">
+              <ul className="list-disc pl-4 space-y-1 text-xs text-slate-600 transition-colors">
                 <li>
                   Kata sandi terenkripsi secara kriptografis dan tidak dapat ditampilkan dalam teks biasa.
                 </li>
@@ -655,6 +658,6 @@ export default function ProfilSiswaPage() {
           </div>
         </div>
       </div>
-    </div>
+    </ModulePageShell>
   );
 }

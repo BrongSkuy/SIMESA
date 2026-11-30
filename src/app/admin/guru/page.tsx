@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import Image from "next/image";
 import { GraduationCap, Plus, Search, Filter, RotateCcw, Edit, Trash2, Loader2, Camera, ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
-import { PageHeader } from "@/components/shared/page-header";
+import { ModulePageShell } from "@/components/shared/module-page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { compressImage } from "@/lib/image-compress";
@@ -257,35 +257,74 @@ export default function AdminGuruPage() {
 
   if (loading) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-7 w-7 animate-spin text-blue-600" />
-      </div>
+      <ModulePageShell
+        title="Data Guru"
+        eyebrow="Data Master | Portal Admin"
+        description="Daftar dewan guru, nomor induk pegawai (NIP), dan status keaktifan staf pengajar."
+        icon={GraduationCap}
+        theme="navy"
+        stats={[
+          { label: "Total Pengajar", value: "...", sublabel: "Terdaftar di sistem" },
+          { label: "Guru Aktif", value: "...", sublabel: "Sedang bertugas", tone: "emerald" },
+          { label: "Nonaktif", value: "...", sublabel: "Tidak aktif" },
+        ]}
+        sheetClassName="p-8"
+      >
+        <div className="flex flex-col items-center justify-center py-20 gap-2.5 text-slate-500">
+          <Loader2 className="h-7 w-7 animate-spin text-blue-600" />
+          <p className="text-xs font-medium">Memuat data dewan guru...</p>
+        </div>
+      </ModulePageShell>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Data Guru"
-        badge={`${teachers.length} Pengajar`}
-        description="Daftar dewan guru, nomor induk pegawai (NIP), dan status keaktifan staf pengajar."
-        icon={GraduationCap}
-      >
-        <Dialog
-          open={dialogOpen}
-          onOpenChange={(open) => {
-            setDialogOpen(open);
-            if (!open) resetForm();
-          }}
-        >
-          <DialogTrigger
-            render={
-              <Button size="sm">
-                <Plus className="h-3.5 w-3.5" />
-                Tambah Guru
-              </Button>
-            }
-          />
+    <ModulePageShell
+      title="Data Guru"
+      eyebrow="Data Master | Portal Admin"
+      description="Daftar dewan guru, nomor induk pegawai (NIP), dan status keaktifan staf pengajar."
+      icon={GraduationCap}
+      theme="navy"
+      stats={[
+        {
+          label: "Total Pengajar",
+          value: teachers.length,
+          sublabel: "Terdaftar di sistem",
+        },
+        {
+          label: "Guru Aktif",
+          value: teachers.filter((t) => t.status === "aktif").length,
+          sublabel: "Sedang bertugas",
+          tone: "emerald",
+        },
+        {
+          label: "Nonaktif",
+          value: teachers.filter((t) => t.status !== "aktif").length,
+          sublabel: "Tidak aktif",
+          tone:
+            teachers.filter((t) => t.status !== "aktif").length > 0
+              ? "amber"
+              : "default",
+        },
+      ]}
+      sheetClassName="p-5 sm:p-6 space-y-5"
+      actions={
+        <>
+          <Dialog
+            open={dialogOpen}
+            onOpenChange={(open) => {
+              setDialogOpen(open);
+              if (!open) resetForm();
+            }}
+          >
+            <DialogTrigger
+              render={
+                <Button size="sm">
+                  <Plus className="h-3.5 w-3.5" />
+                  Tambah Guru
+                </Button>
+              }
+            />
           <DialogContent className="max-w-lg rounded-lg border-slate-200">
             <DialogHeader>
               <DialogTitle className="text-base font-bold text-slate-900">
@@ -583,10 +622,12 @@ export default function AdminGuruPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-      </PageHeader>
+        </>
+      }
+    >
 
       {/* Enterprise Filter Toolbar */}
-      <div className="py-3.5 border-y border-slate-200 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="pb-3.5 border-b border-slate-200 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1 max-w-md">
           <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
           <Input
@@ -673,14 +714,14 @@ export default function AdminGuruPage() {
                 paginatedTeachers.map((guru, i) => (
                   <TableRow
                     key={guru.id}
-                    className="group/row transition-all duration-200 hover:bg-[#091524] hover:shadow-md cursor-pointer border-b border-slate-100 last:border-0"
+                    className="group/row transition-colors duration-200 hover:bg-slate-50/90 border-b border-slate-100 last:border-0"
                   >
-                    <TableCell className="text-center font-mono text-slate-400 group-hover/row:text-slate-500">
+                    <TableCell className="text-center font-mono text-slate-400 ">
                       {(safePage - 1) * ITEMS_PER_PAGE + i + 1}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-md bg-slate-100 group-hover/row:bg-slate-800 text-slate-700 group-hover/row:text-slate-200 border border-slate-200 group-hover/row:border-slate-700 font-semibold flex items-center justify-center text-xs shrink-0 overflow-hidden transition-colors">
+                        <div className="w-8 h-8 rounded-md bg-slate-100 text-slate-700 border border-slate-200 font-semibold flex items-center justify-center text-xs shrink-0 overflow-hidden transition-colors">
                           {guru.foto ? (
                             <Image
                               src={guru.foto}
@@ -695,10 +736,10 @@ export default function AdminGuruPage() {
                           )}
                         </div>
                         <div>
-                          <div className="font-semibold text-slate-900 group-hover/row:text-white transition-colors">
+                          <div className="font-semibold text-slate-900 transition-colors">
                             {guru.namaLengkap}
                           </div>
-                          <div className="text-xs text-slate-500 group-hover/row:text-slate-400 tabular-nums transition-colors">
+                          <div className="text-xs text-slate-500 tabular-nums transition-colors">
                             NIP: {guru.nip}
                           </div>
                         </div>
@@ -708,8 +749,8 @@ export default function AdminGuruPage() {
                       <span
                         className={
                           guru.jenisKelamin === "L"
-                            ? "inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-50 group-hover/row:bg-blue-500/15 text-blue-700 group-hover/row:text-blue-300 border border-blue-200 group-hover/row:border-blue-500/30 transition-colors"
-                            : "inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-indigo-50 group-hover/row:bg-indigo-500/15 text-indigo-700 group-hover/row:text-indigo-300 border border-indigo-200 group-hover/row:border-indigo-500/30 transition-colors"
+                            ? "inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 transition-colors"
+                            : "inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200 transition-colors"
                         }
                       >
                         {guru.jenisKelamin === "L" ? "Laki-laki" : "Perempuan"}
@@ -719,8 +760,8 @@ export default function AdminGuruPage() {
                       <span
                         className={
                           guru.status === "aktif"
-                            ? "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium bg-emerald-50 group-hover/row:bg-emerald-500/15 text-emerald-700 group-hover/row:text-emerald-300 border border-emerald-200 group-hover/row:border-emerald-500/30 transition-colors"
-                            : "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 group-hover/row:bg-slate-800 text-slate-600 group-hover/row:text-slate-400 border border-slate-200 group-hover/row:border-slate-700 transition-colors"
+                            ? "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 transition-colors"
+                            : "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200 transition-colors"
                         }
                       >
                         <span
@@ -739,7 +780,7 @@ export default function AdminGuruPage() {
                           type="button"
                           aria-label={`Edit ${guru.namaLengkap}`}
                           onClick={() => openEdit(guru)}
-                          className="inline-flex items-center justify-center h-7.5 w-7.5 rounded-md text-slate-600 group-hover/row:text-slate-300 hover:text-blue-400 hover:bg-slate-800 border border-transparent transition-colors cursor-pointer"
+                          className="inline-flex items-center justify-center h-7.5 w-7.5 rounded-md text-slate-600 hover:text-blue-600 hover:bg-blue-50 border border-transparent transition-colors cursor-pointer"
                         >
                           <Edit className="h-3.5 w-3.5" />
                         </button>
@@ -747,7 +788,7 @@ export default function AdminGuruPage() {
                           type="button"
                           aria-label={`Hapus ${guru.namaLengkap}`}
                           onClick={() => setDeleteTarget(guru)}
-                          className="inline-flex items-center justify-center h-7.5 w-7.5 rounded-md text-slate-500 group-hover/row:text-slate-400 hover:text-rose-400 hover:bg-slate-800 border border-transparent transition-colors cursor-pointer"
+                          className="inline-flex items-center justify-center h-7.5 w-7.5 rounded-md text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-transparent transition-colors cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -924,6 +965,6 @@ export default function AdminGuruPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </ModulePageShell>
   );
 }

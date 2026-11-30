@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { Building2, Plus, Edit, Trash2, Loader2, Users, UserCheck, Search, Filter, RotateCcw, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
-import { PageHeader } from "@/components/shared/page-header";
+import { ModulePageShell } from "@/components/shared/module-page-shell";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -208,35 +208,71 @@ export default function AdminKelasPage() {
 
   if (loading) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-7 w-7 animate-spin text-blue-600" />
-      </div>
+      <ModulePageShell
+        title="Data Kelas"
+        eyebrow="Data Master | Portal Admin"
+        description="Kelola daftar kelas, tingkat kelas, dan alokasi wali kelas."
+        icon={Building2}
+        theme="navy"
+        stats={[
+          { label: "Total Kelas", value: "...", sublabel: "Rombel aktif" },
+          { label: "Dengan Wali Kelas", value: "...", sublabel: "Sudah ditetapkan", tone: "emerald" },
+          { label: "Total Siswa", value: "...", sublabel: "Seluruh rombel", tone: "blue" },
+        ]}
+        sheetClassName="p-8"
+      >
+        <div className="flex flex-col items-center justify-center py-20 gap-2.5 text-slate-500">
+          <Loader2 className="h-7 w-7 animate-spin text-blue-600" />
+          <p className="text-xs font-medium">Memuat daftar kelas...</p>
+        </div>
+      </ModulePageShell>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Data Kelas"
-        badge={`${classes.length} Kelas`}
-        description="Kelola daftar kelas, tingkat kelas, dan alokasi wali kelas."
-        icon={Building2}
-      >
-        <Dialog
-          open={dialogOpen}
-          onOpenChange={(open) => {
-            setDialogOpen(open);
-            if (!open) resetForm();
-          }}
-        >
-          <DialogTrigger
-            render={
-              <Button size="sm">
-                <Plus className="h-3.5 w-3.5" />
-                Tambah Kelas
-              </Button>
-            }
-          />
+    <ModulePageShell
+      title="Data Kelas"
+      eyebrow="Data Master | Portal Admin"
+      description="Kelola daftar kelas, tingkat kelas, dan alokasi wali kelas."
+      icon={Building2}
+      theme="navy"
+      stats={[
+        {
+          label: "Total Kelas",
+          value: classes.length,
+          sublabel: "Rombel aktif",
+        },
+        {
+          label: "Dengan Wali Kelas",
+          value: classes.filter((c) => Boolean(c.waliKelas)).length,
+          sublabel: "Sudah ditetapkan",
+          tone: "emerald",
+        },
+        {
+          label: "Total Siswa",
+          value: classes.reduce((sum, c) => sum + c.jumlahSiswa, 0),
+          sublabel: "Seluruh rombel",
+          tone: "blue",
+        },
+      ]}
+      sheetClassName="p-5 sm:p-6 space-y-5"
+      actions={
+        <>
+          <Dialog
+            open={dialogOpen}
+            onOpenChange={(open) => {
+              setDialogOpen(open);
+              if (!open) resetForm();
+            }}
+          >
+            <DialogTrigger
+              render={
+                <Button size="sm">
+                  <Plus className="h-3.5 w-3.5" />
+                  Tambah Kelas
+                </Button>
+              }
+            />
           <DialogContent className="rounded-lg border-slate-200">
             <DialogHeader>
               <DialogTitle className="text-base font-bold text-slate-900">
@@ -416,10 +452,12 @@ export default function AdminKelasPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-      </PageHeader>
+        </>
+      }
+    >
 
       {/* Enterprise Filter Toolbar */}
-      <div className="py-3.5 border-y border-slate-200 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="pb-3.5 border-b border-slate-200 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1 max-w-md">
           <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
           <Input
@@ -496,48 +534,48 @@ export default function AdminKelasPage() {
           {filteredClasses.map((kelas) => (
             <div
               key={kelas.id}
-              className="bg-white p-5 hover:bg-[#091524] transition-all duration-200 group flex flex-col justify-between"
+              className="bg-white p-5 hover:border-slate-300/90 transition-all duration-200 group flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-start justify-between gap-3 mb-4">
                   <div className="flex items-center gap-3">
-                    <div className="h-9 w-9 bg-slate-100 group-hover:bg-slate-800 text-slate-800 group-hover:text-white border border-slate-200 group-hover:border-slate-700 flex items-center justify-center font-bold text-xs shrink-0 transition-colors">
+                    <div className="h-9 w-9 bg-slate-100 text-slate-800 border border-slate-200 flex items-center justify-center font-bold text-xs shrink-0 transition-colors">
                       {kelas.namaKelas}
                     </div>
                     <div>
-                      <h3 className="text-sm font-bold text-slate-900 group-hover:text-white tracking-tight transition-colors">
+                      <h3 className="text-sm font-bold text-slate-900 tracking-tight transition-colors">
                         Kelas {kelas.namaKelas}
                       </h3>
-                      <p className="text-xs text-slate-500 group-hover:text-slate-400 transition-colors">
+                      <p className="text-xs text-slate-500 transition-colors">
                         Tingkat {kelas.tingkat}
                       </p>
                     </div>
                   </div>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-xs text-xs font-medium bg-blue-50 group-hover:bg-blue-500/15 text-blue-700 group-hover:text-blue-300 border border-blue-200 group-hover:border-blue-500/30 tabular-nums transition-colors">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-xs text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 tabular-nums transition-colors">
                     <Users className="w-3 h-3" />
                     {kelas.jumlahSiswa} siswa
                   </span>
                 </div>
 
-                <div className="bg-slate-50 group-hover:bg-slate-900/80 border border-slate-200 group-hover:border-slate-800 p-3 mb-4 transition-colors">
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 group-hover:text-slate-400 uppercase tracking-wider transition-colors">
-                    <UserCheck className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-500" />
+                <div className="bg-slate-50 border border-slate-200 p-3 mb-4 transition-colors">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 uppercase tracking-wider transition-colors">
+                    <UserCheck className="w-3.5 h-3.5 text-slate-400 " />
                     <span>Wali Kelas</span>
                   </div>
-                  <p className="text-xs font-semibold text-slate-800 group-hover:text-white mt-1 truncate transition-colors">
+                  <p className="text-xs font-semibold text-slate-800 mt-1 truncate transition-colors">
                     {kelas.waliKelas || "Belum ditentukan"}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 pt-3 border-t border-slate-100 group-hover:border-slate-800 transition-colors">
+              <div className="flex items-center gap-2 pt-3 border-t border-slate-100 transition-colors">
                 <Button
                   variant="outline"
                   size="sm"
-                  className="flex-1 group-hover:bg-slate-800 group-hover:border-slate-700 group-hover:text-white group-hover:hover:bg-slate-700 group-hover:hover:border-slate-600 group-hover:hover:text-white transition-colors"
+                  className="flex-1 transition-colors"
                   onClick={() => openEdit(kelas)}
                 >
-                  <Edit className="h-3.5 w-3.5 text-blue-600 group-hover:text-blue-400" />
+                  <Edit className="h-3.5 w-3.5 text-blue-600 " />
                   Edit Kelas
                 </Button>
                 <Button
@@ -595,6 +633,6 @@ export default function AdminKelasPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </ModulePageShell>
   );
 }
