@@ -14,6 +14,7 @@ export interface ModuleStatItem {
   tone?: "default" | "blue" | "emerald" | "amber" | "rose";
   onClick?: () => void;
   active?: boolean;
+  action?: React.ReactNode;
 }
 
 export interface ModuleTabItem {
@@ -271,7 +272,7 @@ export function ModulePageShell({
                   </>
                 );
 
-                if (stat.onClick) {
+                if (stat.onClick && !stat.action) {
                   return (
                     <button
                       key={`${stat.label}-${idx}`}
@@ -287,12 +288,39 @@ export function ModulePageShell({
                   );
                 }
 
+                if (stat.onClick && stat.action) {
+                  return (
+                    <div
+                      key={`${stat.label}-${idx}`}
+                      className={cn(
+                        "flex items-start justify-between gap-2 px-4 py-2.5 text-left transition-colors duration-200 hover:bg-white/[0.09] active:bg-white/[0.13]",
+                        stat.active && "bg-white/[0.11]"
+                      )}
+                    >
+                      <button
+                        type="button"
+                        onClick={stat.onClick}
+                        className="flex-1 min-w-0 text-left cursor-pointer focus-visible:outline-none"
+                      >
+                        {content}
+                      </button>
+                      <div className="shrink-0 -mt-0.5 -mr-1">{stat.action}</div>
+                    </div>
+                  );
+                }
+
                 return (
                   <div
                     key={`${stat.label}-${idx}`}
-                    className="px-4 py-2.5 text-left transition-colors duration-200 hover:bg-white/[0.07]"
+                    className={cn(
+                      "px-4 py-2.5 text-left transition-colors duration-200 hover:bg-white/[0.07]",
+                      stat.action && "flex items-start justify-between gap-2"
+                    )}
                   >
-                    {content}
+                    <div className="min-w-0 flex-1">{content}</div>
+                    {stat.action && (
+                      <div className="shrink-0 -mt-0.5 -mr-1">{stat.action}</div>
+                    )}
                   </div>
                 );
               })}
