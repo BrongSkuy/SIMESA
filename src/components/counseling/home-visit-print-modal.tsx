@@ -96,7 +96,7 @@ export function HomeVisitPrintModal({
               color: #000;
             }
             table.biodata td {
-              padding: 1px 0;
+              padding: 1.5px 0;
               vertical-align: top;
             }
             .label-col { width: 175px; }
@@ -121,22 +121,27 @@ export function HomeVisitPrintModal({
               height: 22px;
               width: 100%;
             }
-            .tanggal-kanan {
-              text-align: right;
-              margin: 12px 10px 4px 0;
-            }
             table.ttd-2col {
               width: 100%;
               border-collapse: collapse;
+              margin-top: 16px;
               font-size: 12pt;
               color: #000;
             }
+            .ttd-col-half {
+              width: 46%;
+              text-align: center;
+              vertical-align: top;
+            }
+            .ttd-col-gap {
+              width: 8%;
+            }
             .ttd-center {
-              margin-top: 8px;
+              margin-top: 14px;
               text-align: center;
               line-height: 1.25;
             }
-            .ttd-space-sm { height: 48px; }
+            .ttd-space-sm { height: 52px; }
             .nama-pejabat {
               font-weight: 700;
               text-decoration: underline;
@@ -207,35 +212,39 @@ export function HomeVisitPrintModal({
             </div>
           </div>
 
-          <div class="tanggal-kanan">
-            ${escapeLetterHtml(SCHOOL_IDENTITY.kota)}, ${
-              tanggalDisplay ? escapeLetterHtml(tanggalDisplay) : "........................ 20...."
-            }
-          </div>
-
           <table class="ttd-2col">
             <tbody>
               <tr>
-                <td style="width: 50%; text-align: left; padding-left: 24px;">Orang Tua/Wali</td>
-                <td style="width: 50%; text-align: center;">Wali kelas</td>
+                <td class="ttd-col-half">&nbsp;<br />Orang Tua/Wali</td>
+                <td class="ttd-col-gap"></td>
+                <td class="ttd-col-half">
+                  ${escapeLetterHtml(SCHOOL_IDENTITY.kota)}, ${
+                    tanggalDisplay
+                      ? escapeLetterHtml(tanggalDisplay)
+                      : "........................ 20...."
+                  }<br />
+                  Wali Kelas
+                </td>
               </tr>
               <tr>
-                <td style="height: 52px;"></td>
+                <td style="height: 56px;"></td>
+                <td></td>
                 <td></td>
               </tr>
               <tr>
-                <td style="text-align: left;">
+                <td class="ttd-col-half">
                   ${
                     ortuDisplay
                       ? `<span class="nama-pejabat">${escapeLetterHtml(ortuDisplay)}</span>`
-                      : `(........................................)`
+                      : `( ....................................... )`
                   }
                 </td>
-                <td style="text-align: center;">
+                <td class="ttd-col-gap"></td>
+                <td class="ttd-col-half">
                   ${
                     waliDisplay
                       ? `<span class="nama-pejabat">${escapeLetterHtml(waliDisplay)}</span>`
-                      : `(&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;.)`
+                      : `( ....................................... )`
                   }
                 </td>
               </tr>
@@ -243,8 +252,8 @@ export function HomeVisitPrintModal({
           </table>
 
           <div class="ttd-center">
-            <div>Mengetahui</div>
-            <div>Wks Kesiswaan</div>
+            <div>Mengetahui,</div>
+            <div>${escapeLetterHtml(SCHOOL_IDENTITY.pejabat.wksKesiswaan.jabatan)}</div>
             <div class="ttd-space-sm"></div>
             <div class="nama-pejabat">${escapeLetterHtml(SCHOOL_IDENTITY.pejabat.wksKesiswaan.nama)}</div>
           </div>
@@ -340,46 +349,50 @@ export function HomeVisitPrintModal({
             <table className="w-full mb-3 text-black border-collapse">
               <tbody>
                 <tr>
-                  <td className="w-[180px] align-top">Nama</td>
-                  <td className="w-[14px] align-top">:</td>
-                  <td className="align-top">{data.studentName || "-"}</td>
+                  <td className="w-[180px] py-0.5 align-top">Nama</td>
+                  <td className="w-[14px] py-0.5 align-top">:</td>
+                  <td className="py-0.5 align-top">
+                    {data.studentName || "-"}
+                  </td>
                 </tr>
                 <tr>
-                  <td className="align-top">Kelas</td>
-                  <td className="align-top">:</td>
-                  <td className="align-top">{data.studentKelas || "-"}</td>
+                  <td className="py-0.5 align-top">Kelas</td>
+                  <td className="py-0.5 align-top">:</td>
+                  <td className="py-0.5 align-top">
+                    {data.studentKelas || "-"}
+                  </td>
                 </tr>
                 <tr>
-                  <td className="align-top">Nama Orang Tua</td>
-                  <td className="align-top">:</td>
-                  <td className="align-top">
+                  <td className="py-0.5 align-top">Nama Orang Tua</td>
+                  <td className="py-0.5 align-top">:</td>
+                  <td className="py-0.5 align-top">
                     {ortuDisplay || (
                       <span className="inline-block border-b border-dotted border-black w-full h-3.5" />
                     )}
                   </td>
                 </tr>
                 <tr>
-                  <td className="align-top">Pekerjaan</td>
-                  <td className="align-top">:</td>
-                  <td className="align-top">
+                  <td className="py-0.5 align-top">Pekerjaan</td>
+                  <td className="py-0.5 align-top">:</td>
+                  <td className="py-0.5 align-top">
                     {data.pekerjaanOrangTua?.trim() || (
                       <span className="inline-block border-b border-dotted border-black w-full h-3.5" />
                     )}
                   </td>
                 </tr>
                 <tr>
-                  <td className="align-top">Alamat</td>
-                  <td className="align-top">:</td>
-                  <td className="align-top">
+                  <td className="py-0.5 align-top">Alamat</td>
+                  <td className="py-0.5 align-top">:</td>
+                  <td className="py-0.5 align-top">
                     {data.alamatRumah?.trim() || (
                       <span className="inline-block border-b border-dotted border-black w-full h-3.5" />
                     )}
                   </td>
                 </tr>
                 <tr>
-                  <td className="align-top">Telp/HP</td>
-                  <td className="align-top">:</td>
-                  <td className="align-top">
+                  <td className="py-0.5 align-top">Telp/HP</td>
+                  <td className="py-0.5 align-top">:</td>
+                  <td className="py-0.5 align-top">
                     {data.teleponOrangTua?.trim() || (
                       <span className="inline-block border-b border-dotted border-black w-full h-3.5" />
                     )}
@@ -407,45 +420,53 @@ export function HomeVisitPrintModal({
               </div>
             </div>
 
-            <div className="text-right pr-3 mt-4 mb-1">
-              {SCHOOL_IDENTITY.kota},{" "}
-              {tanggalDisplay || "........................ 20...."}
-            </div>
-
-            <table className="w-full border-collapse text-black">
+            {/* TANDA TANGAN SIMETRIS & RAPI */}
+            <table className="w-full border-collapse mt-5 text-black">
               <tbody>
                 <tr>
-                  <td className="w-1/2 text-left pl-6">Orang Tua/Wali</td>
-                  <td className="w-1/2 text-center">Wali kelas</td>
+                  <td className="w-[46%] text-center align-top">
+                    &nbsp;
+                    <br />
+                    Orang Tua/Wali
+                  </td>
+                  <td className="w-[8%]" />
+                  <td className="w-[46%] text-center align-top">
+                    {SCHOOL_IDENTITY.kota},{" "}
+                    {tanggalDisplay || "........................ 20...."}
+                    <br />
+                    Wali Kelas
+                  </td>
                 </tr>
                 <tr>
-                  <td className="h-[52px]" />
+                  <td className="h-[56px]" />
+                  <td />
                   <td />
                 </tr>
                 <tr>
-                  <td className="text-left">
+                  <td className="text-center">
                     {ortuDisplay ? (
                       <span className="font-bold underline">{ortuDisplay}</span>
                     ) : (
-                      <span>(........................................)</span>
+                      <span>( ....................................... )</span>
                     )}
                   </td>
+                  <td />
                   <td className="text-center">
                     {waliDisplay ? (
                       <span className="font-bold underline">{waliDisplay}</span>
                     ) : (
-                      <span>
-                        (&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;.)
-                      </span>
+                      <span>( ....................................... )</span>
                     )}
                   </td>
                 </tr>
               </tbody>
             </table>
 
-            <div className="text-center mt-3 leading-[1.3]">
-              <p className="m-0">Mengetahui</p>
-              <p className="m-0">Wks Kesiswaan</p>
+            <div className="text-center mt-4 leading-[1.3]">
+              <p className="m-0">Mengetahui,</p>
+              <p className="m-0">
+                {SCHOOL_IDENTITY.pejabat.wksKesiswaan.jabatan}
+              </p>
               <div className="h-12" />
               <p className="m-0 font-bold underline">
                 {SCHOOL_IDENTITY.pejabat.wksKesiswaan.nama}

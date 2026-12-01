@@ -38,11 +38,11 @@ export function DispensationPrintModal({
 
   if (!data) return null;
 
-  /**
-   * Cetak menggunakan iframe terisolasi agar 100% identik dengan pratinjau,
-   * berada tepat di bagian atas kertas A4, tidak terpotong dialog modal,
-   * dan tidak mencetak tombol atau pembungkus antarmuka web.
-   */
+  const tanggalDisplay = formatTanggalIndonesia(data.tanggal);
+  const waktuDisplay = formatRentangWaktu(data.jamMulai, data.jamSelesai);
+  const issuerDisplay =
+    data.issuerName || data.diterbitkanOleh || "Petugas BK dan Kesiswaan";
+
   const handlePrint = () => {
     const htmlContent = `
       <!DOCTYPE html>
@@ -51,10 +51,7 @@ export function DispensationPrintModal({
           <meta charset="utf-8" />
           <title>Surat Dispensasi - ${escapeLetterHtml(data.nomorSurat)}</title>
           <style>
-            @page {
-              size: A4 portrait;
-              margin: 0;
-            }
+            @page { size: A4 portrait; margin: 0; }
             * {
               box-sizing: border-box;
               -webkit-print-color-adjust: exact !important;
@@ -65,58 +62,49 @@ export function DispensationPrintModal({
               color: #000;
               margin: 0;
               padding: 11mm 25mm 14mm 25mm;
-              font-size: 11.5pt;
+              font-size: 12pt;
               line-height: 1.45;
               background: #fff;
             }
             ${OFFICIAL_LETTERHEAD_PRINT_CSS}
             .judul-surat {
               text-align: center;
-              margin: 16px 0;
+              margin: 12px 0 16px 0;
             }
             .judul-surat h4 {
               font-size: 13pt;
-              font-weight: bold;
+              font-weight: 700;
               text-decoration: underline;
               text-transform: uppercase;
               margin: 0;
-              letter-spacing: 0.5px;
             }
             .judul-surat p {
-              font-size: 10.5pt;
-              font-weight: 600;
-              margin: 4px 0 0 0;
+              font-size: 11.5pt;
+              margin: 3px 0 0 0;
             }
             .paragraf {
-              text-align: justify;
-              margin-bottom: 12px;
-              line-height: 1.5;
+              text-align: left;
+              margin: 0 0 10px 0;
             }
             table.biodata {
               width: 100%;
               border-collapse: collapse;
-              margin: 12px 0 16px 0;
-              font-size: 11.5pt;
+              margin: 10px 0 14px 0;
+              font-size: 12pt;
+              color: #000;
             }
             table.biodata td {
-              padding: 4px 2px;
+              padding: 2.5px 0;
               vertical-align: top;
             }
-            .label-col {
-              width: 220px;
-              font-weight: 600;
-            }
-            .separator-col {
-              width: 15px;
-              text-align: center;
-            }
+            .label-col { width: 195px; }
+            .separator-col { width: 14px; text-align: left; }
             .ketentuan-box {
-              background-color: #f9f9f9;
-              border: 1px solid #ccc;
-              border-radius: 4px;
-              padding: 10px 14px;
-              margin: 14px 0;
-              font-size: 10pt;
+              border: 1px solid #000;
+              padding: 9px 14px;
+              margin: 12px 0 14px 0;
+              font-size: 11pt;
+              background: #fff;
             }
             .ketentuan-box strong {
               display: block;
@@ -127,8 +115,7 @@ export function DispensationPrintModal({
               padding-left: 18px;
             }
             .ketentuan-box li {
-              margin-bottom: 3px;
-              color: #333;
+              margin-bottom: 2px;
             }
             .tanda-tangan-wrapper {
               display: flex;
@@ -138,43 +125,34 @@ export function DispensationPrintModal({
             .tanda-tangan-box {
               text-align: center;
               width: 240px;
-              font-size: 11pt;
+              font-size: 12pt;
             }
             .stempel-space {
-              height: 55px;
-              display: flex;
-              align-items: center;
-              justify-content: center;
+              height: 64px;
             }
             .nama-pejabat {
-              font-weight: bold;
+              font-weight: 700;
               text-decoration: underline;
-              text-transform: uppercase;
               margin: 0;
             }
             .instansi-pejabat {
-              font-size: 9.5pt;
-              color: #444;
-              margin-top: 2px;
+              font-size: 11pt;
+              margin: 2px 0 0 0;
             }
           </style>
         </head>
         <body>
-          <!-- KOP SURAT RESMI -->
           ${buildOfficialLetterheadHtml()}
 
-          <!-- JUDUL SURAT -->
           <div class="judul-surat">
-            <h4>Surat Dispensasi Izin Meninggalkan Kelas</h4>
-            <p>Nomor: ${escapeLetterHtml(data.nomorSurat)}</p>
+            <h4>SURAT DISPENSASI IZIN MENINGGALKAN KELAS</h4>
+            <p>Nomor : ${escapeLetterHtml(data.nomorSurat)}</p>
           </div>
 
-          <!-- PENGANTAR -->
           <p class="paragraf">
-            Yang bertanda tangan di bawah ini, Petugas Bimbingan Konseling dan Kesiswaan ${escapeLetterHtml(SCHOOL_IDENTITY.namaSekolahTitle)} menerangkan bahwa:
+            Yang bertanda tangan di bawah ini, Petugas Bimbingan Konseling dan Kesiswaan ${escapeLetterHtml(SCHOOL_IDENTITY.namaSekolahTitle)} menerangkan bahwa :
           </p>
 
-          <!-- BIODATA SISWA -->
           <table class="biodata">
             <tbody>
               <tr>
@@ -188,19 +166,19 @@ export function DispensationPrintModal({
                 <td>${escapeLetterHtml(data.studentNis || "-")}</td>
               </tr>
               <tr>
-                <td class="label-col">Kelas dan Jurusan</td>
+                <td class="label-col">Kelas</td>
                 <td class="separator-col">:</td>
                 <td>${escapeLetterHtml(data.studentKelas || "-")}</td>
               </tr>
               <tr>
                 <td class="label-col">Hari dan Tanggal</td>
                 <td class="separator-col">:</td>
-                <td>${escapeLetterHtml(formatTanggalIndonesia(data.tanggal))}</td>
+                <td>${escapeLetterHtml(tanggalDisplay)}</td>
               </tr>
               <tr>
                 <td class="label-col">Waktu Pelaksanaan Izin</td>
                 <td class="separator-col">:</td>
-                <td><strong>${escapeLetterHtml(formatRentangWaktu(data.jamMulai, data.jamSelesai))}</strong></td>
+                <td>${escapeLetterHtml(waktuDisplay)}</td>
               </tr>
               <tr>
                 <td class="label-col">Keperluan Izin</td>
@@ -212,16 +190,15 @@ export function DispensationPrintModal({
                   ? `<tr>
                       <td class="label-col">Rincian Keterangan</td>
                       <td class="separator-col">:</td>
-                      <td style="font-style: italic;">${escapeLetterHtml(data.keterangan)}</td>
+                      <td>${escapeLetterHtml(data.keterangan)}</td>
                     </tr>`
                   : ""
               }
             </tbody>
           </table>
 
-          <!-- KETENTUAN DAN CATATAN PENGAJAR -->
           <div class="ketentuan-box">
-            <strong>Ketentuan dan Catatan Pengajar:</strong>
+            <strong>Ketentuan dan Catatan Pengajar :</strong>
             <ul>
               <li>Surat dispensasi ini merupakan bukti izin sah meninggalkan ruang kelas.</li>
               <li>Siswa tidak diperkenankan berada di luar area lingkungan sekolah tanpa izin tertulis khusus.</li>
@@ -229,18 +206,16 @@ export function DispensationPrintModal({
             </ul>
           </div>
 
-          <!-- PENUTUP -->
           <p class="paragraf">
             Demikian surat keterangan dispensasi ini diterbitkan untuk dipergunakan sebagaimana mestinya dan mohon maklum adanya kepada Bapak dan Ibu Guru yang sedang mengajar di kelas.
           </p>
 
-          <!-- TANDA TANGAN -->
           <div class="tanda-tangan-wrapper">
             <div class="tanda-tangan-box">
-              <p style="margin: 0;">${escapeLetterHtml(SCHOOL_IDENTITY.kota)}, ${escapeLetterHtml(formatTanggalIndonesia(data.tanggal))}</p>
-              <p style="font-weight: 600; margin: 4px 0 0 0;">Petugas Penerbit Dispensasi,</p>
+              <p style="margin: 0;">${escapeLetterHtml(SCHOOL_IDENTITY.kota)}, ${escapeLetterHtml(tanggalDisplay)}</p>
+              <p style="margin: 2px 0 0 0;">Petugas Penerbit Dispensasi,</p>
               <div class="stempel-space"></div>
-              <p class="nama-pejabat">${escapeLetterHtml(data.issuerName || data.diterbitkanOleh || "Petugas BK dan Kesiswaan")}</p>
+              <p class="nama-pejabat">${escapeLetterHtml(issuerDisplay)}</p>
               <p class="instansi-pejabat">${escapeLetterHtml(SCHOOL_IDENTITY.namaSekolahTitle)}</p>
             </div>
           </div>
@@ -257,18 +232,18 @@ export function DispensationPrintModal({
         showCloseButton={false}
         className="sm:max-w-4xl p-0 gap-0 overflow-hidden bg-slate-100 border border-slate-200"
       >
-        {/* Header Modal - Hidden Saat Cetak Standar */}
         <DialogHeader className="p-4 bg-white border-b border-slate-200 flex flex-row items-center justify-between space-y-0">
           <div className="flex items-center gap-2">
-            <div className="p-2 rounded-lg bg-blue-500/10 text-blue-600 ">
+            <div className="p-2 rounded-lg bg-blue-500/10 text-blue-600">
               <FileText className="w-5 h-5" />
             </div>
             <div>
-              <DialogTitle className="text-base font-bold text-slate-900 ">
+              <DialogTitle className="text-base font-bold text-slate-900">
                 Pratinjau Surat Dispensasi Izin Meninggalkan Kelas
               </DialogTitle>
-              <p className="text-xs text-slate-500 ">
-                Dokumen kedinasan resmi siap cetak format A4 {SCHOOL_IDENTITY.namaSekolahTitle}
+              <p className="text-xs text-slate-500">
+                Dokumen kedinasan resmi siap cetak format A4{" "}
+                {SCHOOL_IDENTITY.namaSekolahTitle}
               </p>
             </div>
           </div>
@@ -293,92 +268,119 @@ export function DispensationPrintModal({
           </div>
         </DialogHeader>
 
-        {/* Area Pratinjau Kertas A4 yang Rapi & Proporsional */}
-        <div className="p-4 sm:p-6 max-h-[82vh] overflow-y-auto flex justify-center bg-slate-200/70 ">
+        {/* Pratinjau Lembar A4 Resmi */}
+        <div className="p-4 sm:p-6 max-h-[82vh] overflow-y-auto flex justify-center bg-slate-200/70">
           <div
             ref={printRef}
-            className="w-full max-w-[210mm] bg-white text-black px-8 sm:px-14 py-8 sm:py-10 shadow-xl rounded-sm border border-slate-300 text-[14px] leading-relaxed"
-            style={{ fontFamily: "'Times New Roman', Times, serif" }}
+            className="w-full max-w-[210mm] bg-white text-black px-8 sm:px-14 py-8 sm:py-10 shadow-xl rounded-sm border border-slate-300 text-[14px] sm:text-[15px]"
+            style={{
+              fontFamily: "'Times New Roman', Times, serif",
+              lineHeight: 1.45,
+            }}
           >
-            {/* KOP SURAT RESMI 2 LOGO */}
             <OfficialLetterheadPreview />
 
-            {/* JUDUL SURAT */}
-            <div className="text-center mb-6">
-              <h2 className="text-base font-bold underline tracking-wider uppercase">
-                Surat Dispensasi Izin Meninggalkan Kelas
+            <div className="text-center my-4">
+              <h2 className="text-[16px] font-bold underline uppercase m-0">
+                SURAT DISPENSASI IZIN MENINGGALKAN KELAS
               </h2>
-              <p className="text-xs font-sans text-slate-700 font-semibold mt-1">
-                Nomor: {data.nomorSurat}
+              <p className="text-[14px] mt-1 m-0">
+                Nomor : {data.nomorSurat}
               </p>
             </div>
 
-            {/* PENGANTAR */}
-            <p className="mb-4 text-justify">
-              Yang bertanda tangan di bawah ini, Petugas Bimbingan Konseling dan Kesiswaan {SCHOOL_IDENTITY.namaSekolahTitle} menerangkan bahwa:
+            <p className="mb-3">
+              Yang bertanda tangan di bawah ini, Petugas Bimbingan Konseling dan
+              Kesiswaan {SCHOOL_IDENTITY.namaSekolahTitle} menerangkan bahwa :
             </p>
 
-            {/* BIODATA SISWA */}
-            <div className="bg-slate-50 border border-slate-200 rounded p-4 mb-5 font-sans text-xs">
-              <div className="grid grid-cols-3 gap-y-2">
-                <span className="font-semibold text-slate-600">Nama Lengkap Siswa</span>
-                <span className="col-span-2 font-bold text-slate-900">: {data.studentName || "-"}</span>
-
-                <span className="font-semibold text-slate-600">Nomor Induk Siswa (NIS)</span>
-                <span className="col-span-2 text-slate-900">: {data.studentNis || "-"}</span>
-
-                <span className="font-semibold text-slate-600">Kelas dan Jurusan</span>
-                <span className="col-span-2 text-slate-900">: {data.studentKelas || "-"}</span>
-
-                <span className="font-semibold text-slate-600">Hari dan Tanggal</span>
-                <span className="col-span-2 text-slate-900">: {formatTanggalIndonesia(data.tanggal)}</span>
-
-                <span className="font-semibold text-slate-600">Waktu Pelaksanaan Izin</span>
-                <span className="col-span-2 font-bold text-slate-900">
-                  : {formatRentangWaktu(data.jamMulai, data.jamSelesai)}
-                </span>
-
-                <span className="font-semibold text-slate-600">Keperluan Izin</span>
-                <span className="col-span-2 font-bold text-blue-900">
-                  : {data.keperluan}
-                </span>
-
+            <table className="w-full mb-4 text-black border-collapse">
+              <tbody>
+                <tr>
+                  <td className="w-[195px] py-0.5 align-top">
+                    Nama Lengkap Siswa
+                  </td>
+                  <td className="w-[14px] py-0.5 align-top">:</td>
+                  <td className="py-0.5 align-top font-bold">
+                    {data.studentName || "-"}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-0.5 align-top">Nomor Induk Siswa (NIS)</td>
+                  <td className="py-0.5 align-top">:</td>
+                  <td className="py-0.5 align-top">{data.studentNis || "-"}</td>
+                </tr>
+                <tr>
+                  <td className="py-0.5 align-top">Kelas</td>
+                  <td className="py-0.5 align-top">:</td>
+                  <td className="py-0.5 align-top">
+                    {data.studentKelas || "-"}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-0.5 align-top">Hari dan Tanggal</td>
+                  <td className="py-0.5 align-top">:</td>
+                  <td className="py-0.5 align-top">{tanggalDisplay}</td>
+                </tr>
+                <tr>
+                  <td className="py-0.5 align-top">Waktu Pelaksanaan Izin</td>
+                  <td className="py-0.5 align-top">:</td>
+                  <td className="py-0.5 align-top">{waktuDisplay}</td>
+                </tr>
+                <tr>
+                  <td className="py-0.5 align-top">Keperluan Izin</td>
+                  <td className="py-0.5 align-top">:</td>
+                  <td className="py-0.5 align-top font-bold">
+                    {data.keperluan}
+                  </td>
+                </tr>
                 {data.keterangan && (
-                  <>
-                    <span className="font-semibold text-slate-600">Rincian Keterangan</span>
-                    <span className="col-span-2 italic text-slate-800">
-                      : {data.keterangan}
-                    </span>
-                  </>
+                  <tr>
+                    <td className="py-0.5 align-top">Rincian Keterangan</td>
+                    <td className="py-0.5 align-top">:</td>
+                    <td className="py-0.5 align-top">{data.keterangan}</td>
+                  </tr>
                 )}
-              </div>
-            </div>
+              </tbody>
+            </table>
 
-            {/* KETENTUAN DAN CATATAN PENGAJAR */}
-            <div className="bg-slate-50 border border-slate-200 p-3 rounded mb-5 text-xs font-sans">
-              <span className="font-bold text-slate-900 block mb-1">Ketentuan dan Catatan Pengajar:</span>
-              <ul className="list-disc ml-5 space-y-0.5 text-slate-700">
-                <li>Surat dispensasi ini merupakan bukti izin sah meninggalkan ruang kelas.</li>
-                <li>Siswa tidak diperkenankan berada di luar area lingkungan sekolah tanpa izin tertulis khusus.</li>
-                <li>Siswa berkewajiban menanyakan dan menuntaskan tugas pelajaran yang tertinggal kepada guru mata pelajaran terkait.</li>
+            <div className="border border-black px-3.5 py-2.5 mb-4 text-[13.5px] bg-white">
+              <p className="font-bold mb-1 m-0">
+                Ketentuan dan Catatan Pengajar :
+              </p>
+              <ul className="list-disc pl-5 m-0 space-y-0.5">
+                <li>
+                  Surat dispensasi ini merupakan bukti izin sah meninggalkan
+                  ruang kelas.
+                </li>
+                <li>
+                  Siswa tidak diperkenankan berada di luar area lingkungan
+                  sekolah tanpa izin tertulis khusus.
+                </li>
+                <li>
+                  Siswa berkewajiban menanyakan dan menuntaskan tugas pelajaran
+                  yang tertinggal kepada guru mata pelajaran terkait.
+                </li>
               </ul>
             </div>
 
-            {/* PENUTUP */}
-            <p className="mb-6 text-justify">
-              Demikian surat keterangan dispensasi ini diterbitkan untuk dipergunakan sebagaimana mestinya dan mohon maklum adanya kepada Bapak dan Ibu Guru yang sedang mengajar di kelas.
+            <p className="mb-6">
+              Demikian surat keterangan dispensasi ini diterbitkan untuk
+              dipergunakan sebagaimana mestinya dan mohon maklum adanya kepada
+              Bapak dan Ibu Guru yang sedang mengajar di kelas.
             </p>
 
-            {/* TANDA TANGAN */}
-            <div className="flex justify-end mt-8 font-serif text-[13.5px] text-black">
+            <div className="flex justify-end mt-6 text-black">
               <div className="text-center w-64">
-                <p>{SCHOOL_IDENTITY.kota}, {formatTanggalIndonesia(data.tanggal)}</p>
-                <p className="font-semibold mt-0.5">Petugas Penerbit Dispensasi,</p>
-                <div className="h-16" />
-                <p className="font-bold underline uppercase">
-                  {data.issuerName || data.diterbitkanOleh || "Petugas BK dan Kesiswaan"}
+                <p className="m-0">
+                  {SCHOOL_IDENTITY.kota}, {tanggalDisplay}
                 </p>
-                <p className="text-[12px]">{SCHOOL_IDENTITY.namaSekolahTitle}</p>
+                <p className="m-0">Petugas Penerbit Dispensasi,</p>
+                <div className="h-16" />
+                <p className="font-bold underline m-0">{issuerDisplay}</p>
+                <p className="text-[13px] m-0">
+                  {SCHOOL_IDENTITY.namaSekolahTitle}
+                </p>
               </div>
             </div>
           </div>

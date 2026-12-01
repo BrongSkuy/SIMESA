@@ -45,6 +45,7 @@ export interface WarningLetterData {
   violationsList?: Array<{
     tanggal: string;
     namaPelanggaran: string;
+    kategori?: string;
     poin: number;
     keterangan?: string | null;
   }>;
@@ -75,19 +76,29 @@ export function WarningLetterPrintModal({
     formatLetterDateIndonesia(letterData.tanggalTerbit) ||
     formatLetterDateIndonesia(new Date());
 
-  const defaultViolationsSummary =
-    letterData.violationsList && letterData.violationsList.length > 0
-      ? letterData.violationsList.map((v) => v.namaPelanggaran).join(", ")
-      : "";
+  const uniqueViolations = Array.from(
+    new Set(
+      (letterData.violationsList || [])
+        .map((v) => v.namaPelanggaran?.trim())
+        .filter((v): v is string => Boolean(v))
+    )
+  );
+  const defaultViolationsSummary = uniqueViolations.join(", ");
 
   const jenisPelanggaranText =
     meta.jenisPelanggaran?.trim() ||
     defaultViolationsSummary ||
     "Pelanggaran Peraturan dan Tata Tertib Sekolah";
 
+  const inferredSeverityFromList = (() => {
+    const list = letterData.violationsList || [];
+    if (list.some((v) => v.kategori === "Berat")) return "berat";
+    if (list.some((v) => v.kategori === "Sedang")) return "sedang";
+    return tingkat === 1 ? "ringan" : tingkat === 2 ? "sedang" : "berat";
+  })();
+
   const tingkatPelanggaranText =
-    meta.tingkatPelanggaran ||
-    (tingkat === 1 ? "ringan" : tingkat === 2 ? "sedang" : "berat");
+    meta.tingkatPelanggaran || inferredSeverityFromList;
 
   const waliKelasDisplay =
     meta.waliKelasNama?.trim() || letterData.waliKelasNama?.trim() || "";
@@ -163,12 +174,12 @@ export function WarningLetterPrintModal({
             <tr>
               <td class="meta-label">Nomor Induk</td>
               <td class="meta-sep">:</td>
-              <td>${escapeLetterHtml(letterData.student.nis)}</td>
+              <td>${escapeLetterHtml(letterData.student.nis || "-")}</td>
             </tr>
             <tr>
               <td class="meta-label">Kelas</td>
               <td class="meta-sep">:</td>
-              <td>${escapeLetterHtml(letterData.student.kelas)}</td>
+              <td>${escapeLetterHtml(letterData.student.kelas || "-")}</td>
             </tr>
           </tbody>
         </table>
@@ -185,12 +196,12 @@ export function WarningLetterPrintModal({
           <li><strong>Surat Peringatan 1</strong> pada tanggal ${
             tanggalSp1Display
               ? escapeLetterHtml(tanggalSp1Display)
-              : "................."
+              : "............................"
           }</li>
           <li><strong>Surat Peringatan 2</strong> pada tanggal ${
             tanggalSp2Display
               ? escapeLetterHtml(tanggalSp2Display)
-              : "................."
+              : "............................"
           }</li>
         </ul>
 
@@ -244,7 +255,7 @@ export function WarningLetterPrintModal({
         </table>
       `
       : `
-        <table class="meta-surat sp1-meta">
+        <table class="meta-surat">
           <tbody>
             <tr>
               <td class="sp1-label">Nomor</td>
@@ -264,7 +275,7 @@ export function WarningLetterPrintModal({
           </tbody>
         </table>
 
-        <p class="sp1-p" style="margin-top: 14px;">Dengan hormat,</p>
+        <p class="sp1-p" style="margin-top: 16px;">Dengan hormat,</p>
         <p class="sp1-p">
           Disampaikan bahwa anak didik kami yang telah melakukan pelanggaran Peraturan dan Tata Tertib/ Kedisiplinan tingkat ${escapeLetterHtml(tingkatPelanggaranText)} yang dilakukan oleh :
         </p>
@@ -279,75 +290,69 @@ export function WarningLetterPrintModal({
             <tr>
               <td class="sp1-bio-label">Kelas</td>
               <td class="meta-sep">:</td>
-              <td>${escapeLetterHtml(letterData.student.kelas)}</td>
+              <td>${escapeLetterHtml(letterData.student.kelas || "-")}</td>
             </tr>
             <tr>
               <td class="sp1-bio-label">Jenis Pelanggaran</td>
               <td class="meta-sep">:</td>
-              <td><span class="jenis-line">${escapeLetterHtml(jenisPelanggaranText)}</span></td>
+              <td>${escapeLetterHtml(jenisPelanggaranText)}</td>
             </tr>
           </tbody>
         </table>
 
-        <p class="sp1-p">
-          Sehubungan dengan sikap indisipliner dan pelanggaran terhadap tata tertib sekolah yang dilakukan, maka dengan ini sekolah memberikan surat peringatan ${spUrutanKata}. Dan apabila kembali melakukan pelanggaran terhadap tata tertib sekolah, maka akan diberikan surat Peringatan ${spLanjutanKata}.
+        <p class="sp1-p" style="margin-top: 10px;">
+          Sehubungan dengan sikap indisipliner dan pelanggaran terhadap tata tertib sekolah yang dilakukan, maka dengan ini sekolah memberikan Surat Peringatan ${spUrutanKata}. Dan apabila kembali melakukan pelanggaran terhadap tata tertib sekolah, maka akan diberikan Surat Peringatan ${spLanjutanKata}.
         </p>
         <p class="sp1-p">
           Demikian Surat Peringatan ${spUrutanKata} ini dibuat untuk diketahui sebagaimana mestinya.
         </p>
 
-        ${
-          meta.catatan
-            ? `<p class="catatan-box"><strong>Catatan Mediasi:</strong> ${escapeLetterHtml(meta.catatan)}</p>`
-            : ""
-        }
-
-        <div class="sp1-tgl-kanan">
-          ${escapeLetterHtml(SCHOOL_IDENTITY.kota)}, ${escapeLetterHtml(tanggalTerbitDisplay)}
-        </div>
-
         <table class="ttd-sp1-table">
           <tbody>
             <tr>
-              <td style="width: 50%; text-align: left; padding-left: 12px;">Orang Tua/Wali</td>
-              <td style="width: 50%; text-align: center;">Siswa</td>
+              <td class="ttd-col-half">&nbsp;<br />Orang Tua/Wali</td>
+              <td class="ttd-col-gap"></td>
+              <td class="ttd-col-half">${escapeLetterHtml(SCHOOL_IDENTITY.kota)}, ${escapeLetterHtml(tanggalTerbitDisplay)}<br />Siswa</td>
             </tr>
             <tr>
-              <td style="height: 58px;"></td>
-              <td style="height: 58px; text-align: center; vertical-align: middle; font-size: 10pt;">
+              <td style="height: 64px;"></td>
+              <td></td>
+              <td style="height: 64px; text-align: center; vertical-align: middle; font-size: 10pt;">
                 Materai 10.000
               </td>
             </tr>
             <tr>
-              <td style="text-align: left;">...................................</td>
-              <td style="text-align: center;">
+              <td class="ttd-col-half">( ....................................... )</td>
+              <td class="ttd-col-gap"></td>
+              <td class="ttd-col-half">
                 <span class="nama-pejabat">${escapeLetterHtml(letterData.student.namaLengkap)}</span>
               </td>
             </tr>
-          </tbody>
-        </table>
-
-        <div class="sp1-mengetahui">Mengetahui/Menyetujui,</div>
-
-        <table class="ttd-sp1-table" style="margin-top: 2px;">
-          <tbody>
             <tr>
-              <td style="width: 50%; text-align: left; padding-left: 24px;">${escapeLetterHtml(SCHOOL_IDENTITY.pejabat.wksKesiswaan.jabatan)}</td>
-              <td style="width: 50%; text-align: center;">Wali Kelas</td>
+              <td colspan="3" style="text-align: center; padding-top: 22px;">
+                Mengetahui/Menyetujui,
+              </td>
             </tr>
             <tr>
-              <td style="height: 62px;"></td>
+              <td class="ttd-col-half">${escapeLetterHtml(SCHOOL_IDENTITY.pejabat.wksKesiswaan.jabatan)}</td>
+              <td class="ttd-col-gap"></td>
+              <td class="ttd-col-half">Wali Kelas</td>
+            </tr>
+            <tr>
+              <td style="height: 66px;"></td>
+              <td></td>
               <td></td>
             </tr>
             <tr>
-              <td style="text-align: left;">
+              <td class="ttd-col-half">
                 <span class="nama-pejabat">${escapeLetterHtml(SCHOOL_IDENTITY.pejabat.wksKesiswaan.namaUpper)}</span>
               </td>
-              <td style="text-align: center;">
+              <td class="ttd-col-gap"></td>
+              <td class="ttd-col-half">
                 ${
                   waliKelasDisplay
                     ? `<span class="nama-pejabat">${escapeLetterHtml(waliKelasDisplay)}</span>`
-                    : `...................................`
+                    : `( ....................................... )`
                 }
               </td>
             </tr>
@@ -388,7 +393,7 @@ export function WarningLetterPrintModal({
             }
             table.meta-surat td,
             table.biodata-flush td {
-              padding: ${isSp3 ? "0.5px 0" : "1.5px 0"};
+              padding: ${isSp3 ? "0.5px 0" : "2px 0"};
               vertical-align: top;
             }
             .meta-label { width: 96px; }
@@ -417,34 +422,22 @@ export function WarningLetterPrintModal({
               text-align: left;
             }
             .sp1-bio {
-              margin: 2px 0 4px 0;
-            }
-            .jenis-line {
-              display: inline-block;
-              min-width: 240px;
-              border-bottom: 1px solid #000;
-              padding-bottom: 1px;
-            }
-            .catatan-box {
-              font-size: 10pt;
-              margin: 8px 0 0 0;
-              font-style: italic;
-            }
-            .sp1-tgl-kanan {
-              text-align: right;
-              margin-top: 18px;
-              padding-right: 16px;
+              margin: 6px 0 4px 0;
             }
             table.ttd-sp1-table {
               width: 100%;
               border-collapse: collapse;
-              margin-top: 4px;
+              margin-top: 24px;
               font-size: 12pt;
               color: #000;
             }
-            .sp1-mengetahui {
+            .ttd-col-half {
+              width: 46%;
               text-align: center;
-              margin-top: 14px;
+              vertical-align: top;
+            }
+            .ttd-col-gap {
+              width: 8%;
             }
             table.ttd-sp3-table {
               width: 100%;
@@ -604,12 +597,16 @@ export function WarningLetterPrintModal({
                     <tr>
                       <td className="align-top">Nomor Induk</td>
                       <td className="align-top">:</td>
-                      <td className="align-top">{letterData.student.nis}</td>
+                      <td className="align-top">
+                        {letterData.student.nis || "-"}
+                      </td>
                     </tr>
                     <tr>
                       <td className="align-top">Kelas</td>
                       <td className="align-top">:</td>
-                      <td className="align-top">{letterData.student.kelas}</td>
+                      <td className="align-top">
+                        {letterData.student.kelas || "-"}
+                      </td>
                     </tr>
                   </tbody>
                 </table>
@@ -628,11 +625,11 @@ export function WarningLetterPrintModal({
                 <ul className="list-disc pl-9 mb-3.5 mt-0 space-y-0">
                   <li>
                     <strong>Surat Peringatan 1</strong> pada tanggal{" "}
-                    {tanggalSp1Display || "................."}
+                    {tanggalSp1Display || "............................"}
                   </li>
                   <li>
                     <strong>Surat Peringatan 2</strong> pada tanggal{" "}
-                    {tanggalSp2Display || "................."}
+                    {tanggalSp2Display || "............................"}
                   </li>
                 </ul>
 
@@ -736,106 +733,111 @@ export function WarningLetterPrintModal({
                   {tingkatPelanggaranText} yang dilakukan oleh :
                 </p>
 
-                <table className="w-full text-black border-collapse my-1">
+                <table className="w-full text-black border-collapse my-2">
                   <tbody>
                     <tr>
-                      <td className="w-[140px] align-top">Nama</td>
-                      <td className="w-[14px] align-top">:</td>
-                      <td className="align-top">
+                      <td className="w-[140px] py-0.5 align-top">Nama</td>
+                      <td className="w-[14px] py-0.5 align-top">:</td>
+                      <td className="py-0.5 align-top">
                         {letterData.student.namaLengkap}
                       </td>
                     </tr>
                     <tr>
-                      <td className="align-top">Kelas</td>
-                      <td className="align-top">:</td>
-                      <td className="align-top">{letterData.student.kelas}</td>
+                      <td className="py-0.5 align-top">Kelas</td>
+                      <td className="py-0.5 align-top">:</td>
+                      <td className="py-0.5 align-top">
+                        {letterData.student.kelas || "-"}
+                      </td>
                     </tr>
                     <tr>
-                      <td className="align-top">Jenis Pelanggaran</td>
-                      <td className="align-top">:</td>
-                      <td className="align-top">
-                        <span className="inline-block min-w-[240px] border-b border-black pb-0.5">
-                          {jenisPelanggaranText}
-                        </span>
+                      <td className="py-0.5 align-top">Jenis Pelanggaran</td>
+                      <td className="py-0.5 align-top">:</td>
+                      <td className="py-0.5 align-top">
+                        {jenisPelanggaranText}
                       </td>
                     </tr>
                   </tbody>
                 </table>
 
-                <p className="m-0">
+                <p className="mt-2.5 mb-0">
                   Sehubungan dengan sikap indisipliner dan pelanggaran terhadap
                   tata tertib sekolah yang dilakukan, maka dengan ini sekolah
-                  memberikan surat peringatan {spUrutanKata}. Dan apabila
+                  memberikan Surat Peringatan {spUrutanKata}. Dan apabila
                   kembali melakukan pelanggaran terhadap tata tertib sekolah,
-                  maka akan diberikan surat Peringatan {spLanjutanKata}.
+                  maka akan diberikan Surat Peringatan {spLanjutanKata}.
                 </p>
                 <p className="m-0">
                   Demikian Surat Peringatan {spUrutanKata} ini dibuat untuk
                   diketahui sebagaimana mestinya.
                 </p>
 
-                {meta.catatan && (
-                  <p className="mt-2.5 text-[12.5px] italic text-slate-800">
-                    <strong>Catatan Mediasi:</strong> {meta.catatan}
-                  </p>
-                )}
-
-                <div className="text-right pr-4 mt-6">
-                  {SCHOOL_IDENTITY.kota}, {tanggalTerbitDisplay}
-                </div>
-
-                <table className="w-full border-collapse mt-1 text-black">
+                {/* TANDA TANGAN 2x2 SIMETRIS & RAPI */}
+                <table className="w-full border-collapse mt-7 text-black">
                   <tbody>
                     <tr>
-                      <td className="w-1/2 text-left pl-3">Orang Tua/Wali</td>
-                      <td className="w-1/2 text-center">Siswa</td>
+                      <td className="w-[46%] text-center align-top">
+                        &nbsp;
+                        <br />
+                        Orang Tua/Wali
+                      </td>
+                      <td className="w-[8%]" />
+                      <td className="w-[46%] text-center align-top">
+                        {SCHOOL_IDENTITY.kota}, {tanggalTerbitDisplay}
+                        <br />
+                        Siswa
+                      </td>
                     </tr>
                     <tr>
-                      <td className="h-[60px]" />
-                      <td className="h-[60px] text-center align-middle text-[12px]">
+                      <td className="h-[64px]" />
+                      <td />
+                      <td className="h-[64px] text-center align-middle text-[12px]">
                         Materai 10.000
                       </td>
                     </tr>
                     <tr>
-                      <td className="text-left">
-                        ...................................
+                      <td className="text-center">
+                        ( ....................................... )
                       </td>
+                      <td />
                       <td className="text-center">
                         <span className="font-bold underline">
                           {letterData.student.namaLengkap}
                         </span>
                       </td>
                     </tr>
-                  </tbody>
-                </table>
-
-                <div className="text-center mt-5">Mengetahui/Menyetujui,</div>
-
-                <table className="w-full border-collapse mt-0.5 text-black">
-                  <tbody>
                     <tr>
-                      <td className="w-1/2 text-left pl-6">
-                        {SCHOOL_IDENTITY.pejabat.wksKesiswaan.jabatan}
+                      <td colSpan={3} className="text-center pt-6">
+                        Mengetahui/Menyetujui,
                       </td>
-                      <td className="w-1/2 text-center">Wali Kelas</td>
                     </tr>
                     <tr>
-                      <td className="h-[64px]" />
+                      <td className="text-center">
+                        {SCHOOL_IDENTITY.pejabat.wksKesiswaan.jabatan}
+                      </td>
+                      <td />
+                      <td className="text-center">Wali Kelas</td>
+                    </tr>
+                    <tr>
+                      <td className="h-[66px]" />
+                      <td />
                       <td />
                     </tr>
                     <tr>
-                      <td className="text-left">
+                      <td className="text-center">
                         <span className="font-bold underline">
                           {SCHOOL_IDENTITY.pejabat.wksKesiswaan.namaUpper}
                         </span>
                       </td>
+                      <td />
                       <td className="text-center">
                         {waliKelasDisplay ? (
                           <span className="font-bold underline">
                             {waliKelasDisplay}
                           </span>
                         ) : (
-                          <span>...................................</span>
+                          <span>
+                            ( ....................................... )
+                          </span>
                         )}
                       </td>
                     </tr>

@@ -27,25 +27,25 @@ export function OfficialLetterheadPreview({
       }
       style={{ fontFamily: "'Times New Roman', Times, serif" }}
     >
-      <div className="flex items-center justify-between gap-2 sm:gap-3">
+      <div className="flex items-center justify-between gap-1 sm:gap-2">
         <div
           className={
             compact
-              ? "w-14 h-14 relative shrink-0"
-              : "w-[72px] h-[72px] sm:w-[78px] sm:h-[78px] relative shrink-0"
+              ? "w-[66px] h-[66px] sm:w-[72px] sm:h-[72px] relative shrink-0"
+              : "w-[88px] h-[88px] sm:w-[100px] sm:h-[100px] relative shrink-0"
           }
         >
           <Image
             src={SCHOOL_IDENTITY.logoYayasanPath}
             alt={`Logo ${SCHOOL_IDENTITY.yayasan}`}
             fill
-            sizes="80px"
+            sizes="104px"
             unoptimized
             className="object-contain"
           />
         </div>
 
-        <div className="flex-1 text-center leading-[1.15] text-black">
+        <div className="flex-1 text-center leading-[1.16] text-black">
           <p
             className={
               compact
@@ -109,15 +109,15 @@ export function OfficialLetterheadPreview({
         <div
           className={
             compact
-              ? "w-14 h-14 relative shrink-0"
-              : "w-[72px] h-[72px] sm:w-[78px] sm:h-[78px] relative shrink-0"
+              ? "w-[66px] h-[66px] sm:w-[72px] sm:h-[72px] relative shrink-0"
+              : "w-[88px] h-[88px] sm:w-[100px] sm:h-[100px] relative shrink-0"
           }
         >
           <Image
             src={SCHOOL_IDENTITY.logoPath}
             alt={`Logo ${SCHOOL_IDENTITY.namaSekolahTitle}`}
             fill
-            sizes="80px"
+            sizes="104px"
             unoptimized
             className="object-contain"
           />

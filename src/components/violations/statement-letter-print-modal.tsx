@@ -48,39 +48,56 @@ export function StatementLetterPrintModal({
 
     const signaturesHtml = isDo
       ? `
-        <div class="tgl-kanan">
-          ${escapeLetterHtml(SCHOOL_IDENTITY.kota)}, ${escapeLetterHtml(tanggalDisplay)}
-        </div>
-        <div class="center-block">
-          <p class="m0">Yang Bersangkutan</p>
-          <div class="ttd-space-sm"></div>
-          <p class="m0 nama-pejabat">${escapeLetterHtml(data.namaSiswa)}</p>
-        </div>
-
-        <div class="center-block" style="margin-top: 10px;">
-          <p class="m0">Mengetahui/ Menyetujui,</p>
-        </div>
-
-        <table class="ttd-2col">
+        <table class="ttd-2col" style="margin-top: 16px;">
           <tbody>
             <tr>
-              <td style="width: 50%; text-align: left; padding-left: 16px;">${escapeLetterHtml(SCHOOL_IDENTITY.pejabat.wksKesiswaan.jabatan)}</td>
-              <td style="width: 50%; text-align: center;">Orang Tua/Wali Murid</td>
+              <td class="ttd-col-half"></td>
+              <td class="ttd-col-gap"></td>
+              <td class="ttd-col-half">
+                ${escapeLetterHtml(SCHOOL_IDENTITY.kota)}, ${escapeLetterHtml(tanggalDisplay)}<br />
+                Yang Bersangkutan
+              </td>
             </tr>
             <tr>
-              <td style="height: 60px;"></td>
-              <td style="height: 60px; text-align: center; vertical-align: middle;">Materai 10.000</td>
+              <td style="height: 52px;"></td>
+              <td></td>
+              <td></td>
             </tr>
             <tr>
-              <td style="text-align: left;">
+              <td class="ttd-col-half"></td>
+              <td class="ttd-col-gap"></td>
+              <td class="ttd-col-half">
+                <span class="nama-pejabat">${escapeLetterHtml(data.namaSiswa)}</span>
+              </td>
+            </tr>
+            <tr>
+              <td colspan="3" style="text-align: center; padding-top: 16px;">
+                Mengetahui/ Menyetujui,
+              </td>
+            </tr>
+            <tr>
+              <td class="ttd-col-half">${escapeLetterHtml(SCHOOL_IDENTITY.pejabat.wksKesiswaan.jabatan)}</td>
+              <td class="ttd-col-gap"></td>
+              <td class="ttd-col-half">Orang Tua/Wali Murid</td>
+            </tr>
+            <tr>
+              <td style="height: 58px;"></td>
+              <td></td>
+              <td style="height: 58px; text-align: center; vertical-align: middle; font-size: 10pt;">
+                Materai 10.000
+              </td>
+            </tr>
+            <tr>
+              <td class="ttd-col-half">
                 <span class="nama-pejabat">${escapeLetterHtml(SCHOOL_IDENTITY.pejabat.wksKesiswaan.nama)}</span>
               </td>
-              <td style="text-align: center;">&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;</td>
+              <td class="ttd-col-gap"></td>
+              <td class="ttd-col-half">( ....................................... )</td>
             </tr>
           </tbody>
         </table>
 
-        <div class="center-block" style="margin-top: 12px; line-height: 1.15;">
+        <div class="center-block" style="margin-top: 16px; line-height: 1.2;">
           <p class="m0">Kepala Sekolah</p>
           <p class="m0">${escapeLetterHtml(SCHOOL_IDENTITY.namaSekolahTitle)}</p>
           <div class="ttd-space-sm"></div>
@@ -88,38 +105,53 @@ export function StatementLetterPrintModal({
         </div>
       `
       : `
-        <div class="tgl-kanan">
-          ${escapeLetterHtml(SCHOOL_IDENTITY.kota)}, ${escapeLetterHtml(tanggalDisplay)}
-        </div>
-        <div class="center-block" style="margin-top: 8px;">
-          <p class="m0">Yang Bersangkutan</p>
-          <div class="ttd-space"></div>
-          <p class="m0 nama-pejabat">${escapeLetterHtml(data.namaSiswa)}</p>
-        </div>
-
-        <div class="center-block" style="margin-top: 14px;">
-          <p class="m0">Mengetahui/ Menyetujui,</p>
-        </div>
-
-        <table class="ttd-2col">
+        <table class="ttd-2col" style="margin-top: 18px;">
           <tbody>
             <tr>
-              <td style="width: 50%; text-align: left; padding-left: 16px;">${escapeLetterHtml(SCHOOL_IDENTITY.pejabat.wksKesiswaan.jabatan)}</td>
-              <td style="width: 50%; text-align: center;">Wali kelas/ BP</td>
+              <td class="ttd-col-half"></td>
+              <td class="ttd-col-gap"></td>
+              <td class="ttd-col-half">
+                ${escapeLetterHtml(SCHOOL_IDENTITY.kota)}, ${escapeLetterHtml(tanggalDisplay)}<br />
+                Yang Bersangkutan
+              </td>
+            </tr>
+            <tr>
+              <td style="height: 58px;"></td>
+              <td></td>
+              <td></td>
+            </tr>
+            <tr>
+              <td class="ttd-col-half"></td>
+              <td class="ttd-col-gap"></td>
+              <td class="ttd-col-half">
+                <span class="nama-pejabat">${escapeLetterHtml(data.namaSiswa)}</span>
+              </td>
+            </tr>
+            <tr>
+              <td colspan="3" style="text-align: center; padding-top: 22px;">
+                Mengetahui/ Menyetujui,
+              </td>
+            </tr>
+            <tr>
+              <td class="ttd-col-half">${escapeLetterHtml(SCHOOL_IDENTITY.pejabat.wksKesiswaan.jabatan)}</td>
+              <td class="ttd-col-gap"></td>
+              <td class="ttd-col-half">Wali kelas/ BP</td>
             </tr>
             <tr>
               <td style="height: 64px;"></td>
               <td></td>
+              <td></td>
             </tr>
             <tr>
-              <td style="text-align: left;">
+              <td class="ttd-col-half">
                 <span class="nama-pejabat">${escapeLetterHtml(SCHOOL_IDENTITY.pejabat.wksKesiswaan.nama)}</span>
               </td>
-              <td style="text-align: center;">
+              <td class="ttd-col-gap"></td>
+              <td class="ttd-col-half">
                 ${
                   waliDisplay
                     ? `<span class="nama-pejabat">${escapeLetterHtml(waliDisplay)}</span>`
-                    : `&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;`
+                    : `( ....................................... )`
                 }
               </td>
             </tr>
@@ -166,23 +198,18 @@ export function StatementLetterPrintModal({
               color: #000;
             }
             table.biodata td {
-              padding: 1px 0;
+              padding: 1.5px 0;
               vertical-align: top;
             }
             .label-col { width: 190px; }
             .sep-col { width: 14px; text-align: left; }
             ol.poin-pernyataan {
-              margin: 0 0 6px 0;
+              margin: 0 0 8px 0;
               padding-left: 22px;
             }
             ol.poin-pernyataan li {
               margin: 0;
               text-align: left;
-            }
-            .tgl-kanan {
-              text-align: right;
-              margin-top: 10px;
-              padding-right: 14px;
             }
             .center-block {
               text-align: center;
@@ -190,12 +217,18 @@ export function StatementLetterPrintModal({
             table.ttd-2col {
               width: 100%;
               border-collapse: collapse;
-              margin-top: 2px;
               font-size: 12pt;
               color: #000;
             }
-            .ttd-space { height: 54px; }
-            .ttd-space-sm { height: 46px; }
+            .ttd-col-half {
+              width: 46%;
+              text-align: center;
+              vertical-align: top;
+            }
+            .ttd-col-gap {
+              width: 8%;
+            }
+            .ttd-space-sm { height: 50px; }
             .nama-pejabat {
               font-weight: 700;
               text-decoration: underline;
@@ -228,7 +261,7 @@ export function StatementLetterPrintModal({
               <tr>
                 <td class="label-col">NIS/ NISN</td>
                 <td class="sep-col">:</td>
-                <td>${escapeLetterHtml(data.nis)}</td>
+                <td>${escapeLetterHtml(data.nis || "-")}</td>
               </tr>
               <tr>
                 <td class="label-col">Jenis Kelamin</td>
@@ -332,32 +365,32 @@ export function StatementLetterPrintModal({
             <table className="w-full mb-3 text-black border-collapse">
               <tbody>
                 <tr>
-                  <td className="w-[195px] align-top">Nama</td>
-                  <td className="w-[14px] align-top">:</td>
-                  <td className="align-top">{data.namaSiswa}</td>
+                  <td className="w-[195px] py-0.5 align-top">Nama</td>
+                  <td className="w-[14px] py-0.5 align-top">:</td>
+                  <td className="py-0.5 align-top">{data.namaSiswa}</td>
                 </tr>
                 <tr>
-                  <td className="align-top">Tempat dan Tanggal Lahir</td>
-                  <td className="align-top">:</td>
-                  <td className="align-top">
+                  <td className="py-0.5 align-top">Tempat dan Tanggal Lahir</td>
+                  <td className="py-0.5 align-top">:</td>
+                  <td className="py-0.5 align-top">
                     {ttlDisplay ||
                       ".........................................................."}
                   </td>
                 </tr>
                 <tr>
-                  <td className="align-top">NIS/ NISN</td>
-                  <td className="align-top">:</td>
-                  <td className="align-top">{data.nis}</td>
+                  <td className="py-0.5 align-top">NIS/ NISN</td>
+                  <td className="py-0.5 align-top">:</td>
+                  <td className="py-0.5 align-top">{data.nis || "-"}</td>
                 </tr>
                 <tr>
-                  <td className="align-top">Jenis Kelamin</td>
-                  <td className="align-top">:</td>
-                  <td className="align-top">{genderDisplay}</td>
+                  <td className="py-0.5 align-top">Jenis Kelamin</td>
+                  <td className="py-0.5 align-top">:</td>
+                  <td className="py-0.5 align-top">{genderDisplay}</td>
                 </tr>
                 <tr>
-                  <td className="align-top">Tahun Pelajaran</td>
-                  <td className="align-top">:</td>
-                  <td className="align-top">{data.tahunPelajaran}</td>
+                  <td className="py-0.5 align-top">Tahun Pelajaran</td>
+                  <td className="py-0.5 align-top">:</td>
+                  <td className="py-0.5 align-top">{data.tahunPelajaran}</td>
                 </tr>
               </tbody>
             </table>
@@ -390,91 +423,112 @@ export function StatementLetterPrintModal({
               tanpa adanya paksaan dari pihak manapun.
             </p>
 
-            {/* TANDA TANGAN SESUAI POSISI .DOC RESMI */}
-            <div className="text-right pr-3 mt-3">
-              {SCHOOL_IDENTITY.kota}, {tanggalDisplay}
-            </div>
-            <div className="text-center mt-1">
-              <p className="m-0">Yang Bersangkutan</p>
-              <div className={isDo ? "h-12" : "h-14"} />
-              <p className="m-0 font-bold underline">{data.namaSiswa}</p>
-            </div>
-
-            <div className="text-center mt-3">Mengetahui/ Menyetujui,</div>
-
-            {isDo ? (
-              <>
-                <table className="w-full border-collapse mt-0.5 text-black">
-                  <tbody>
+            {/* TANDA TANGAN SIMETRIS & RAPI */}
+            <table className="w-full border-collapse mt-5 text-black">
+              <tbody>
+                <tr>
+                  <td className="w-[46%]" />
+                  <td className="w-[8%]" />
+                  <td className="w-[46%] text-center align-top">
+                    {SCHOOL_IDENTITY.kota}, {tanggalDisplay}
+                    <br />
+                    Yang Bersangkutan
+                  </td>
+                </tr>
+                <tr>
+                  <td className={isDo ? "h-[52px]" : "h-[58px]"} />
+                  <td />
+                  <td />
+                </tr>
+                <tr>
+                  <td />
+                  <td />
+                  <td className="text-center">
+                    <span className="font-bold underline">
+                      {data.namaSiswa}
+                    </span>
+                  </td>
+                </tr>
+                <tr>
+                  <td colSpan={3} className="text-center pt-5">
+                    Mengetahui/ Menyetujui,
+                  </td>
+                </tr>
+                {isDo ? (
+                  <>
                     <tr>
-                      <td className="w-1/2 text-left pl-4">
+                      <td className="text-center">
                         {SCHOOL_IDENTITY.pejabat.wksKesiswaan.jabatan}
                       </td>
-                      <td className="w-1/2 text-center">
-                        Orang Tua/Wali Murid
-                      </td>
+                      <td />
+                      <td className="text-center">Orang Tua/Wali Murid</td>
                     </tr>
                     <tr>
-                      <td className="h-[60px]" />
-                      <td className="h-[60px] text-center align-middle">
+                      <td className="h-[58px]" />
+                      <td />
+                      <td className="h-[58px] text-center align-middle text-[12px]">
                         Materai 10.000
                       </td>
                     </tr>
                     <tr>
-                      <td className="text-left">
+                      <td className="text-center">
                         <span className="font-bold underline">
                           {SCHOOL_IDENTITY.pejabat.wksKesiswaan.nama}
                         </span>
                       </td>
+                      <td />
                       <td className="text-center">
-                        &hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;
+                        ( ....................................... )
                       </td>
                     </tr>
-                  </tbody>
-                </table>
-
-                <div className="text-center mt-3 leading-[1.2]">
-                  <p className="m-0">Kepala Sekolah</p>
-                  <p className="m-0">{SCHOOL_IDENTITY.namaSekolahTitle}</p>
-                  <div className="h-12" />
-                  <p className="m-0 font-bold underline">
-                    {SCHOOL_IDENTITY.pejabat.kepalaSekolah.namaUpper}
-                  </p>
-                </div>
-              </>
-            ) : (
-              <table className="w-full border-collapse mt-0.5 text-black">
-                <tbody>
-                  <tr>
-                    <td className="w-1/2 text-left pl-4">
-                      {SCHOOL_IDENTITY.pejabat.wksKesiswaan.jabatan}
-                    </td>
-                    <td className="w-1/2 text-center">Wali kelas/ BP</td>
-                  </tr>
-                  <tr>
-                    <td className="h-[64px]" />
-                    <td />
-                  </tr>
-                  <tr>
-                    <td className="text-left">
-                      <span className="font-bold underline">
-                        {SCHOOL_IDENTITY.pejabat.wksKesiswaan.nama}
-                      </span>
-                    </td>
-                    <td className="text-center">
-                      {waliDisplay ? (
+                  </>
+                ) : (
+                  <>
+                    <tr>
+                      <td className="text-center">
+                        {SCHOOL_IDENTITY.pejabat.wksKesiswaan.jabatan}
+                      </td>
+                      <td />
+                      <td className="text-center">Wali kelas/ BP</td>
+                    </tr>
+                    <tr>
+                      <td className="h-[64px]" />
+                      <td />
+                      <td />
+                    </tr>
+                    <tr>
+                      <td className="text-center">
                         <span className="font-bold underline">
-                          {waliDisplay}
+                          {SCHOOL_IDENTITY.pejabat.wksKesiswaan.nama}
                         </span>
-                      ) : (
-                        <span>
-                          &hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+                      </td>
+                      <td />
+                      <td className="text-center">
+                        {waliDisplay ? (
+                          <span className="font-bold underline">
+                            {waliDisplay}
+                          </span>
+                        ) : (
+                          <span>
+                            ( ....................................... )
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  </>
+                )}
+              </tbody>
+            </table>
+
+            {isDo && (
+              <div className="text-center mt-4 leading-[1.2]">
+                <p className="m-0">Kepala Sekolah</p>
+                <p className="m-0">{SCHOOL_IDENTITY.namaSekolahTitle}</p>
+                <div className="h-12" />
+                <p className="m-0 font-bold underline">
+                  {SCHOOL_IDENTITY.pejabat.kepalaSekolah.namaUpper}
+                </p>
+              </div>
             )}
           </div>
         </div>

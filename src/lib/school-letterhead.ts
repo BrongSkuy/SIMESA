@@ -103,21 +103,21 @@ export const OFFICIAL_LETTERHEAD_PRINT_CSS = `
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 4px;
     text-align: center;
     font-family: 'Times New Roman', Times, serif;
     color: #000;
   }
   .kop-logo {
-    width: 78px;
-    height: 78px;
+    width: 98px;
+    height: 98px;
     object-fit: contain;
     flex-shrink: 0;
   }
   .kop-text {
     flex: 1;
     text-align: center;
-    line-height: 1.12;
+    line-height: 1.15;
   }
   .kop-text .kop-yayasan {
     font-size: 14pt;

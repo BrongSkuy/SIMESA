@@ -477,7 +477,9 @@ export function ViolationIssueSpModal({
 
           {!isSp3 && (
             <div className="space-y-1">
-              <Label className="text-xs">Catatan Mediasi atau Jadwal Pemanggilan (Opsional)</Label>
+              <Label className="text-xs">
+                Catatan Mediasi Internal (Opsional, tidak dicetak di lembar surat)
+              </Label>
               <Input
                 placeholder="Contoh: Pemanggilan orang tua hari Senin pukul 09.00 WIB"
                 value={form.catatanMediasi}

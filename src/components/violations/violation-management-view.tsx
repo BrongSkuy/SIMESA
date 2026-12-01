@@ -651,6 +651,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
       violationsList: selectedForLetter.map((v) => ({
         tanggal: v.tanggal,
         namaPelanggaran: v.namaPelanggaran,
+        kategori: v.kategori,
         poin: v.poin,
         keterangan: v.keterangan,
       })),
@@ -784,10 +785,16 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
             prev.tingkatSp,
             nextDate
           );
+      const syncEfektif =
+        !prev.tanggalEfektifKeluar ||
+        prev.tanggalEfektifKeluar === prev.tanggalTerbit;
       return {
         ...prev,
         tanggalTerbit: nextDate,
         nomorSurat: nextNum,
+        tanggalEfektifKeluar: syncEfektif
+          ? nextDate
+          : prev.tanggalEfektifKeluar,
       };
     });
   };

@@ -55,8 +55,8 @@ const REPORT_CARD_PRINT_STYLES = `
     text-align: center;
   }
   .kop-logo {
-    width: 58px;
-    height: 58px;
+    width: 72px;
+    height: 72px;
     object-fit: contain;
     flex-shrink: 0;
   }
@@ -176,8 +176,7 @@ const REPORT_CARD_PRINT_STYLES = `
     padding: 5px 8px;
     font-size: 8pt;
     min-height: 35px;
-    font-style: italic;
-    background-color: #fcfcfc;
+    background-color: #fff;
     margin-bottom: 7px;
     page-break-inside: avoid;
   }
@@ -344,7 +343,7 @@ export function buildReportCardPageHtml(data: StudentReportCardData): string {
               <tr>
                 <td style="text-align: center;">1</td>
                 <td><strong>${escapeHtml(data.ekskul?.nama || "-")}</strong></td>
-                <td style="text-align: center; font-weight: bold; color: #047857;">${escapeHtml(data.ekskul?.nilai || "-")}</td>
+                <td style="text-align: center; font-weight: bold; color: #000;">${escapeHtml(data.ekskul?.nilai || "-")}</td>
                 <td style="font-size: 7.5pt;">${escapeHtml(data.ekskul?.keterangan || "-")}</td>
               </tr>
             </tbody>
@@ -723,7 +722,7 @@ export function ReportCardPrintView({
                   <td className="border border-zinc-400 px-3 py-2 font-medium">
                     {data.ekskul?.nama?.trim() || "-"}
                   </td>
-                  <td className="border border-zinc-400 px-2 py-2 text-center font-semibold text-emerald-800">
+                  <td className="border border-zinc-400 px-2 py-2 text-center font-semibold text-zinc-900">
                     {data.ekskul?.nilai?.trim() || "-"}
                   </td>
                   <td className="border border-zinc-400 px-3 py-2 text-[11px] text-zinc-600">
@@ -775,10 +774,10 @@ export function ReportCardPrintView({
           <h3 className="text-xs font-bold uppercase text-zinc-900 tracking-wider mb-2">
             D. Catatan Perkembangan Karakter & Kedisiplinan Wali Kelas
           </h3>
-          <div className="border border-zinc-400 p-3 rounded text-xs bg-zinc-50 print:bg-transparent leading-relaxed min-h-[60px]">
+          <div className="border border-zinc-400 p-3 rounded text-xs bg-white leading-relaxed min-h-[60px]">
             {data.catatanWaliKelas?.trim() ? (
-              <span className="italic text-zinc-800">
-                &quot;{data.catatanWaliKelas.trim()}&quot;
+              <span className="text-zinc-900">
+                {data.catatanWaliKelas.trim()}
               </span>
             ) : (
               <span className="text-zinc-400">
