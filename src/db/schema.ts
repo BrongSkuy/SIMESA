@@ -176,7 +176,7 @@ export const studentViolations = sqliteTable("student_violations", {
 export const warningLetters = sqliteTable("warning_letters", {
   id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
   studentId: text("student_id").notNull(),
-  nomorSurat: text("nomor_surat").notNull().unique(), // e.g. "042/SP-I/SMK-DIRGANTARA/XI/2026"
+  nomorSurat: text("nomor_surat").notNull().unique(), // e.g. "421.5/BP-001/SMKPD/XII/2026"
   tingkatSp: integer("tingkat_sp").notNull(), // 1, 2, or 3
   totalPoinSaatSp: integer("total_poin_saat_sp").notNull(),
   tanggalTerbit: text("tanggal_terbit").notNull(), // YYYY-MM-DD
@@ -187,6 +187,23 @@ export const warningLetters = sqliteTable("warning_letters", {
 }, (table) => [
   index("warning_letters_student_idx").on(table.studentId),
   index("warning_letters_tingkat_idx").on(table.tingkatSp),
+]);
+
+// --- Surat Pernyataan Siswa (Pembinaan & Siap DO) ---
+export const studentStatementLetters = sqliteTable("student_statement_letters", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  studentId: text("student_id").notNull(),
+  jenisPernyataan: text("jenis_pernyataan", { enum: ["PEMBINAAN", "DO"] }).notNull(),
+  tanggalSurat: text("tanggal_surat").notNull(), // YYYY-MM-DD
+  tempatTanggalLahir: text("tempat_tanggal_lahir"),
+  tahunPelajaran: text("tahun_pelajaran").notNull(), // e.g. "2025/2026"
+  waliKelasNama: text("wali_kelas_nama"),
+  diterbitkanOleh: text("diterbitkan_oleh").notNull(),
+  catatan: text("catatan"),
+  createdAt: integer("created_at").$defaultFn(() => Date.now()),
+}, (table) => [
+  index("statement_letters_student_idx").on(table.studentId),
+  index("statement_letters_jenis_idx").on(table.jenisPernyataan),
 ]);
 
 // --- Sesi Bimbingan Konseling (BK) Siswa ---
@@ -262,6 +279,30 @@ export const dispensationLetters = sqliteTable("dispensation_letters", {
   index("dispensation_letters_nomor_idx").on(table.nomorSurat),
   index("dispensation_letters_tanggal_idx").on(table.tanggal),
   index("dispensation_letters_status_idx").on(table.statusDispensasi),
+]);
+
+// --- Laporan Kunjungan Rumah (Home Visit BK & Wali Kelas) ---
+export const homeVisitLetters = sqliteTable("home_visit_letters", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  studentId: text("student_id").notNull(),
+  tanggal: text("tanggal").notNull(), // YYYY-MM-DD
+  namaOrangTua: text("nama_orang_tua"),
+  pekerjaanOrangTua: text("pekerjaan_orang_tua"),
+  alamatRumah: text("alamat_rumah"),
+  teleponOrangTua: text("telepon_orang_tua"),
+  tujuanKunjungan: text("tujuan_kunjungan"),
+  hasilWawancara: text("hasil_wawancara"),
+  kesimpulan: text("kesimpulan"),
+  waliKelasNama: text("wali_kelas_nama"),
+  statusKunjungan: text("status_kunjungan", {
+    enum: ["Dijadwalkan", "Terlaksana"],
+  }).notNull().default("Dijadwalkan"),
+  dibuatOleh: text("dibuat_oleh").notNull(),
+  createdAt: integer("created_at").$defaultFn(() => Date.now()),
+}, (table) => [
+  index("home_visit_letters_student_idx").on(table.studentId),
+  index("home_visit_letters_tanggal_idx").on(table.tanggal),
+  index("home_visit_letters_status_idx").on(table.statusKunjungan),
 ]);
 
 // --- Curriculum Targets (KKM & Capaian Materi per Mapel) ---
@@ -346,12 +387,16 @@ export type StudentViolation = typeof studentViolations.$inferSelect;
 export type NewStudentViolation = typeof studentViolations.$inferInsert;
 export type WarningLetter = typeof warningLetters.$inferSelect;
 export type NewWarningLetter = typeof warningLetters.$inferInsert;
+export type StudentStatementLetter = typeof studentStatementLetters.$inferSelect;
+export type NewStudentStatementLetter = typeof studentStatementLetters.$inferInsert;
 export type CounselingSession = typeof counselingSessions.$inferSelect;
 export type NewCounselingSession = typeof counselingSessions.$inferInsert;
 export type StudentMonitoringLog = typeof studentMonitoringLogs.$inferSelect;
 export type NewStudentMonitoringLog = typeof studentMonitoringLogs.$inferInsert;
 export type DispensationLetter = typeof dispensationLetters.$inferSelect;
 export type NewDispensationLetter = typeof dispensationLetters.$inferInsert;
+export type HomeVisitLetter = typeof homeVisitLetters.$inferSelect;
+export type NewHomeVisitLetter = typeof homeVisitLetters.$inferInsert;
 export type CurriculumTarget = typeof curriculumTargets.$inferSelect;
 export type NewCurriculumTarget = typeof curriculumTargets.$inferInsert;
 export type StudentReportNote = typeof studentReportNotes.$inferSelect;

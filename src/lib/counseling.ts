@@ -65,6 +65,34 @@ export const DISPENSATION_STATUSES = [
 
 export type DispensationStatus = (typeof DISPENSATION_STATUSES)[number];
 
+export const HOME_VISIT_STATUSES = [
+  "Dijadwalkan",
+  "Terlaksana",
+] as const;
+
+export type HomeVisitStatus = (typeof HOME_VISIT_STATUSES)[number];
+
+export interface HomeVisitLetterItem {
+  id: string;
+  studentId: string;
+  tanggal: string;
+  namaOrangTua?: string | null;
+  pekerjaanOrangTua?: string | null;
+  alamatRumah?: string | null;
+  teleponOrangTua?: string | null;
+  tujuanKunjungan?: string | null;
+  hasilWawancara?: string | null;
+  kesimpulan?: string | null;
+  waliKelasNama?: string | null;
+  statusKunjungan: HomeVisitStatus;
+  dibuatOleh: string;
+  createdAt?: number | null;
+  // Relational student info
+  studentName?: string;
+  studentNis?: string;
+  studentKelas?: string;
+}
+
 export interface CounselingSessionItem {
   id: string;
   studentId: string;
@@ -281,6 +309,19 @@ export function getDispensasiStatusBadge(status: DispensationStatus) {
         badgeClass: "bg-muted text-muted-foreground border-border",
       };
   }
+}
+
+export function getHomeVisitStatusBadge(status: HomeVisitStatus) {
+  if (status === "Terlaksana") {
+    return {
+      label: "Terlaksana",
+      badgeClass: "bg-emerald-50 text-emerald-800 border-emerald-200",
+    };
+  }
+  return {
+    label: "Dijadwalkan",
+    badgeClass: "bg-amber-50 text-amber-800 border-amber-200",
+  };
 }
 
 /**

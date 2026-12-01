@@ -18,6 +18,9 @@ import {
   Plus,
   Printer,
   FileText,
+  FileSignature,
+  Home,
+  ChevronDown,
   Settings,
   Trash2,
   CheckCircle2,
@@ -29,22 +32,44 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { QuickViolationModal } from "./quick-violation-modal";
 import {
   ViolationIssueSpModal,
+  ViolationStatementModal,
   ViolationRuleModal,
   ViolationThresholdModal,
+  type ViolationSpFormValues,
+  type StatementFormValues,
 } from "./violation-modals";
 import {
   WarningLetterPrintModal,
   WarningLetterData,
 } from "./warning-letter-print-modal";
+import { StatementLetterPrintModal } from "./statement-letter-print-modal";
+import { HomeVisitModal } from "../counseling/home-visit-modal";
+import { HomeVisitPrintModal } from "../counseling/home-visit-print-modal";
 import {
   SANCTION_THRESHOLDS,
   validateSanctionThresholds,
+  suggestNextWarningLetterNumber,
+  parseWarningLetterMetadata,
+  getStatementTypeLabel,
   type SanctionThresholds,
+  type StatementLetterItem,
+  type StatementLetterType,
+  type WarningLetterMetadata,
 } from "@/lib/violations";
+import { getLocalIsoDate, type HomeVisitLetterItem } from "@/lib/counseling";
 import { cn } from "@/lib/utils";
 
 function getInitials(name: string): string {
@@ -170,6 +195,79 @@ interface WarningLetterRow {
   diterbitkanOleh: string;
   statusPanggilan: string;
   catatanMediasi?: string;
+  waliKelasNama?: string;
+  meta?: WarningLetterMetadata;
+  createdAt?: string | number;
+}
+
+type LetterArchiveFilter = "all" | "sp1" | "sp2" | "sp3" | "PEMBINAAN" | "DO";
+
+type UnifiedLetterRow =
+  | {
+      kind: "sp";
+      id: string;
+      studentId: string;
+      namaSiswa: string;
+      nis: string;
+      kelas: string;
+      tanggal: string;
+      sortKey: number;
+      diterbitkanOleh: string;
+      row: WarningLetterRow;
+    }
+  | {
+      kind: "statement";
+      id: string;
+      studentId: string;
+      namaSiswa: string;
+      nis: string;
+      kelas: string;
+      tanggal: string;
+      sortKey: number;
+      diterbitkanOleh: string;
+      row: StatementLetterItem;
+    };
+
+function resolveArchiveSortKey(
+  createdAt?: string | number | null,
+  fallbackDate?: string | null
+): number {
+  if (typeof createdAt === "number" && Number.isFinite(createdAt)) {
+    return createdAt;
+  }
+  if (typeof createdAt === "string" && /^\d+$/.test(createdAt.trim())) {
+    return Number(createdAt.trim());
+  }
+  const parsed = Date.parse(String(createdAt || fallbackDate || ""));
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function createEmptySpForm(): ViolationSpFormValues {
+  const today = getLocalIsoDate();
+  return {
+    tingkatSp: 1,
+    nomorSurat: "",
+    tanggalTerbit: today,
+    jenisPelanggaran: "",
+    tingkatPelanggaran: "ringan",
+    tanggalSp1: "",
+    tanggalSp2: "",
+    tanggalEfektifKeluar: today,
+    waliKelasNama: "",
+    catatanMediasi: "",
+  };
+}
+
+function createEmptyStatementForm(activeAcademicYear = "2025/2026"): StatementFormValues {
+  return {
+    studentId: "",
+    jenisPernyataan: "PEMBINAAN",
+    tanggalSurat: getLocalIsoDate(),
+    tempatTanggalLahir: "",
+    tahunPelajaran: activeAcademicYear,
+    waliKelasNama: "",
+    catatan: "",
+  };
 }
 
 interface ViolationManagementViewProps {
@@ -184,7 +282,7 @@ const BOOK_TABS: Array<{
 }> = [
   { key: "students", label: "Rekap Siswa" },
   { key: "logs", label: "Riwayat" },
-  { key: "letters", label: "Arsip SP" },
+  { key: "letters", label: "Arsip Surat" },
   { key: "rules", label: "Aturan" },
 ];
 
@@ -192,6 +290,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
   const [activeTab, setActiveTab] = useState<BookTabKey>("students");
   const [selectedClass, setSelectedClass] = useState("all");
   const [pointSegment, setPointSegment] = useState<"all" | "berpoin" | "sp">("all");
+  const [letterTypeFilter, setLetterTypeFilter] = useState<LetterArchiveFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -201,6 +300,8 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
   const [violationsList, setViolationsList] = useState<ViolationItem[]>([]);
   const [violationTypesList, setViolationTypesList] = useState<ViolationTypeItem[]>([]);
   const [warningLettersList, setWarningLettersList] = useState<WarningLetterRow[]>([]);
+  const [statementsList, setStatementsList] = useState<StatementLetterItem[]>([]);
+  const [activeAcademicYear, setActiveAcademicYear] = useState<string>("2025/2026");
   const [classesList, setClassesList] = useState<string[]>(["X-A", "X-B", "XI-A"]);
   const [thresholds, setThresholds] = useState<SanctionThresholds>(SANCTION_THRESHOLDS);
   const [canManageThresholds, setCanManageThresholds] = useState(false);
@@ -220,6 +321,18 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
   const [preselectedStudentId, setPreselectedStudentId] = useState<string | undefined>();
   const [printModalOpen, setPrintModalOpen] = useState(false);
   const [currentPrintLetter, setCurrentPrintLetter] = useState<WarningLetterData | null>(null);
+  const [statementPrintModalOpen, setStatementPrintModalOpen] = useState(false);
+  const [currentPrintStatement, setCurrentPrintStatement] =
+    useState<StatementLetterItem | null>(null);
+
+  // Home Visit shortcut modal states
+  const [homeVisitModalOpen, setHomeVisitModalOpen] = useState(false);
+  const [homeVisitDefaultStudentId, setHomeVisitDefaultStudentId] = useState<
+    string | undefined
+  >();
+  const [homeVisitPrintModalOpen, setHomeVisitPrintModalOpen] = useState(false);
+  const [currentPrintHomeVisit, setCurrentPrintHomeVisit] =
+    useState<HomeVisitLetterItem | null>(null);
 
   // Master Rule CRUD modal
   const [ruleModalOpen, setRuleModalOpen] = useState(false);
@@ -230,14 +343,29 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
   // Header photo fallback state
   const [headerBgLoaded, setHeaderBgLoaded] = useState(true);
 
-  // Issue SP modal
+  // Issue SP modal (Hybrid Auto-Suggest + Editable)
   const [spModalOpen, setSpModalOpen] = useState(false);
   const [targetStudentForSp, setTargetStudentForSp] = useState<StudentSummaryItem | null>(null);
-  const [spTingkat, setSpTingkat] = useState<number>(1);
-  const [spCatatan, setSpCatatan] = useState("");
+  const [spForm, setSpForm] = useState<ViolationSpFormValues>(createEmptySpForm);
+  const [spNumberManuallyEdited, setSpNumberManuallyEdited] = useState(false);
   const [spSubmitting, setSpSubmitting] = useState(false);
+
+  // Issue Statement Letter modal (Pembinaan dan DO)
+  const [statementModalOpen, setStatementModalOpen] = useState(false);
+  const [statementForm, setStatementForm] = useState<StatementFormValues>(() =>
+    createEmptyStatementForm("2025/2026")
+  );
+  const [statementSubmitting, setStatementSubmitting] = useState(false);
+
+  // Delete confirmation states
   const [busyViolationId, setBusyViolationId] = useState<string | null>(null);
   const [confirmDeleteViolationId, setConfirmDeleteViolationId] = useState<string | null>(null);
+  const [confirmDeleteLetter, setConfirmDeleteLetter] = useState<{
+    kind: "sp" | "statement";
+    id: string;
+    label: string;
+  } | null>(null);
+  const [deletingLetter, setDeletingLetter] = useState(false);
 
   // Request sequence guard untuk mencegah race condition saat ganti filter kelas cepat
   const loadReqIdRef = useRef(0);
@@ -247,13 +375,24 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
     const reqId = ++loadReqIdRef.current;
     setLoading(true);
     try {
-      const [resSummary, resViolations, resTypes, resLetters, resClasses, resRoles] = await Promise.all([
+      const [
+        resSummary,
+        resViolations,
+        resTypes,
+        resLetters,
+        resStatements,
+        resClasses,
+        resRoles,
+        resAcademicYears,
+      ] = await Promise.all([
         fetch(`/api/violations?mode=summary&kelas=${encodeURIComponent(selectedClass)}`, { cache: "no-store" }),
         fetch(`/api/violations?kelas=${encodeURIComponent(selectedClass)}`, { cache: "no-store" }),
         fetch("/api/violations/types", { cache: "no-store" }),
         fetch("/api/violations/warning-letters", { cache: "no-store" }),
+        fetch("/api/violations/statements", { cache: "no-store" }),
         fetch("/api/classes", { cache: "no-store" }),
         fetch("/api/user/roles", { cache: "no-store" }),
+        fetch("/api/system/academic-years", { cache: "no-store" }),
       ]);
 
       if (reqId !== loadReqIdRef.current) return;
@@ -277,6 +416,10 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
         const data = await resLetters.json();
         setWarningLettersList(data.letters || []);
       }
+      if (resStatements.ok) {
+        const data = await resStatements.json();
+        setStatementsList(data.statements || []);
+      }
       if (resClasses.ok) {
         const clsData = await resClasses.json();
         if (Array.isArray(clsData)) {
@@ -295,6 +438,17 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
         );
         setCanManageThresholds(portal === "admin" && isAdmin);
       }
+      if (resAcademicYears.ok) {
+        const yearsData = await resAcademicYears.json();
+        if (Array.isArray(yearsData)) {
+          const active = yearsData.find(
+            (y: { isActive?: boolean; tahunAjaran?: string }) => y.isActive
+          );
+          if (active?.tahunAjaran) {
+            setActiveAcademicYear(active.tahunAjaran);
+          }
+        }
+      }
     } catch (err) {
       console.error("Failed to load violation data:", err);
     } finally {
@@ -308,11 +462,77 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
     loadData();
   }, [loadData]);
 
-  // Surat peringatan tersaring mengikuti filter kelas aktif
+  // Surat peringatan dan pernyataan tersaring mengikuti filter kelas aktif
   const filteredWarningLetters = useMemo(() => {
     if (selectedClass === "all") return warningLettersList;
     return warningLettersList.filter((l) => l.kelas === selectedClass);
   }, [warningLettersList, selectedClass]);
+
+  const filteredStatements = useMemo(() => {
+    if (selectedClass === "all") return statementsList;
+    return statementsList.filter((s) => s.kelas === selectedClass);
+  }, [statementsList, selectedClass]);
+
+  const unifiedArchiveLetters = useMemo<UnifiedLetterRow[]>(() => {
+    const spItems: UnifiedLetterRow[] = filteredWarningLetters.map((l) => ({
+      kind: "sp",
+      id: l.id,
+      studentId: l.studentId,
+      namaSiswa: l.namaSiswa,
+      nis: l.nis,
+      kelas: l.kelas,
+      tanggal: l.tanggalTerbit,
+      sortKey: resolveArchiveSortKey(l.createdAt, l.tanggalTerbit),
+      diterbitkanOleh: l.diterbitkanOleh,
+      row: l,
+    }));
+
+    const stmtItems: UnifiedLetterRow[] = filteredStatements.map((s) => ({
+      kind: "statement",
+      id: s.id,
+      studentId: s.studentId,
+      namaSiswa: s.namaSiswa,
+      nis: s.nis,
+      kelas: s.kelas,
+      tanggal: s.tanggalSurat,
+      sortKey: resolveArchiveSortKey(s.createdAt, s.tanggalSurat),
+      diterbitkanOleh: s.diterbitkanOleh,
+      row: s,
+    }));
+
+    return [...spItems, ...stmtItems]
+      .filter((item) => {
+        if (letterTypeFilter === "all") return true;
+        if (letterTypeFilter === "sp1") {
+          return item.kind === "sp" && item.row.tingkatSp === 1;
+        }
+        if (letterTypeFilter === "sp2") {
+          return item.kind === "sp" && item.row.tingkatSp === 2;
+        }
+        if (letterTypeFilter === "sp3") {
+          return item.kind === "sp" && item.row.tingkatSp === 3;
+        }
+        if (letterTypeFilter === "PEMBINAAN") {
+          return item.kind === "statement" && item.row.jenisPernyataan === "PEMBINAAN";
+        }
+        if (letterTypeFilter === "DO") {
+          return item.kind === "statement" && item.row.jenisPernyataan === "DO";
+        }
+        return true;
+      })
+      .sort((a, b) => b.sortKey - a.sortKey);
+  }, [filteredWarningLetters, filteredStatements, letterTypeFilter]);
+
+  // Saran nomor surat otomatis (Hybrid Auto-Suggest)
+  const suggestedSpNumber = useMemo(
+    () =>
+      suggestNextWarningLetterNumber(
+        warningLettersList,
+        spForm.tingkatSp,
+        spForm.tanggalTerbit
+      ),
+    [warningLettersList, spForm.tingkatSp, spForm.tanggalTerbit]
+  );
 
   // KPI Calculations (100% sinkron dengan kelas terpilih & poin aktif)
   const stats = useMemo(() => {
@@ -321,10 +541,21 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
     const studentsNeedIntervention = studentsSummary.filter(
       (s) => s.totalPoints >= thresholds.PEMBINAAN_LISAN
     ).length;
-    const spCount = filteredWarningLetters.length;
+    const totalLettersCount = filteredWarningLetters.length + filteredStatements.length;
 
-    return { totalCases, studentsWithPoints, studentsNeedIntervention, spCount };
-  }, [violationsList, studentsSummary, filteredWarningLetters, thresholds]);
+    return {
+      totalCases,
+      studentsWithPoints,
+      studentsNeedIntervention,
+      totalLettersCount,
+    };
+  }, [
+    violationsList,
+    studentsSummary,
+    filteredWarningLetters,
+    filteredStatements,
+    thresholds,
+  ]);
 
   // Filtered & Priority-Sorted Students (poin tertinggi di atas agar cepat terpantau)
   const filteredStudents = useMemo(() => {
@@ -378,6 +609,13 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
     return studentLetters[0] || null;
   }, [warningLettersList, activeStudent]);
 
+  const activeStudentStatement = useMemo(() => {
+    if (!activeStudent) return null;
+    return (
+      statementsList.find((s) => s.studentId === activeStudent.studentId) || null
+    );
+  }, [statementsList, activeStudent]);
+
   // Actions
   const handleOpenQuickModal = (studentId?: string) => {
     setPreselectedStudentId(studentId);
@@ -402,6 +640,8 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
       diterbitkanOleh: letter.diterbitkanOleh,
       statusPanggilan: letter.statusPanggilan,
       catatanMediasi: letter.catatanMediasi,
+      waliKelasNama: letter.waliKelasNama,
+      meta: letter.meta || parseWarningLetterMetadata(letter.catatanMediasi),
       student: {
         id: letter.studentId,
         namaLengkap: letter.namaSiswa,
@@ -411,6 +651,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
       violationsList: selectedForLetter.map((v) => ({
         tanggal: v.tanggal,
         namaPelanggaran: v.namaPelanggaran,
+        kategori: v.kategori,
         poin: v.poin,
         keterangan: v.keterangan,
       })),
@@ -418,16 +659,167 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
     setPrintModalOpen(true);
   };
 
-  const handleOpenSpIssueModal = (student: StudentSummaryItem) => {
+  const handleOpenStatementPrintPreview = (stmt: StatementLetterItem) => {
+    setCurrentPrintStatement(stmt);
+    setStatementPrintModalOpen(true);
+  };
+
+  const buildSpFormForStudent = (
+    student: StudentSummaryItem | null,
+    tingkat: number,
+    tanggalTerbit = getLocalIsoDate()
+  ): ViolationSpFormValues => {
+    const nextNumber = suggestNextWarningLetterNumber(
+      warningLettersList,
+      tingkat,
+      tanggalTerbit
+    );
+    if (!student) {
+      return {
+        ...createEmptySpForm(),
+        tingkatSp: tingkat,
+        tanggalTerbit,
+        nomorSurat: nextNumber,
+        tanggalEfektifKeluar: tanggalTerbit,
+      };
+    }
+
+    const studentViols = violationsList.filter(
+      (v) => v.studentId === student.studentId
+    );
+    const activeViols = studentViols.filter((v) => v.status !== "Selesai Dibina");
+    const chosenViols = activeViols.length > 0 ? activeViols : studentViols;
+
+    const jenisPelanggaran = Array.from(
+      new Set(chosenViols.map((v) => v.namaPelanggaran).filter(Boolean))
+    )
+      .slice(0, 3)
+      .join(", ");
+
+    let tingkatPelanggaran: "ringan" | "sedang" | "berat" =
+      tingkat === 1 ? "ringan" : tingkat === 2 ? "sedang" : "berat";
+    if (chosenViols.some((v) => v.kategori === "Berat")) {
+      tingkatPelanggaran = "berat";
+    } else if (chosenViols.some((v) => v.kategori === "Sedang")) {
+      tingkatPelanggaran = "sedang";
+    }
+
+    const prevLetters = warningLettersList.filter(
+      (l) => l.studentId === student.studentId
+    );
+    const prevSp1 = prevLetters.find((l) => l.tingkatSp === 1);
+    const prevSp2 = prevLetters.find((l) => l.tingkatSp === 2);
+
+    return {
+      tingkatSp: tingkat,
+      nomorSurat: nextNumber,
+      tanggalTerbit,
+      jenisPelanggaran,
+      tingkatPelanggaran,
+      tanggalSp1: prevSp1?.tanggalTerbit || "",
+      tanggalSp2: prevSp2?.tanggalTerbit || "",
+      tanggalEfektifKeluar: tanggalTerbit,
+      waliKelasNama: "",
+      catatanMediasi: "",
+    };
+  };
+
+  const handleOpenSpIssueModal = (
+    student: StudentSummaryItem | null,
+    forcedTingkat?: number
+  ) => {
+    const tingkat = forcedTingkat ?? student?.tier.recommendedSp ?? 1;
     setTargetStudentForSp(student);
-    setSpTingkat(student.tier.recommendedSp || 1);
-    setSpCatatan("");
+    setSpNumberManuallyEdited(false);
+    setSpForm(buildSpFormForStudent(student, tingkat));
     setSpModalOpen(true);
   };
 
-  const handleIssueSpSubmit = async (e: React.FormEvent) => {
+  const handleSelectStudentForSp = (studentId: string) => {
+    const found = studentsSummary.find((s) => s.studentId === studentId) || null;
+    setTargetStudentForSp(found);
+    if (found) {
+      setSpForm((prev) => {
+        const prefilled = buildSpFormForStudent(
+          found,
+          prev.tingkatSp,
+          prev.tanggalTerbit
+        );
+        return {
+          ...prefilled,
+          nomorSurat: spNumberManuallyEdited ? prev.nomorSurat : prefilled.nomorSurat,
+        };
+      });
+    }
+  };
+
+  const handleSpTingkatChange = (nextTingkat: number) => {
+    setSpForm((prev) => {
+      const nextNum = spNumberManuallyEdited
+        ? prev.nomorSurat
+        : suggestNextWarningLetterNumber(
+            warningLettersList,
+            nextTingkat,
+            prev.tanggalTerbit
+          );
+      return {
+        ...prev,
+        tingkatSp: nextTingkat,
+        nomorSurat: nextNum,
+        tingkatPelanggaran:
+          nextTingkat === 1
+            ? "ringan"
+            : nextTingkat === 2
+            ? "sedang"
+            : "berat",
+      };
+    });
+  };
+
+  const handleSpTanggalChange = (nextDate: string) => {
+    setSpForm((prev) => {
+      const nextNum = spNumberManuallyEdited
+        ? prev.nomorSurat
+        : suggestNextWarningLetterNumber(
+            warningLettersList,
+            prev.tingkatSp,
+            nextDate
+          );
+      const syncEfektif =
+        !prev.tanggalEfektifKeluar ||
+        prev.tanggalEfektifKeluar === prev.tanggalTerbit;
+      return {
+        ...prev,
+        tanggalTerbit: nextDate,
+        nomorSurat: nextNum,
+        tanggalEfektifKeluar: syncEfektif
+          ? nextDate
+          : prev.tanggalEfektifKeluar,
+      };
+    });
+  };
+
+  const handleSpFormPatch = (patch: Partial<ViolationSpFormValues>) => {
+    if (patch.nomorSurat !== undefined) {
+      setSpNumberManuallyEdited(true);
+    }
+    setSpForm((prev) => ({ ...prev, ...patch }));
+  };
+
+  const handleResetSpSuggestedNumber = () => {
+    setSpNumberManuallyEdited(false);
+    setSpForm((prev) => ({ ...prev, nomorSurat: suggestedSpNumber }));
+  };
+
+  const handleIssueSpSubmit = async (
+    e: React.FormEvent,
+    openPrintAfter: boolean
+  ) => {
     e.preventDefault();
-    if (!targetStudentForSp) return;
+    if (!targetStudentForSp) {
+      toast.error("Silakan pilih siswa terlebih dahulu");
+      return;
+    }
 
     setSpSubmitting(true);
     try {
@@ -436,23 +828,153 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           studentId: targetStudentForSp.studentId,
-          tingkatSp: spTingkat,
-          catatanMediasi: spCatatan,
+          tingkatSp: spForm.tingkatSp,
+          tanggalTerbit: spForm.tanggalTerbit,
+          nomorSuratCustom: spForm.nomorSurat.trim() || undefined,
+          jenisPelanggaran: spForm.jenisPelanggaran.trim() || undefined,
+          tingkatPelanggaran: spForm.tingkatPelanggaran,
+          tanggalSp1: spForm.tingkatSp === 3 ? spForm.tanggalSp1 || undefined : undefined,
+          tanggalSp2: spForm.tingkatSp === 3 ? spForm.tanggalSp2 || undefined : undefined,
+          tanggalEfektifKeluar:
+            spForm.tingkatSp === 3
+              ? spForm.tanggalEfektifKeluar || spForm.tanggalTerbit
+              : undefined,
+          waliKelasNama: spForm.waliKelasNama.trim() || undefined,
+          catatanMediasi: spForm.catatanMediasi.trim() || undefined,
         }),
       });
 
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const d = await res.json();
-        throw new Error(d.error || "Gagal menerbitkan surat peringatan");
+        throw new Error(data.error || "Gagal menerbitkan surat peringatan");
       }
 
       setSpModalOpen(false);
-      toast.success(`Surat Peringatan ${spTingkat} berhasil diterbitkan`);
+      toast.success(`Surat Peringatan ${spForm.tingkatSp} berhasil diterbitkan`);
+
+      if (openPrintAfter && data.letter) {
+        const createdRow: WarningLetterRow = {
+          id: data.letter.id,
+          studentId: targetStudentForSp.studentId,
+          namaSiswa: targetStudentForSp.namaLengkap,
+          nis: targetStudentForSp.nis,
+          kelas: targetStudentForSp.kelas,
+          nomorSurat: data.letter.nomorSurat,
+          tingkatSp: data.letter.tingkatSp,
+          totalPoinSaatSp: data.letter.totalPoinSaatSp,
+          tanggalTerbit: data.letter.tanggalTerbit,
+          diterbitkanOleh: data.letter.diterbitkanOleh,
+          statusPanggilan: data.letter.statusPanggilan,
+          catatanMediasi: data.letter.catatanMediasi,
+          waliKelasNama: data.letter.waliKelasNama,
+          meta: data.letter.meta,
+        };
+        handleOpenPrintPreview(createdRow);
+      }
+
       await loadData();
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Terjadi kesalahan saat menerbitkan SP");
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Terjadi kesalahan saat menerbitkan SP"
+      );
     } finally {
       setSpSubmitting(false);
+    }
+  };
+
+  const handleOpenStatementModal = (
+    studentId: string | undefined,
+    jenis: StatementLetterType
+  ) => {
+    setStatementForm({
+      ...createEmptyStatementForm(activeAcademicYear),
+      studentId: studentId || "",
+      jenisPernyataan: jenis,
+    });
+    setStatementModalOpen(true);
+  };
+
+  const handleStatementSubmit = async (
+    e: React.FormEvent,
+    openPrintAfter: boolean
+  ) => {
+    e.preventDefault();
+    if (!statementForm.studentId) {
+      toast.error("Silakan pilih siswa terlebih dahulu");
+      return;
+    }
+
+    setStatementSubmitting(true);
+    try {
+      const res = await fetch("/api/violations/statements", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId: statementForm.studentId,
+          jenisPernyataan: statementForm.jenisPernyataan,
+          tanggalSurat: statementForm.tanggalSurat,
+          tempatTanggalLahir: statementForm.tempatTanggalLahir.trim() || undefined,
+          tahunPelajaran: statementForm.tahunPelajaran.trim() || activeAcademicYear,
+          waliKelasNama: statementForm.waliKelasNama.trim() || undefined,
+          catatan: statementForm.catatan.trim() || undefined,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Gagal menerbitkan surat pernyataan");
+      }
+
+      setStatementModalOpen(false);
+      toast.success(
+        statementForm.jenisPernyataan === "DO"
+          ? "Surat Pernyataan Siap DO berhasil diterbitkan"
+          : "Surat Pernyataan Pembinaan berhasil diterbitkan"
+      );
+
+      if (openPrintAfter && data.statement) {
+        handleOpenStatementPrintPreview(data.statement as StatementLetterItem);
+      }
+
+      await loadData();
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Terjadi kesalahan saat menerbitkan surat pernyataan"
+      );
+    } finally {
+      setStatementSubmitting(false);
+    }
+  };
+
+  const handleOpenHomeVisitShortcut = (studentId?: string) => {
+    setHomeVisitDefaultStudentId(studentId);
+    setHomeVisitModalOpen(true);
+  };
+
+  const executeDeleteArchiveLetter = async () => {
+    if (!confirmDeleteLetter || deletingLetter) return;
+    setDeletingLetter(true);
+    try {
+      const endpoint =
+        confirmDeleteLetter.kind === "sp"
+          ? `/api/violations/warning-letters?id=${encodeURIComponent(confirmDeleteLetter.id)}`
+          : `/api/violations/statements?id=${encodeURIComponent(confirmDeleteLetter.id)}`;
+      const res = await fetch(endpoint, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Gagal menghapus arsip surat");
+      }
+      toast.success("Arsip surat berhasil dihapus");
+      setConfirmDeleteLetter(null);
+      await loadData();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal menghapus arsip surat");
+    } finally {
+      setDeletingLetter(false);
     }
   };
 
@@ -736,9 +1258,9 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
               )}
             >
               <span className="font-mono font-extrabold text-sm text-rose-300 tabular-nums">
-                {loading ? "..." : stats.spCount}
+                {loading ? "..." : stats.totalLettersCount}
               </span>
-              <span className="text-blue-100/80 font-medium">SP Terbit</span>
+              <span className="text-blue-100/80 font-medium">Surat Terbit</span>
             </button>
           </div>
         </div>
@@ -770,7 +1292,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
 
         {/* Sampul & Kertas Gading Hangat (#FCFBF7) Buku Saku */}
         <div className="relative rounded-2xl border-2 border-[#dfd6c3] bg-[#FCFBF7] shadow-[0_20px_48px_-18px_rgba(9,20,36,0.32)] overflow-hidden">
-          {/* ================= TAB 1: REKAP SISWA — BUKU SAKU TERBUKA 2 HALAMAN ================= */}
+          {/* ================= TAB 1: REKAP SISWA - BUKU SAKU TERBUKA 2 HALAMAN ================= */}
           {activeTab === "students" && (
             <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[540px]">
               {/* HALAMAN KIRI: INDEKS SISWA */}
@@ -1057,18 +1579,112 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                         Catat Pelanggaran
                       </Button>
 
-                      {activeStudent.totalPoints >= thresholds.SP_1 && (
-                        <Button
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
                           type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleOpenSpIssueModal(activeStudent)}
-                          className="h-8 px-3.5 text-xs font-semibold bg-white border-slate-300 text-slate-800 hover:bg-rose-600 hover:text-white hover:border-rose-600 gap-1.5 transition-colors cursor-pointer"
+                          className="inline-flex items-center justify-center h-8 px-3.5 rounded-md border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:bg-[#0d1e38] hover:text-white hover:border-[#0d1e38] gap-1.5 transition-colors cursor-pointer shadow-2xs"
                         >
                           <FileText className="w-3.5 h-3.5" />
-                          Terbitkan SP
-                        </Button>
-                      )}
+                          <span>Terbitkan Surat</span>
+                          <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-64">
+                          <DropdownMenuGroup>
+                            <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                              Surat Peringatan Resmi
+                            </DropdownMenuLabel>
+                            <DropdownMenuItem
+                              onClick={() => handleOpenSpIssueModal(activeStudent, 1)}
+                              className="justify-between"
+                            >
+                              <span className="inline-flex items-center gap-2">
+                                <FileText className="w-3.5 h-3.5 text-amber-600" />
+                                Surat Peringatan 1 (SP 1)
+                              </span>
+                              {activeStudent.tier.recommendedSp === 1 && (
+                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                                  Saran
+                                </span>
+                              )}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => handleOpenSpIssueModal(activeStudent, 2)}
+                              className="justify-between"
+                            >
+                              <span className="inline-flex items-center gap-2">
+                                <FileText className="w-3.5 h-3.5 text-orange-600" />
+                                Surat Peringatan 2 (SP 2)
+                              </span>
+                              {activeStudent.tier.recommendedSp === 2 && (
+                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-100 text-orange-800">
+                                  Saran
+                                </span>
+                              )}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => handleOpenSpIssueModal(activeStudent, 3)}
+                              className="justify-between text-rose-700"
+                            >
+                              <span className="inline-flex items-center gap-2">
+                                <FileText className="w-3.5 h-3.5 text-rose-600" />
+                                SP 3 dan Pengeluaran Siswa
+                              </span>
+                              {activeStudent.tier.recommendedSp === 3 && (
+                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-800">
+                                  Saran
+                                </span>
+                              )}
+                            </DropdownMenuItem>
+                          </DropdownMenuGroup>
+
+                          <DropdownMenuSeparator />
+
+                          <DropdownMenuGroup>
+                            <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                              Surat Pernyataan Siswa
+                            </DropdownMenuLabel>
+                            <DropdownMenuItem
+                              onClick={() =>
+                                handleOpenStatementModal(
+                                  activeStudent.studentId,
+                                  "PEMBINAAN"
+                                )
+                              }
+                            >
+                              <FileSignature className="w-3.5 h-3.5 text-blue-600" />
+                              Surat Pernyataan Pembinaan
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() =>
+                                handleOpenStatementModal(
+                                  activeStudent.studentId,
+                                  "DO"
+                                )
+                              }
+                              className="text-rose-700"
+                            >
+                              <FileSignature className="w-3.5 h-3.5 text-rose-600" />
+                              Surat Pernyataan Siap DO
+                            </DropdownMenuItem>
+                          </DropdownMenuGroup>
+
+                          <DropdownMenuSeparator />
+
+                          <DropdownMenuGroup>
+                            <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                              Tindak Lanjut Keluarga
+                            </DropdownMenuLabel>
+                            <DropdownMenuItem
+                              onClick={() =>
+                                handleOpenHomeVisitShortcut(activeStudent.studentId)
+                              }
+                            >
+                              <Home className="w-3.5 h-3.5 text-teal-600" />
+                              Kunjungan Rumah (Home Visit)
+                            </DropdownMenuItem>
+                          </DropdownMenuGroup>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
 
                       {activeStudentLetter && (
                         <Button
@@ -1080,6 +1696,23 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                         >
                           <Printer className="w-3.5 h-3.5" />
                           Cetak SP {activeStudentLetter.tingkatSp}
+                        </Button>
+                      )}
+
+                      {activeStudentStatement && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            handleOpenStatementPrintPreview(activeStudentStatement)
+                          }
+                          className="h-8 px-3 text-xs font-semibold bg-white border-amber-200 text-amber-800 hover:bg-amber-600 hover:text-white hover:border-amber-600 gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <Printer className="w-3.5 h-3.5" />
+                          {activeStudentStatement.jenisPernyataan === "DO"
+                            ? "Cetak Pernyataan DO"
+                            : "Cetak Pernyataan"}
                         </Button>
                       )}
                     </div>
@@ -1412,18 +2045,118 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
             </div>
           )}
 
-          {/* ================= TAB 3: ARSIP SURAT PERINGATAN (SP) ================= */}
+          {/* ================= TAB 3: ARSIP SURAT KESISWAAN ================= */}
           {activeTab === "letters" && (
             <div className="p-5 sm:p-6 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#e5dcc9]">
                 <div>
                   <h2 className="text-base font-extrabold text-slate-900">
-                    Arsip Surat Peringatan (SP)
+                    Arsip Surat Kesiswaan
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Daftar surat peringatan resmi yang telah diterbitkan dan siap dicetak
+                    Daftar Surat Peringatan (SP 1, SP 2, SP 3), Surat Pernyataan Pembinaan, dan Surat Pernyataan Siap DO
                   </p>
                 </div>
+
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    type="button"
+                    className="inline-flex items-center justify-center h-8 px-3.5 rounded-md bg-[#0d1e38] hover:bg-[#162f54] text-white text-xs font-semibold gap-1.5 transition-colors cursor-pointer self-start sm:self-auto"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Terbitkan Surat</span>
+                    <ChevronDown className="w-3.5 h-3.5 opacity-80" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-64">
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Surat Peringatan Resmi
+                      </DropdownMenuLabel>
+                      <DropdownMenuItem
+                        onClick={() => handleOpenSpIssueModal(null, 1)}
+                      >
+                        <FileText className="w-3.5 h-3.5 text-amber-600" />
+                        Surat Peringatan 1 (SP 1)
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => handleOpenSpIssueModal(null, 2)}
+                      >
+                        <FileText className="w-3.5 h-3.5 text-orange-600" />
+                        Surat Peringatan 2 (SP 2)
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => handleOpenSpIssueModal(null, 3)}
+                        className="text-rose-700"
+                      >
+                        <FileText className="w-3.5 h-3.5 text-rose-600" />
+                        SP 3 dan Pengeluaran Siswa
+                      </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Surat Pernyataan Siswa
+                      </DropdownMenuLabel>
+                      <DropdownMenuItem
+                        onClick={() => handleOpenStatementModal(undefined, "PEMBINAAN")}
+                      >
+                        <FileSignature className="w-3.5 h-3.5 text-blue-600" />
+                        Surat Pernyataan Pembinaan
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => handleOpenStatementModal(undefined, "DO")}
+                        className="text-rose-700"
+                      >
+                        <FileSignature className="w-3.5 h-3.5 text-rose-600" />
+                        Surat Pernyataan Siap DO
+                      </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Tindak Lanjut Keluarga
+                      </DropdownMenuLabel>
+                      <DropdownMenuItem
+                        onClick={() => handleOpenHomeVisitShortcut(undefined)}
+                      >
+                        <Home className="w-3.5 h-3.5 text-teal-600" />
+                        Kunjungan Rumah (Home Visit)
+                      </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+
+              {/* Filter Jenis Surat & Filter Kelas */}
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-xs font-semibold text-slate-500 mr-1">Jenis:</span>
+                  {(
+                    [
+                      { key: "all", label: "Semua" },
+                      { key: "sp1", label: "SP 1" },
+                      { key: "sp2", label: "SP 2" },
+                      { key: "sp3", label: "SP 3" },
+                      { key: "PEMBINAAN", label: "Pernyataan" },
+                      { key: "DO", label: "Pernyataan DO" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => setLetterTypeFilter(opt.key)}
+                      className={cn(
+                        "px-2.5 py-1 text-xs rounded-full font-semibold transition-colors cursor-pointer",
+                        letterTypeFilter === opt.key
+                          ? "bg-[#0d1e38] text-white"
+                          : "bg-[#efe9dc] text-slate-600 hover:bg-[#e5dcc9]"
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="text-xs font-semibold text-slate-500 mr-1">Kelas:</span>
                   <button
@@ -1462,86 +2195,158 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                     <TableHeader>
                       <TableRow className="bg-[#f6f1e6]">
                         <TableHead className="w-12 text-center text-xs">No</TableHead>
-                        <TableHead className="text-xs">Nomor Surat SP</TableHead>
-                        <TableHead className="text-center text-xs">Tingkat</TableHead>
+                        <TableHead className="text-xs">Jenis Dokumen</TableHead>
+                        <TableHead className="text-xs">Nomor Surat</TableHead>
                         <TableHead className="text-xs">Siswa</TableHead>
                         <TableHead className="text-xs">Kelas</TableHead>
-                        <TableHead className="text-center text-xs">Akumulasi Poin</TableHead>
                         <TableHead className="text-xs">Tanggal Terbit</TableHead>
-                        <TableHead className="text-xs">Diterbitkan Oleh</TableHead>
-                        <TableHead className="text-xs">Status Panggilan</TableHead>
+                        <TableHead className="text-xs">Penerbit</TableHead>
+                        <TableHead className="text-xs">Keterangan</TableHead>
                         <TableHead className="text-right text-xs pr-4">Aksi</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filteredWarningLetters.length === 0 ? (
+                      {unifiedArchiveLetters.length === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={10} className="text-center py-10 text-xs text-slate-500">
-                            Belum ada Surat Peringatan (SP) yang diterbitkan.
+                          <TableCell colSpan={9} className="text-center py-10 text-xs text-slate-500">
+                            Belum ada arsip surat kesiswaan yang sesuai filter.
                           </TableCell>
                         </TableRow>
                       ) : (
-                        filteredWarningLetters.map((l, i) => (
-                          <TableRow
-                            key={l.id}
-                            className="transition-colors hover:bg-slate-50/90 border-b border-slate-100 last:border-0"
-                          >
-                            <TableCell className="text-center text-xs text-slate-500">
-                              {i + 1}
-                            </TableCell>
-                            <TableCell className="font-mono text-xs font-semibold text-slate-800">
-                              {l.nomorSurat}
-                            </TableCell>
-                            <TableCell className="text-center">
-                              <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-red-100 text-red-800">
-                                SP {l.tingkatSp}
-                              </span>
-                            </TableCell>
-                            <TableCell className="text-xs">
-                              <div className="flex items-center gap-2">
-                                <div className="w-7 h-7 rounded-md bg-slate-100 text-slate-700 font-semibold flex items-center justify-center text-[11px] border border-slate-200 shrink-0">
-                                  {getInitials(l.namaSiswa || "")}
-                                </div>
-                                <div>
-                                  <span className="font-bold text-slate-900 block">
-                                    {l.namaSiswa}
+                        unifiedArchiveLetters.map((item, i) => {
+                          const isSp = item.kind === "sp";
+                          const spLevel = isSp ? item.row.tingkatSp : null;
+                          const isDo =
+                            !isSp && item.row.jenisPernyataan === "DO";
+                          const badgeClass = isSp
+                            ? spLevel === 3
+                              ? "bg-rose-100 text-rose-800 border-rose-200"
+                              : spLevel === 2
+                              ? "bg-orange-100 text-orange-800 border-orange-200"
+                              : "bg-amber-100 text-amber-800 border-amber-200"
+                            : isDo
+                            ? "bg-rose-50 text-rose-700 border-rose-200"
+                            : "bg-blue-50 text-blue-700 border-blue-200";
+                          const badgeText = isSp
+                            ? spLevel === 3
+                              ? "SP 3 Pengeluaran"
+                              : `SP ${spLevel}`
+                            : isDo
+                            ? "Pernyataan DO"
+                            : "Pernyataan";
+
+                          return (
+                            <TableRow
+                              key={`${item.kind}-${item.id}`}
+                              className="transition-colors hover:bg-slate-50/90 border-b border-slate-100 last:border-0"
+                            >
+                              <TableCell className="text-center text-xs text-slate-500">
+                                {i + 1}
+                              </TableCell>
+                              <TableCell className="whitespace-nowrap">
+                                <span
+                                  className={cn(
+                                    "inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold border",
+                                    badgeClass
+                                  )}
+                                >
+                                  {badgeText}
+                                </span>
+                              </TableCell>
+                              <TableCell className="font-mono text-xs font-semibold text-slate-800 whitespace-nowrap">
+                                {isSp ? (
+                                  item.row.nomorSurat
+                                ) : (
+                                  <span className="text-slate-400 font-normal">
+                                    Tanpa Nomor
                                   </span>
-                                  <span className="text-[10px] text-slate-400 font-mono">
-                                    NIS: {l.nis}
-                                  </span>
+                                )}
+                              </TableCell>
+                              <TableCell className="text-xs">
+                                <div className="flex items-center gap-2">
+                                  <div className="w-7 h-7 rounded-md bg-slate-100 text-slate-700 font-semibold flex items-center justify-center text-[11px] border border-slate-200 shrink-0">
+                                    {getInitials(item.namaSiswa || "")}
+                                  </div>
+                                  <div>
+                                    <span className="font-bold text-slate-900 block">
+                                      {item.namaSiswa}
+                                    </span>
+                                    <span className="text-[10px] text-slate-400 font-mono">
+                                      NIS: {item.nis}
+                                    </span>
+                                  </div>
                                 </div>
-                              </div>
-                            </TableCell>
-                            <TableCell className="text-xs font-semibold text-slate-700">
-                              {l.kelas}
-                            </TableCell>
-                            <TableCell className="text-center text-xs font-bold font-mono text-red-600">
-                              {l.totalPoinSaatSp} Poin
-                            </TableCell>
-                            <TableCell className="text-xs text-slate-600 font-mono">
-                              {formatShortDateId(l.tanggalTerbit)}
-                            </TableCell>
-                            <TableCell className="text-xs text-slate-600">
-                              {l.diterbitkanOleh}
-                            </TableCell>
-                            <TableCell className="text-xs">
-                              <span className="text-[11px] font-medium text-slate-700">
-                                {l.statusPanggilan}
-                              </span>
-                            </TableCell>
-                            <TableCell className="text-right pr-4">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => handleOpenPrintPreview(l)}
-                                className="h-7 px-2.5 text-xs bg-blue-50/70 text-[#1F4E78] border-blue-200 hover:bg-blue-600 hover:text-white hover:border-blue-600 inline-flex items-center gap-1 transition-colors cursor-pointer"
-                              >
-                                <Printer className="w-3.5 h-3.5" />
-                                <span>Cetak Surat</span>
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                        ))
+                              </TableCell>
+                              <TableCell className="text-xs font-semibold text-slate-700 whitespace-nowrap">
+                                {item.kelas}
+                              </TableCell>
+                              <TableCell className="text-xs text-slate-600 font-mono whitespace-nowrap">
+                                {formatShortDateId(item.tanggal)}
+                              </TableCell>
+                              <TableCell className="text-xs text-slate-600">
+                                {item.diterbitkanOleh}
+                              </TableCell>
+                              <TableCell className="text-xs max-w-[200px]">
+                                {isSp ? (
+                                  <div className="space-y-0.5">
+                                    <span className="text-[11px] font-semibold text-rose-700 font-mono block">
+                                      {item.row.totalPoinSaatSp} Poin
+                                    </span>
+                                    <span className="text-[11px] text-slate-500 block truncate">
+                                      {item.row.meta?.jenisPelanggaran ||
+                                        item.row.statusPanggilan}
+                                    </span>
+                                  </div>
+                                ) : (
+                                  <div className="space-y-0.5">
+                                    <span className="text-[11px] font-medium text-slate-700 block">
+                                      {getStatementTypeLabel(item.row.jenisPernyataan)}
+                                    </span>
+                                    {item.row.catatan && (
+                                      <span className="text-[11px] text-slate-500 block truncate">
+                                        {item.row.catatan}
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                              </TableCell>
+                              <TableCell className="text-right pr-4 whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1">
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => {
+                                      if (isSp) {
+                                        handleOpenPrintPreview(item.row);
+                                      } else {
+                                        handleOpenStatementPrintPreview(item.row);
+                                      }
+                                    }}
+                                    className="h-7 px-2.5 text-xs bg-blue-50/70 text-[#1F4E78] border-blue-200 hover:bg-blue-600 hover:text-white hover:border-blue-600 inline-flex items-center gap-1 transition-colors cursor-pointer"
+                                  >
+                                    <Printer className="w-3.5 h-3.5" />
+                                    <span>Cetak A4</span>
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() =>
+                                      setConfirmDeleteLetter({
+                                        kind: item.kind,
+                                        id: item.id,
+                                        label: `${badgeText} milik ${item.namaSiswa}`,
+                                      })
+                                    }
+                                    className="h-7 px-2 text-xs text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                    title="Hapus Arsip Surat"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })
                       )}
                     </TableBody>
                   </Table>
@@ -1686,20 +2491,70 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
         onSubmit={handleSaveRule}
       />
 
-      {/* MODAL 4: Terbitkan Surat Peringatan (SP) Baru */}
+      {/* MODAL 4: Terbitkan Surat Peringatan (SP 1, 2, 3) Baru */}
       <ViolationIssueSpModal
         open={spModalOpen}
         onOpenChange={setSpModalOpen}
         targetStudent={targetStudentForSp}
-        spTingkat={spTingkat}
-        onSpTingkatChange={setSpTingkat}
-        spCatatan={spCatatan}
-        onSpCatatanChange={setSpCatatan}
+        studentsOptions={studentsSummary}
+        onSelectStudent={handleSelectStudentForSp}
+        form={spForm}
+        suggestedNumber={suggestedSpNumber}
+        onTingkatChange={handleSpTingkatChange}
+        onTanggalTerbitChange={handleSpTanggalChange}
+        onFormPatch={handleSpFormPatch}
+        onResetSuggestedNumber={handleResetSpSuggestedNumber}
         submitting={spSubmitting}
         onSubmit={handleIssueSpSubmit}
       />
 
-      {/* MODAL 5: Pengaturan Ambang Batas Meter Poin (Khusus Admin) */}
+      {/* MODAL 5: Terbitkan Surat Pernyataan Pembinaan atau Pernyataan DO */}
+      <ViolationStatementModal
+        open={statementModalOpen}
+        onOpenChange={setStatementModalOpen}
+        studentsOptions={studentsSummary}
+        form={statementForm}
+        onFormPatch={(patch) =>
+          setStatementForm((prev) => ({ ...prev, ...patch }))
+        }
+        submitting={statementSubmitting}
+        onSubmit={handleStatementSubmit}
+      />
+
+      {/* MODAL 6: Cetak Surat Pernyataan Pembinaan dan Pernyataan DO */}
+      <StatementLetterPrintModal
+        open={statementPrintModalOpen}
+        onOpenChange={setStatementPrintModalOpen}
+        data={currentPrintStatement}
+      />
+
+      {/* MODAL 7: Pintasan Kunjungan Rumah (Home Visit) */}
+      <HomeVisitModal
+        open={homeVisitModalOpen}
+        onOpenChange={setHomeVisitModalOpen}
+        studentsList={studentsSummary.map((s) => ({
+          id: s.studentId,
+          nis: s.nis,
+          namaLengkap: s.namaLengkap,
+          kelas: s.kelas,
+        }))}
+        defaultStudentId={homeVisitDefaultStudentId}
+        onSaved={(saved, openPrintAfter) => {
+          if (openPrintAfter) {
+            setCurrentPrintHomeVisit(saved);
+            setHomeVisitPrintModalOpen(true);
+          }
+        }}
+      />
+
+      {/* MODAL 8: Cetak Laporan Kunjungan Rumah (Home Visit) */}
+      <HomeVisitPrintModal
+        open={homeVisitPrintModalOpen}
+        onOpenChange={setHomeVisitPrintModalOpen}
+        data={currentPrintHomeVisit}
+      />
+
+      {/* MODAL 9: Pengaturan Ambang Batas Meter Poin (Khusus Admin) */}
       <ViolationThresholdModal
         open={thresholdModalOpen}
         onOpenChange={setThresholdModalOpen}
@@ -1723,6 +2578,23 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
           busyViolationId === confirmDeleteViolationId
         }
         onConfirm={executeDeleteViolation}
+      />
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteLetter)}
+        onOpenChange={(open) => {
+          if (!open) setConfirmDeleteLetter(null);
+        }}
+        title="Hapus Arsip Surat?"
+        description={
+          confirmDeleteLetter
+            ? `Arsip ${confirmDeleteLetter.label} akan dihapus permanen dari daftar arsip.`
+            : "Arsip surat ini akan dihapus permanen."
+        }
+        confirmLabel="Ya, Hapus Arsip"
+        variant="destructive"
+        loading={deletingLetter}
+        onConfirm={executeDeleteArchiveLetter}
       />
     </div>
   );

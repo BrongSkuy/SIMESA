@@ -24,6 +24,8 @@ import {
   HeartHandshake,
   CheckCircle2,
   FileText,
+  Home,
+  Pencil,
   Search,
   Plus,
   Printer,
@@ -42,12 +44,14 @@ import {
   CounselingSessionItem,
   StudentMonitoringLogItem,
   DispensationLetterItem,
+  HomeVisitLetterItem,
   CounselingOverviewSummary,
   CaseStatus,
   DispensationStatus,
   formatTanggalIndonesia,
   formatRentangWaktu,
   resolveFilterSelectLabel,
+  getHomeVisitStatusBadge,
   MONITORING_ASPECTS,
 } from "@/lib/counseling";
 import {
@@ -55,6 +59,8 @@ import {
   StudentOption,
 } from "./quick-counseling-modal";
 import { DispensationPrintModal } from "./dispensation-print-modal";
+import { HomeVisitModal } from "./home-visit-modal";
+import { HomeVisitPrintModal } from "./home-visit-print-modal";
 import { cn } from "@/lib/utils";
 
 function formatShortDateId(dateStr: string): string {
@@ -106,12 +112,13 @@ function getDispStatusBadgeClass(status: DispensationStatus): string {
   }
 }
 
-type BkTabKey = "sessions" | "monitoring" | "dispensations";
+type BkTabKey = "sessions" | "monitoring" | "dispensations" | "home_visits";
 
 const BK_TABS: Array<{ key: BkTabKey; label: string }> = [
   { key: "sessions", label: "Sesi Konseling" },
   { key: "monitoring", label: "Catatan Pantauan" },
   { key: "dispensations", label: "Surat Dispensasi" },
+  { key: "home_visits", label: "Kunjungan Rumah" },
 ];
 
 const STATUS_SWITCH_OPTIONS: Array<{
@@ -157,6 +164,7 @@ export function CounselingManagementView() {
   const [sessions, setSessions] = useState<CounselingSessionItem[]>([]);
   const [monitoringLogs, setMonitoringLogs] = useState<StudentMonitoringLogItem[]>([]);
   const [dispensations, setDispensations] = useState<DispensationLetterItem[]>([]);
+  const [homeVisits, setHomeVisits] = useState<HomeVisitLetterItem[]>([]);
   const [studentsList, setStudentsList] = useState<StudentOption[]>([]);
 
   // Minimalist filters & active selection for Tab 1
@@ -164,13 +172,16 @@ export function CounselingManagementView() {
   const [sessionQuickFilter, setSessionQuickFilter] = useState<"all" | "dipantau" | "rahasia">("all");
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
 
-  // Filters for Tab 2 & Tab 3
+  // Filters for Tab 2, Tab 3, dan Tab 4
   const [searchMonitoring, setSearchMonitoring] = useState("");
   const [filterAspect, setFilterAspect] = useState("all");
   const [filterMonitoringKelas, setFilterMonitoringKelas] = useState("all");
 
   const [searchDispensation, setSearchDispensation] = useState("");
   const [filterDispStatus, setFilterDispStatus] = useState("all");
+
+  const [searchHomeVisit, setSearchHomeVisit] = useState("");
+  const [filterHomeVisitStatus, setFilterHomeVisitStatus] = useState("all");
 
   // Modal controls
   const [modalOpen, setModalOpen] = useState(false);
@@ -180,16 +191,25 @@ export function CounselingManagementView() {
   const [selectedDispensation, setSelectedDispensation] = useState<DispensationLetterItem | null>(null);
   const [confirmDeleteSessionId, setConfirmDeleteSessionId] = useState<string | null>(null);
 
+  // Home Visit modal controls
+  const [homeVisitModalOpen, setHomeVisitModalOpen] = useState(false);
+  const [editingHomeVisit, setEditingHomeVisit] = useState<HomeVisitLetterItem | null>(null);
+  const [homeVisitDefaultStudentId, setHomeVisitDefaultStudentId] = useState<string | undefined>();
+  const [homeVisitPrintOpen, setHomeVisitPrintOpen] = useState(false);
+  const [selectedHomeVisit, setSelectedHomeVisit] = useState<HomeVisitLetterItem | null>(null);
+  const [confirmDeleteHomeVisitId, setConfirmDeleteHomeVisitId] = useState<string | null>(null);
+
   // Fetch all data with no-store & race guard
   const fetchData = useCallback(async () => {
     const reqId = ++fetchReqIdRef.current;
     setLoading(true);
     try {
-      const [sumRes, sessRes, logRes, dispRes, studRes] = await Promise.all([
+      const [sumRes, sessRes, logRes, dispRes, hvRes, studRes] = await Promise.all([
         fetch("/api/counseling/overview", { cache: "no-store" }),
         fetch("/api/counseling/sessions", { cache: "no-store" }),
         fetch("/api/counseling/monitoring", { cache: "no-store" }),
         fetch("/api/counseling/dispensation", { cache: "no-store" }),
+        fetch("/api/counseling/home-visits", { cache: "no-store" }),
         fetch("/api/students", { cache: "no-store" }),
       ]);
 
@@ -199,6 +219,7 @@ export function CounselingManagementView() {
       if (sessRes.ok) setSessions(await sessRes.json());
       if (logRes.ok) setMonitoringLogs(await logRes.json());
       if (dispRes.ok) setDispensations(await dispRes.json());
+      if (hvRes.ok) setHomeVisits(await hvRes.json());
       if (studRes.ok) {
         const rawStud = await studRes.json();
         const mapped = (Array.isArray(rawStud) ? rawStud : rawStud.data || []).map(
@@ -288,6 +309,21 @@ export function CounselingManagementView() {
     });
   }, [dispensations, filterDispStatus, searchDispensation]);
 
+  // Filtered home visits
+  const filteredHomeVisits = useMemo(() => {
+    const q = searchHomeVisit.trim().toLowerCase();
+    return homeVisits.filter((hv) => {
+      if (filterHomeVisitStatus !== "all" && hv.statusKunjungan !== filterHomeVisitStatus) {
+        return false;
+      }
+      if (q) {
+        const hay = `${hv.studentName || ""} ${hv.studentNis || ""} ${hv.studentKelas || ""} ${hv.namaOrangTua || ""} ${hv.alamatRumah || ""} ${hv.tujuanKunjungan || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [homeVisits, filterHomeVisitStatus, searchHomeVisit]);
+
   const openModal = (
     mode: "counseling" | "monitoring" | "dispensation",
     studentId?: string
@@ -300,6 +336,48 @@ export function CounselingManagementView() {
   const handlePrintDispensation = (item: DispensationLetterItem) => {
     setSelectedDispensation(item);
     setPrintModalOpen(true);
+  };
+
+  const openCreateHomeVisitModal = (studentId?: string) => {
+    setEditingHomeVisit(null);
+    setHomeVisitDefaultStudentId(studentId);
+    setHomeVisitModalOpen(true);
+  };
+
+  const openEditHomeVisitModal = (item: HomeVisitLetterItem) => {
+    setEditingHomeVisit(item);
+    setHomeVisitDefaultStudentId(item.studentId);
+    setHomeVisitModalOpen(true);
+  };
+
+  const handlePrintHomeVisit = (item: HomeVisitLetterItem) => {
+    setSelectedHomeVisit(item);
+    setHomeVisitPrintOpen(true);
+  };
+
+  const executeDeleteHomeVisit = async () => {
+    const visitId = confirmDeleteHomeVisitId;
+    if (!visitId || busyActionId === visitId) return;
+    setBusyActionId(visitId);
+    try {
+      const res = await fetch(
+        `/api/counseling/home-visits?id=${encodeURIComponent(visitId)}`,
+        { method: "DELETE" }
+      );
+      if (res.ok) {
+        toast.success("Laporan kunjungan rumah berhasil dihapus");
+        setConfirmDeleteHomeVisitId(null);
+        await fetchData();
+      } else {
+        const d = await res.json().catch(() => ({}));
+        toast.error(d.error || "Gagal menghapus laporan kunjungan rumah");
+      }
+    } catch (err) {
+      console.error("Error deleting home visit:", err);
+      toast.error("Gagal menghapus laporan kunjungan rumah");
+    } finally {
+      setBusyActionId(null);
+    }
   };
 
   const handleUpdateSessionStatus = async (sessionId: string, newStatus: CaseStatus) => {
@@ -412,7 +490,7 @@ export function CounselingManagementView() {
                 Bimbingan Konseling
               </h1>
               <p className="text-xs sm:text-sm text-teal-100/75">
-                Pendampingan siswa, catatan sesi, dan surat dispensasi kelas.
+                Pendampingan siswa, catatan sesi, surat dispensasi, dan laporan kunjungan rumah.
               </p>
             </div>
 
@@ -780,7 +858,17 @@ export function CounselingManagementView() {
                         <span className="font-mono">NIS {activeSession.studentNis}</span>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openCreateHomeVisitModal(activeSession.studentId)}
+                          className="h-8.5 px-3 text-xs font-semibold bg-white border-teal-200 text-teal-800 hover:bg-teal-700 hover:text-white hover:border-teal-700 rounded-lg gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <Home className="w-3.5 h-3.5" />
+                          Kunjungan Rumah
+                        </Button>
                         <Button
                           type="button"
                           size="sm"
@@ -1099,6 +1187,183 @@ export function CounselingManagementView() {
               </div>
             </div>
           )}
+          {/* ================= TAB 4: KUNJUNGAN RUMAH (HOME VISIT) ================= */}
+          {activeTab === "home_visits" && (
+            <div className="p-4 sm:p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2.5">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1">
+                  <div className="relative flex-1 max-w-sm">
+                    <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <Input
+                      placeholder="Cari siswa, orang tua, atau alamat..."
+                      value={searchHomeVisit}
+                      onChange={(e) => setSearchHomeVisit(e.target.value)}
+                      className="pl-8.5 h-9 text-xs bg-white border-[#d6e5df]"
+                    />
+                  </div>
+
+                  <Select
+                    value={filterHomeVisitStatus}
+                    onValueChange={(val) => {
+                      if (val) setFilterHomeVisitStatus(val);
+                    }}
+                  >
+                    <SelectTrigger className="w-full sm:w-[175px] h-9 text-xs bg-white border-[#d6e5df] whitespace-nowrap cursor-pointer">
+                      <SelectValue>
+                        {(val) => resolveFilterSelectLabel(val, "Semua Status")}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all" className="text-xs">Semua Status</SelectItem>
+                      <SelectItem value="Dijadwalkan" className="text-xs">Dijadwalkan</SelectItem>
+                      <SelectItem value="Terlaksana" className="text-xs">Terlaksana</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => openCreateHomeVisitModal()}
+                  className="bg-teal-700 hover:bg-teal-800 text-white text-xs h-9 px-3.5 gap-1.5 cursor-pointer shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Buat Kunjungan Rumah
+                </Button>
+              </div>
+
+              <div className="rounded-xl border border-[#e0ede8] bg-white overflow-hidden">
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader className="bg-[#f0f7f4]">
+                      <TableRow>
+                        <TableHead className="w-[120px] text-xs font-semibold">Tanggal</TableHead>
+                        <TableHead className="text-xs font-semibold">Siswa</TableHead>
+                        <TableHead className="text-xs font-semibold">Orang Tua dan Kontak</TableHead>
+                        <TableHead className="text-xs font-semibold">Tujuan dan Ringkasan</TableHead>
+                        <TableHead className="text-xs font-semibold">Status</TableHead>
+                        <TableHead className="text-right text-xs font-semibold pr-4 w-[210px]">Aksi</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {loading ? (
+                        <TableRow>
+                          <TableCell colSpan={6} className="h-28 text-center text-xs text-slate-500">
+                            <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-teal-700" />
+                            Memuat laporan kunjungan rumah...
+                          </TableCell>
+                        </TableRow>
+                      ) : filteredHomeVisits.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={6} className="h-28 text-center text-xs text-slate-500">
+                            <Home className="w-5 h-5 mx-auto mb-1.5 opacity-40 text-teal-600" />
+                            Belum ada laporan kunjungan rumah.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        filteredHomeVisits.map((visit) => {
+                          const badge = getHomeVisitStatusBadge(visit.statusKunjungan);
+                          const isCompleted = visit.statusKunjungan === "Terlaksana";
+
+                          return (
+                            <TableRow
+                              key={visit.id}
+                              className="transition-colors hover:bg-slate-50/90 border-b border-slate-100 last:border-0"
+                            >
+                              <TableCell className="text-xs font-mono text-slate-700 whitespace-nowrap align-top">
+                                {formatShortDateId(visit.tanggal)}
+                              </TableCell>
+                              <TableCell className="text-xs align-top">
+                                <span className="font-bold text-slate-900 block">
+                                  {visit.studentName}
+                                </span>
+                                <span className="text-[11px] font-mono text-slate-500">
+                                  Kelas {visit.studentKelas} | NIS {visit.studentNis}
+                                </span>
+                              </TableCell>
+                              <TableCell className="text-xs align-top max-w-[200px]">
+                                <span className="font-semibold text-slate-800 block">
+                                  {visit.namaOrangTua || "Belum diisi"}
+                                </span>
+                                {visit.teleponOrangTua && (
+                                  <span className="text-[11px] font-mono text-slate-500 block">
+                                    {visit.teleponOrangTua}
+                                  </span>
+                                )}
+                                {visit.alamatRumah && (
+                                  <span className="text-[11px] text-slate-500 block truncate">
+                                    {visit.alamatRumah}
+                                  </span>
+                                )}
+                              </TableCell>
+                              <TableCell className="text-xs align-top max-w-xs whitespace-normal break-words leading-relaxed">
+                                <span className="font-semibold text-slate-900 block">
+                                  {visit.tujuanKunjungan || "Blangko kunjungan lapangan"}
+                                </span>
+                                {visit.kesimpulan && (
+                                  <span className="text-[11px] text-slate-500 italic block mt-0.5 line-clamp-2">
+                                    {visit.kesimpulan}
+                                  </span>
+                                )}
+                              </TableCell>
+                              <TableCell className="align-top">
+                                <Badge
+                                  variant="outline"
+                                  className={cn(
+                                    "text-[10px] font-semibold",
+                                    badge.badgeClass
+                                  )}
+                                >
+                                  {badge.label}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-right pr-4 whitespace-nowrap align-top">
+                                <div className="inline-flex items-center gap-1">
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => openEditHomeVisitModal(visit)}
+                                    className="h-7 px-2 text-xs text-teal-700 hover:bg-teal-50 hover:text-teal-800 gap-1 transition-colors cursor-pointer"
+                                    title={isCompleted ? "Edit Laporan" : "Isi Hasil Kunjungan"}
+                                  >
+                                    <Pencil className="w-3 h-3" />
+                                    {isCompleted ? "Edit" : "Isi Hasil"}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => handlePrintHomeVisit(visit)}
+                                    className="h-7 px-2.5 text-xs gap-1 bg-blue-50/70 text-[#1F4E78] border-blue-200 hover:bg-blue-600 hover:text-white hover:border-blue-600 transition-colors cursor-pointer"
+                                    title="Cetak Laporan Kunjungan Rumah A4"
+                                  >
+                                    <Printer className="w-3.5 h-3.5" />
+                                    Cetak
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={busyActionId === visit.id}
+                                    onClick={() => setConfirmDeleteHomeVisitId(visit.id)}
+                                    className="h-7 px-2 text-xs text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                    title="Hapus Laporan"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -1119,6 +1384,29 @@ export function CounselingManagementView() {
         data={selectedDispensation}
       />
 
+      {/* Modal Form Kunjungan Rumah (Home Visit) */}
+      <HomeVisitModal
+        open={homeVisitModalOpen}
+        onOpenChange={setHomeVisitModalOpen}
+        studentsList={studentsList}
+        defaultStudentId={homeVisitDefaultStudentId}
+        editingVisit={editingHomeVisit}
+        onSaved={(saved, openPrintAfter) => {
+          fetchData();
+          if (openPrintAfter) {
+            setSelectedHomeVisit(saved);
+            setHomeVisitPrintOpen(true);
+          }
+        }}
+      />
+
+      {/* Modal Cetak Laporan Kunjungan Rumah */}
+      <HomeVisitPrintModal
+        open={homeVisitPrintOpen}
+        onOpenChange={setHomeVisitPrintOpen}
+        data={selectedHomeVisit}
+      />
+
       <ConfirmDialog
         open={Boolean(confirmDeleteSessionId)}
         onOpenChange={(open) => {
@@ -1133,6 +1421,22 @@ export function CounselingManagementView() {
           busyActionId === confirmDeleteSessionId
         }
         onConfirm={executeDeleteSession}
+      />
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteHomeVisitId)}
+        onOpenChange={(open) => {
+          if (!open) setConfirmDeleteHomeVisitId(null);
+        }}
+        title="Hapus Laporan Kunjungan Rumah?"
+        description="Laporan kunjungan rumah ini akan dihapus permanen dari arsip BK."
+        confirmLabel="Ya, Hapus Laporan"
+        variant="destructive"
+        loading={
+          Boolean(confirmDeleteHomeVisitId) &&
+          busyActionId === confirmDeleteHomeVisitId
+        }
+        onConfirm={executeDeleteHomeVisit}
       />
     </div>
   );

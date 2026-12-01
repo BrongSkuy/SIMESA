@@ -1,3 +1,5 @@
+import { SCHOOL_IDENTITY } from "./school-letterhead";
+
 export interface SanctionTier {
   status: string;
   level: "aman" | "ringan" | "pembinaan" | "sp1" | "sp2" | "sp3";
@@ -138,20 +140,195 @@ export function evaluateSanctionTier(
 }
 
 /**
- * Generator nomor surat resmi dinas SMK Penerbangan Dirgantara
- * Format: [URUT]/SP-[TINGKAT]/SMK-DIRGANTARA/[BULAN_ROMAWI]/[TAHUN]
+ * Generator nomor surat dinas resmi SMK Penerbangan Dirghantara:
+ * - SP 1 & SP 2 (agenda BP/BK): 421.5/BP-[URUT]/SMKPD/[BULAN_ROMAWI]/[TAHUN]
+ * - SP 3 & Pengeluaran (agenda Kepala Sekolah/TU): 421.5/[URUT]/SMKPD/[BULAN_ROMAWI]/[TAHUN]
  */
 export function generateWarningLetterNumber(
   tingkatSp: number,
   sequenceNumber = 1,
   date = new Date()
 ): string {
-  const romanSp = toRomanNumeral(tingkatSp);
   const romanMonth = toRomanNumeral(date.getMonth() + 1);
   const year = date.getFullYear();
-  const seqStr = String(sequenceNumber).padStart(3, "0");
+  const seqNum = Math.max(1, Math.floor(Number(sequenceNumber) || 1));
+  const seqStr = String(seqNum).padStart(3, "0");
 
-  return `${seqStr}/SP-${romanSp}/SMK-DIRGANTARA/${romanMonth}/${year}`;
+  if (Number(tingkatSp) === 3) {
+    return `${SCHOOL_IDENTITY.kodeKlasifikasiSmk}/${seqStr}/${SCHOOL_IDENTITY.singkatanKode}/${romanMonth}/${year}`;
+  }
+  return `${SCHOOL_IDENTITY.kodeKlasifikasiSmk}/BP-${seqStr}/${SCHOOL_IDENTITY.singkatanKode}/${romanMonth}/${year}`;
+}
+
+/**
+ * Mengekstrak angka urut dari nomor surat SP resmi maupun format lama
+ * untuk mendukung skema penomoran Hybrid (Auto-Suggest + Editable).
+ */
+export function extractWarningLetterSequence(nomorSurat: string): number | null {
+  const cleaned = String(nomorSurat || "").trim();
+  if (!cleaned) return null;
+
+  // Format resmi SP 1/2: 421.5/BP-042/SMKPD/XII/2026
+  const bpMatch = /\/BP-\s*(\d+)\s*\//i.exec(cleaned);
+  if (bpMatch) return Number(bpMatch[1]);
+
+  // Format resmi SP 3: 421.5/299/SMKPD/IV/2025
+  const sp3Match = /^\s*421\.5\/\s*(\d+)\s*\//i.exec(cleaned);
+  if (sp3Match) return Number(sp3Match[1]);
+
+  // Fallback format lama: 042/SP-I/...
+  const legacyMatch = /^\s*(\d+)\//.exec(cleaned);
+  if (legacyMatch) return Number(legacyMatch[1]);
+
+  return null;
+}
+
+/**
+ * Menyarankan nomor surat SP berikutnya (Hybrid Auto-Suggest):
+ * Melanjutkan angka urut tertinggi pada tahun & kelompok agenda yang sama
+ * (SP 1 & 2 berbagi agenda BP, SP 3 memakai agenda Kepala Sekolah/TU),
+ * lalu reset ke 001 saat berganti tahun.
+ */
+export function suggestNextWarningLetterNumber(
+  existingLetters: Array<{
+    nomorSurat: string;
+    tingkatSp: number;
+    tanggalTerbit?: string | null;
+  }>,
+  tingkatSp: number,
+  targetDate: Date | string = new Date()
+): string {
+  let dateObj: Date;
+  if (targetDate instanceof Date) {
+    dateObj = Number.isNaN(targetDate.getTime()) ? new Date() : targetDate;
+  } else {
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(targetDate || "").trim());
+    if (match) {
+      dateObj = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    } else {
+      const parsed = new Date(targetDate);
+      dateObj = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+    }
+  }
+
+  const targetYear = dateObj.getFullYear();
+  const isSp3 = Number(tingkatSp) === 3;
+
+  const sameSeriesSameYear = existingLetters.filter((item) => {
+    const itemIsSp3 = Number(item.tingkatSp) === 3;
+    if (itemIsSp3 !== isSp3) return false;
+
+    const yearFromNumber = /(\d{4})\s*$/.exec(item.nomorSurat || "");
+    const yearFromDate = /^(\d{4})/.exec(item.tanggalTerbit || "");
+    const itemYear = yearFromNumber
+      ? Number(yearFromNumber[1])
+      : yearFromDate
+        ? Number(yearFromDate[1])
+        : null;
+    return itemYear === targetYear;
+  });
+
+  let maxSeq = 0;
+  for (const item of sameSeriesSameYear) {
+    const seq = extractWarningLetterSequence(item.nomorSurat);
+    if (seq !== null && seq > maxSeq) {
+      maxSeq = seq;
+    }
+  }
+
+  const nextSeq = Math.max(maxSeq, sameSeriesSameYear.length) + 1;
+  return generateWarningLetterNumber(tingkatSp, nextSeq, dateObj);
+}
+
+const SP_META_PREFIX = "__SP_META__:";
+
+export interface WarningLetterMetadata {
+  catatan?: string;
+  jenisPelanggaran?: string;
+  tingkatPelanggaran?: "ringan" | "sedang" | "berat";
+  tanggalSp1?: string;
+  tanggalSp2?: string;
+  tanggalEfektifKeluar?: string;
+  waliKelasNama?: string;
+}
+
+/**
+ * Menyimpan metadata tambahan SP secara backward-compatible di kolom catatan_mediasi.
+ */
+export function serializeWarningLetterMetadata(
+  meta: WarningLetterMetadata
+): string {
+  const cleaned: WarningLetterMetadata = {};
+  if (meta.catatan?.trim()) cleaned.catatan = meta.catatan.trim();
+  if (meta.jenisPelanggaran?.trim()) {
+    cleaned.jenisPelanggaran = meta.jenisPelanggaran.trim();
+  }
+  if (meta.tingkatPelanggaran) {
+    cleaned.tingkatPelanggaran = meta.tingkatPelanggaran;
+  }
+  if (meta.tanggalSp1?.trim()) cleaned.tanggalSp1 = meta.tanggalSp1.trim();
+  if (meta.tanggalSp2?.trim()) cleaned.tanggalSp2 = meta.tanggalSp2.trim();
+  if (meta.tanggalEfektifKeluar?.trim()) {
+    cleaned.tanggalEfektifKeluar = meta.tanggalEfektifKeluar.trim();
+  }
+  if (meta.waliKelasNama?.trim()) {
+    cleaned.waliKelasNama = meta.waliKelasNama.trim();
+  }
+
+  if (Object.keys(cleaned).length === 0) return "";
+  if (Object.keys(cleaned).length === 1 && cleaned.catatan) {
+    return cleaned.catatan;
+  }
+  return `${SP_META_PREFIX}${JSON.stringify(cleaned)}`;
+}
+
+/**
+ * Membaca metadata tambahan SP dari kolom catatan_mediasi (aman untuk data lama teks polos).
+ */
+export function parseWarningLetterMetadata(
+  raw?: string | null
+): WarningLetterMetadata {
+  const trimmed = String(raw ?? "").trim();
+  if (!trimmed) return {};
+  if (trimmed.startsWith(SP_META_PREFIX)) {
+    try {
+      const parsed = JSON.parse(trimmed.slice(SP_META_PREFIX.length));
+      if (parsed && typeof parsed === "object") {
+        return parsed as WarningLetterMetadata;
+      }
+    } catch {
+      return { catatan: trimmed };
+    }
+  }
+  return { catatan: trimmed };
+}
+
+export const STATEMENT_LETTER_TYPES = ["PEMBINAAN", "DO"] as const;
+export type StatementLetterType = (typeof STATEMENT_LETTER_TYPES)[number];
+
+export interface StatementLetterItem {
+  id: string;
+  studentId: string;
+  jenisPernyataan: StatementLetterType;
+  tanggalSurat: string;
+  tempatTanggalLahir?: string | null;
+  tahunPelajaran: string;
+  waliKelasNama?: string | null;
+  diterbitkanOleh: string;
+  catatan?: string | null;
+  createdAt?: number | null;
+  // Relational student info
+  namaSiswa: string;
+  nis: string;
+  kelas: string;
+  jenisKelamin: "L" | "P";
+}
+
+export function getStatementTypeLabel(jenis: StatementLetterType | string): string {
+  if (jenis === "DO") {
+    return "Surat Pernyataan Siap DO (Sanksi Berat)";
+  }
+  return "Surat Pernyataan Pembinaan (Siap SP 1, 2, dan 3)";
 }
 
 /**

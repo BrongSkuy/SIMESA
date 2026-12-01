@@ -750,7 +750,7 @@ async function seed() {
     // Sample warning letter SP 1 untuk Dimas (total poin: 65)
     await db.insert(schema.warningLetters).values({
       studentId: dimas.id,
-      nomorSurat: "001/SP-I/SMK-DIRGANTARA/XI/2026",
+      nomorSurat: "421.5/BP-001/SMKPD/XI/2026",
       tingkatSp: 1,
       totalPoinSaatSp: 65,
       tanggalTerbit: "2026-11-12",

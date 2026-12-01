@@ -45,6 +45,7 @@ yarn-error.log*
 # documents
 *.docx
 Bagi_Fitur_SIMESA.docx
+template surat/
 
 # typescript
 *.tsbuildinfo
