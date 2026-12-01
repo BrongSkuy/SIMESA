@@ -7,12 +7,14 @@ import {
   MONITORING_ASPECTS,
   DISPENSATION_REASONS,
   DISPENSATION_STATUSES,
+  HOME_VISIT_STATUSES,
   formatTanggalIndonesia,
   generateDispensationDocNumber,
   formatRentangWaktu,
   getStatusKasusBadge,
   getKerahasiaanBadge,
   getDispensasiStatusBadge,
+  getHomeVisitStatusBadge,
   resolveFilterSelectLabel,
   getKerahasiaanOptionLabel,
   getLocalIsoDate,
@@ -58,6 +60,12 @@ describe("Counseling BK & Kesiswaan Helpers (Fitur 12)", () => {
 
     it("memastikan tidak ada karakter slash ('/') di status dispensasi", () => {
       DISPENSATION_STATUSES.forEach((st) => {
+        expect(st).not.toContain("/");
+      });
+    });
+
+    it("memastikan tidak ada karakter slash ('/') di status kunjungan rumah", () => {
+      HOME_VISIT_STATUSES.forEach((st) => {
         expect(st).not.toContain("/");
       });
     });
@@ -139,6 +147,16 @@ describe("Counseling BK & Kesiswaan Helpers (Fitur 12)", () => {
 
       const dibatalkan = getDispensasiStatusBadge("Dibatalkan");
       expect(dibatalkan.label).toBe("Dibatalkan");
+    });
+
+    it("menghasilkan badge status kunjungan rumah yang sesuai", () => {
+      const dijadwalkan = getHomeVisitStatusBadge("Dijadwalkan");
+      expect(dijadwalkan.label).toBe("Dijadwalkan");
+      expect(dijadwalkan.badgeClass).toContain("amber");
+
+      const terlaksana = getHomeVisitStatusBadge("Terlaksana");
+      expect(terlaksana.label).toBe("Terlaksana");
+      expect(terlaksana.badgeClass).toContain("emerald");
     });
   });
 

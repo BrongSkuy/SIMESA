@@ -1,10 +1,11 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
 import { Printer, FileSpreadsheet, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StudentReportCardData } from "@/lib/erapor";
+import { SCHOOL_IDENTITY } from "@/lib/school-letterhead";
+import { OfficialLetterheadPreview } from "@/components/shared/official-letterhead-preview";
 
 interface ReportCardPrintViewProps {
   data: StudentReportCardData;
@@ -41,40 +42,62 @@ const REPORT_CARD_PRINT_STYLES = `
     page-break-after: auto;
     break-after: auto;
   }
+  .kop-wrapper {
+    margin-bottom: 8px;
+    font-family: 'Times New Roman', Times, serif;
+    color: #000;
+  }
   .kop-container {
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 14px;
-    border-bottom: 3px double #000;
-    padding-bottom: 6px;
-    margin-bottom: 8px;
+    justify-content: space-between;
+    gap: 10px;
     text-align: center;
   }
   .kop-logo {
     width: 58px;
     height: 58px;
     object-fit: contain;
+    flex-shrink: 0;
+  }
+  .kop-text {
+    flex: 1;
+    line-height: 1.12;
   }
   .kop-text h4 {
-    font-size: 8pt;
-    font-weight: 600;
+    font-size: 11pt;
+    font-weight: 700;
     margin: 0;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
-    color: #444;
+    color: #000;
   }
   .kop-text h1 {
-    font-size: 13pt;
-    font-weight: 900;
-    margin: 1px 0;
+    font-size: 11.5pt;
+    font-weight: 700;
+    margin: 0;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    color: #000;
+  }
+  .kop-text .kop-meta {
+    font-size: 9.5pt;
+    font-weight: 700;
+    margin: 1px 0 0 0;
+    color: #000;
   }
   .kop-text p {
-    font-size: 7.5pt;
-    margin: 1px 0;
-    color: #444;
+    font-size: 8.5pt;
+    margin: 1px 0 0 0;
+    color: #000;
+  }
+  .kop-email {
+    color: #0000ff;
+    text-decoration: underline;
+  }
+  .kop-rule {
+    margin-top: 5px;
+    border-top: 2.5px solid #000;
+    padding-top: 2px;
+    border-bottom: 1px solid #000;
   }
   .judul-rapor {
     text-align: center;
@@ -204,14 +227,20 @@ function escapeHtml(val: unknown): string {
 export function buildReportCardPageHtml(data: StudentReportCardData): string {
   return `
     <div class="rapor-page">
-      <div class="kop-container">
-        <img src="/logo.png" alt="Logo Sekolah" class="kop-logo" />
-        <div class="kop-text">
-          <h4>Yayasan Kemajuan Dirgantara</h4>
-          <h1>${escapeHtml(data.sekolah.nama)}</h1>
-          <p>Akreditasi "A" (Unggul) | NPSN: ${escapeHtml(data.sekolah.npsn)}</p>
-          <p>${escapeHtml(data.sekolah.alamat)} | Telp: ${escapeHtml(data.sekolah.telepon)} | Email: ${escapeHtml(data.sekolah.email)}</p>
+      <div class="kop-wrapper">
+        <div class="kop-container">
+          <img src="${SCHOOL_IDENTITY.logoYayasanPath}" alt="Logo ${escapeHtml(SCHOOL_IDENTITY.yayasan)}" class="kop-logo" />
+          <div class="kop-text">
+            <h4>${SCHOOL_IDENTITY.yayasan}</h4>
+            <h1>${escapeHtml(SCHOOL_IDENTITY.namaSekolah)}</h1>
+            <div class="kop-meta">NSS: ${SCHOOL_IDENTITY.nss} &nbsp;NPSN: ${escapeHtml(data.sekolah.npsn)}</div>
+            <div class="kop-meta">&ldquo; ${SCHOOL_IDENTITY.akreditasi}&rdquo;</div>
+            <p>${escapeHtml(data.sekolah.alamat)}</p>
+            <p>Email. <span class="kop-email">${escapeHtml(data.sekolah.email)}</span> &nbsp;Telp./Fax. ${escapeHtml(data.sekolah.telepon)}</p>
+          </div>
+          <img src="${SCHOOL_IDENTITY.logoPath}" alt="Logo ${escapeHtml(SCHOOL_IDENTITY.namaSekolahTitle)}" class="kop-logo" />
         </div>
+        <div class="kop-rule"></div>
       </div>
 
       <div class="judul-rapor">
@@ -389,7 +418,7 @@ export function buildReportCardPageHtml(data: StudentReportCardData): string {
             <div style="height: 45px;"></div>
             <div>
               <p class="ttd-nama">${escapeHtml(data.kepalaSekolah.nama)}</p>
-              <p style="margin: 1px 0 0 0; font-size: 7pt; color: #666;">NIP. ${escapeHtml(data.kepalaSekolah.nip)}</p>
+              ${data.kepalaSekolah.nip && data.kepalaSekolah.nip !== "-" ? `<p style="margin: 1px 0 0 0; font-size: 7pt; color: #666;">NIP. ${escapeHtml(data.kepalaSekolah.nip)}</p>` : ""}
             </div>
           </div>
         </div>
@@ -537,34 +566,9 @@ export function ReportCardPrintView({
             : "bg-white text-zinc-900 border border-zinc-200 shadow-lg print:shadow-none print:border-none p-8 md:p-12 rounded-lg font-sans text-sm leading-normal"
         }
       >
-        {/* KOP SURAT RESMI */}
-        <div className="border-b-4 border-double border-zinc-900 pb-4 mb-6">
-          <div className="flex items-center justify-between gap-4">
-            <div className="relative w-20 h-20 flex-shrink-0">
-              <Image
-                src="/logo.png"
-                alt="Logo SMK Penerbangan Dirgantara"
-                fill
-                className="object-contain"
-                priority
-              />
-            </div>
-            <div className="text-center flex-1">
-              <h4 className="text-xs uppercase tracking-wider font-semibold text-zinc-700">
-                Yayasan Kemajuan Dirgantara
-              </h4>
-              <h1 className="text-xl md:text-2xl font-black tracking-tight text-zinc-950 uppercase">
-                {data.sekolah.nama}
-              </h1>
-              <p className="text-xs font-medium text-zinc-600 mt-0.5">
-                Akreditasi &quot;A&quot; (Unggul) | NPSN: {data.sekolah.npsn}
-              </p>
-              <p className="text-[11px] text-zinc-500 mt-1">
-                {data.sekolah.alamat} | Telp: {data.sekolah.telepon} | Email: {data.sekolah.email}
-              </p>
-            </div>
-            <div className="w-20 h-20 flex-shrink-0 opacity-0 print:hidden" />
-          </div>
+        {/* KOP SURAT RESMI 2 LOGO */}
+        <div className="mb-5">
+          <OfficialLetterheadPreview compact />
         </div>
 
         {/* JUDUL LAPORAN */}
@@ -824,7 +828,9 @@ export function ReportCardPrintView({
                 <p className="font-bold text-zinc-950 underline underline-offset-2">
                   {data.kepalaSekolah.nama}
                 </p>
-                <p className="text-[10px] text-zinc-500">NIP. {data.kepalaSekolah.nip}</p>
+                {data.kepalaSekolah.nip && data.kepalaSekolah.nip !== "-" && (
+                  <p className="text-[10px] text-zinc-500">NIP. {data.kepalaSekolah.nip}</p>
+                )}
               </div>
             </div>
           </div>

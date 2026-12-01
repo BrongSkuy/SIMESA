@@ -9,8 +9,10 @@ import {
   COUNSELING_SERVICES,
   DISPENSATION_REASONS,
   DISPENSATION_STATUSES,
+  HOME_VISIT_STATUSES,
   MONITORING_ASPECTS,
 } from "@/lib/counseling";
+import { STATEMENT_LETTER_TYPES } from "@/lib/violations";
 
 const nonEmptyTrimmed = (message: string, maxLen = 255) =>
   z
@@ -534,4 +536,50 @@ export const warningLetterPostSchema = z.object({
     .enum(["Menunggu Panggilan", "Hadir", "Tidak Hadir"])
     .optional(),
   catatanMediasi: optionalTrimmed(2000),
+  jenisPelanggaran: optionalTrimmed(1000),
+  tingkatPelanggaran: z.enum(["ringan", "sedang", "berat"]).optional(),
+  tanggalSp1: optionalTrimmed(40),
+  tanggalSp2: optionalTrimmed(40),
+  tanggalEfektifKeluar: optionalTrimmed(40),
+  waliKelasNama: optionalTrimmed(120),
+});
+
+export const statementLetterPostSchema = z.object({
+  studentId: nonEmptyTrimmed("Siswa wajib dipilih", 100),
+  jenisPernyataan: z.enum(STATEMENT_LETTER_TYPES, {
+    error: "Jenis surat pernyataan harus PEMBINAAN atau DO",
+  }),
+  tanggalSurat: optionalTrimmed(30),
+  tempatTanggalLahir: optionalTrimmed(120),
+  tahunPelajaran: optionalTrimmed(30),
+  waliKelasNama: optionalTrimmed(120),
+  catatan: optionalTrimmed(1000),
+});
+
+export const homeVisitCreateSchema = z.object({
+  studentId: nonEmptyTrimmed("Siswa wajib dipilih", 100),
+  tanggal: optionalTrimmed(30),
+  namaOrangTua: optionalTrimmed(120),
+  pekerjaanOrangTua: optionalTrimmed(120),
+  alamatRumah: optionalTrimmed(400),
+  teleponOrangTua: optionalTrimmed(60),
+  tujuanKunjungan: optionalTrimmed(2000),
+  hasilWawancara: optionalTrimmed(3000),
+  kesimpulan: optionalTrimmed(2000),
+  waliKelasNama: optionalTrimmed(120),
+  statusKunjungan: z.enum(HOME_VISIT_STATUSES).optional(),
+});
+
+export const homeVisitPatchSchema = z.object({
+  id: nonEmptyTrimmed("ID laporan kunjungan wajib diisi", 100),
+  tanggal: optionalTrimmed(30),
+  namaOrangTua: z.string().trim().max(120).nullish(),
+  pekerjaanOrangTua: z.string().trim().max(120).nullish(),
+  alamatRumah: z.string().trim().max(400).nullish(),
+  teleponOrangTua: z.string().trim().max(60).nullish(),
+  tujuanKunjungan: z.string().trim().max(2000).nullish(),
+  hasilWawancara: z.string().trim().max(3000).nullish(),
+  kesimpulan: z.string().trim().max(2000).nullish(),
+  waliKelasNama: z.string().trim().max(120).nullish(),
+  statusKunjungan: z.enum(HOME_VISIT_STATUSES).optional(),
 });

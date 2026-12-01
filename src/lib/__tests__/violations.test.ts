@@ -3,6 +3,11 @@ import {
   toRomanNumeral,
   evaluateSanctionTier,
   generateWarningLetterNumber,
+  extractWarningLetterSequence,
+  suggestNextWarningLetterNumber,
+  serializeWarningLetterMetadata,
+  parseWarningLetterMetadata,
+  getStatementTypeLabel,
   SANCTION_THRESHOLDS,
   sanitizePoinInput,
   sanitizeThresholdInput,
@@ -80,23 +85,90 @@ describe("violations helper functions", () => {
     });
   });
 
-  describe("generateWarningLetterNumber", () => {
-    it("generates correct official warning letter format for SP 1", () => {
+  describe("generateWarningLetterNumber & hybrid auto-suggest", () => {
+    it("generates official SMKPD BP/BK format for SP 1", () => {
       const d = new Date(2026, 10, 15); // Month index 10 is November (11)
       const num = generateWarningLetterNumber(1, 1, d);
-      expect(num).toBe("001/SP-I/SMK-DIRGANTARA/XI/2026");
+      expect(num).toBe("421.5/BP-001/SMKPD/XI/2026");
     });
 
-    it("generates correct official warning letter format for SP 2 with higher sequence", () => {
+    it("generates official SMKPD BP/BK format for SP 2 with higher sequence", () => {
       const d = new Date(2026, 4, 10); // Month index 4 is May (5)
       const num = generateWarningLetterNumber(2, 42, d);
-      expect(num).toBe("042/SP-II/SMK-DIRGANTARA/V/2026");
+      expect(num).toBe("421.5/BP-042/SMKPD/V/2026");
     });
 
-    it("generates correct official warning letter format for SP 3", () => {
+    it("generates official SMKPD Kepala Sekolah/TU format for SP 3", () => {
       const d = new Date(2026, 0, 5); // Month index 0 is January (1)
       const num = generateWarningLetterNumber(3, 9, d);
-      expect(num).toBe("009/SP-III/SMK-DIRGANTARA/I/2026");
+      expect(num).toBe("421.5/009/SMKPD/I/2026");
+    });
+
+    it("extracts sequence numbers accurately across BP, Kepala Sekolah, and legacy formats", () => {
+      expect(extractWarningLetterSequence("421.5/BP-014/SMKPD/XI/2026")).toBe(14);
+      expect(extractWarningLetterSequence("421.5/299/SMKPD/II/2026")).toBe(299);
+      expect(extractWarningLetterSequence("042/SP-I/SMK-DIRGANTARA/XI/2026")).toBe(42);
+      expect(extractWarningLetterSequence("INVALID-FORMAT")).toBeNull();
+    });
+
+    it("suggests next sequence per series and year, continuing manual TU numbers and resetting yearly", () => {
+      const existing = [
+        { nomorSurat: "421.5/BP-003/SMKPD/XI/2026", tingkatSp: 1, tanggalTerbit: "2026-11-01" },
+        { nomorSurat: "421.5/299/SMKPD/II/2026", tingkatSp: 3, tanggalTerbit: "2026-02-15" },
+        { nomorSurat: "421.5/BP-088/SMKPD/XII/2025", tingkatSp: 1, tanggalTerbit: "2025-12-20" },
+      ];
+      expect(suggestNextWarningLetterNumber(existing, 1, "2026-11-18")).toBe(
+        "421.5/BP-004/SMKPD/XI/2026"
+      );
+      expect(suggestNextWarningLetterNumber(existing, 2, "2026-11-18")).toBe(
+        "421.5/BP-004/SMKPD/XI/2026"
+      );
+      expect(suggestNextWarningLetterNumber(existing, 3, "2026-02-20")).toBe(
+        "421.5/300/SMKPD/II/2026"
+      );
+      // Year reset in 2027
+      expect(suggestNextWarningLetterNumber(existing, 1, "2027-01-10")).toBe(
+        "421.5/BP-001/SMKPD/I/2027"
+      );
+      expect(suggestNextWarningLetterNumber(existing, 3, "2027-01-10")).toBe(
+        "421.5/001/SMKPD/I/2027"
+      );
+    });
+  });
+
+  describe("WarningLetterMetadata & StatementLetter helpers", () => {
+    it("serializes and parses structured SP metadata with backward compatibility", () => {
+      const encoded = serializeWarningLetterMetadata({
+        jenisPelanggaran: "Melakukan tindak tawuran",
+        tingkatPelanggaran: "berat",
+        tanggalSp1: "2026-01-10",
+        tanggalSp2: "2026-02-01",
+        tanggalEfektifKeluar: "2026-02-15",
+        waliKelasNama: "Siti Rahma, S.Pd",
+        catatan: "Orang tua sudah dihubungi",
+      });
+      const decoded = parseWarningLetterMetadata(encoded);
+      expect(decoded.jenisPelanggaran).toBe("Melakukan tindak tawuran");
+      expect(decoded.tingkatPelanggaran).toBe("berat");
+      expect(decoded.tanggalSp1).toBe("2026-01-10");
+      expect(decoded.tanggalSp2).toBe("2026-02-01");
+      expect(decoded.tanggalEfektifKeluar).toBe("2026-02-15");
+      expect(decoded.waliKelasNama).toBe("Siti Rahma, S.Pd");
+      expect(decoded.catatan).toBe("Orang tua sudah dihubungi");
+
+      // Legacy plain text compatibility
+      const legacy = parseWarningLetterMetadata("Jadwal mediasi hari Senin");
+      expect(legacy.catatan).toBe("Jadwal mediasi hari Senin");
+      expect(legacy.jenisPelanggaran).toBeUndefined();
+    });
+
+    it("returns clear slash-free Indonesian labels for statement letter types", () => {
+      const pembinaan = getStatementTypeLabel("PEMBINAAN");
+      const doLabel = getStatementTypeLabel("DO");
+      expect(pembinaan).toContain("Surat Pernyataan Pembinaan");
+      expect(doLabel).toContain("Surat Pernyataan Siap DO");
+      expect(pembinaan).not.toContain("/");
+      expect(doLabel).not.toContain("/");
     });
   });
 

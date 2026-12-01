@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useRef } from "react";
-import Image from "next/image";
 import {
   Dialog,
   DialogContent,
@@ -15,6 +14,14 @@ import {
   formatTanggalIndonesia,
   formatRentangWaktu,
 } from "@/lib/counseling";
+import {
+  SCHOOL_IDENTITY,
+  buildOfficialLetterheadHtml,
+  escapeLetterHtml,
+  OFFICIAL_LETTERHEAD_PRINT_CSS,
+  printIsolatedHtmlDocument,
+} from "@/lib/school-letterhead";
+import { OfficialLetterheadPreview } from "@/components/shared/official-letterhead-preview";
 
 interface DispensationPrintModalProps {
   open: boolean;
@@ -37,25 +44,12 @@ export function DispensationPrintModal({
    * dan tidak mencetak tombol atau pembungkus antarmuka web.
    */
   const handlePrint = () => {
-    // Siapkan dokumen HTML mandiri untuk iframe pencetakan
-    const printFrame = document.createElement("iframe");
-    printFrame.style.position = "fixed";
-    printFrame.style.right = "0";
-    printFrame.style.bottom = "0";
-    printFrame.style.width = "0";
-    printFrame.style.height = "0";
-    printFrame.style.border = "none";
-    document.body.appendChild(printFrame);
-
-    const frameDoc = printFrame.contentWindow?.document;
-    if (!frameDoc) return;
-
     const htmlContent = `
       <!DOCTYPE html>
       <html lang="id">
         <head>
           <meta charset="utf-8" />
-          <title>Surat Dispensasi - ${data.nomorSurat}</title>
+          <title>Surat Dispensasi - ${escapeLetterHtml(data.nomorSurat)}</title>
           <style>
             @page {
               size: A4 portrait;
@@ -70,46 +64,12 @@ export function DispensationPrintModal({
               font-family: 'Times New Roman', Times, serif;
               color: #000;
               margin: 0;
-              padding: 12mm 18mm 12mm 18mm;
-              font-size: 11pt;
+              padding: 11mm 25mm 14mm 25mm;
+              font-size: 11.5pt;
               line-height: 1.45;
               background: #fff;
             }
-            .kop-container {
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              gap: 16px;
-              border-bottom: 3px double #000;
-              padding-bottom: 10px;
-              margin-bottom: 16px;
-              text-align: center;
-            }
-            .kop-logo {
-              width: 70px;
-              height: 70px;
-              object-fit: contain;
-            }
-            .kop-text h3 {
-              font-size: 11pt;
-              font-weight: 600;
-              margin: 0;
-              text-transform: uppercase;
-              letter-spacing: 0.5px;
-            }
-            .kop-text h2 {
-              font-size: 15pt;
-              font-weight: bold;
-              margin: 2px 0 0 0;
-              text-transform: uppercase;
-              letter-spacing: 1px;
-            }
-            .kop-text p {
-              font-size: 9pt;
-              font-family: Arial, sans-serif;
-              margin: 2px 0 0 0;
-              color: #333;
-            }
+            ${OFFICIAL_LETTERHEAD_PRINT_CSS}
             .judul-surat {
               text-align: center;
               margin: 16px 0;
@@ -201,25 +161,17 @@ export function DispensationPrintModal({
         </head>
         <body>
           <!-- KOP SURAT RESMI -->
-          <div class="kop-container">
-            <img src="/logo.png" alt="Logo Sekolah" class="kop-logo" />
-            <div class="kop-text">
-              <h3>Yayasan Pendidikan Kedirgantaraan Nusantara</h3>
-              <h2>SMK Penerbangan Dirgantara</h2>
-              <p>Jl. Protokol Bandara No. 45, Kompleks Edukasi Dirgantara | Telp. (021) 876-5432</p>
-              <p>Email: info@smkpenerbangan.sch.id | NPSN: 20109988 | Terakreditasi A</p>
-            </div>
-          </div>
+          ${buildOfficialLetterheadHtml()}
 
           <!-- JUDUL SURAT -->
           <div class="judul-surat">
             <h4>Surat Dispensasi Izin Meninggalkan Kelas</h4>
-            <p>Nomor: ${data.nomorSurat}</p>
+            <p>Nomor: ${escapeLetterHtml(data.nomorSurat)}</p>
           </div>
 
           <!-- PENGANTAR -->
           <p class="paragraf">
-            Yang bertanda tangan di bawah ini, Petugas Bimbingan Konseling dan Kesiswaan SMK Penerbangan Dirgantara menerangkan bahwa:
+            Yang bertanda tangan di bawah ini, Petugas Bimbingan Konseling dan Kesiswaan ${escapeLetterHtml(SCHOOL_IDENTITY.namaSekolahTitle)} menerangkan bahwa:
           </p>
 
           <!-- BIODATA SISWA -->
@@ -228,39 +180,39 @@ export function DispensationPrintModal({
               <tr>
                 <td class="label-col">Nama Lengkap Siswa</td>
                 <td class="separator-col">:</td>
-                <td><strong>${data.studentName || "-"}</strong></td>
+                <td><strong>${escapeLetterHtml(data.studentName || "-")}</strong></td>
               </tr>
               <tr>
                 <td class="label-col">Nomor Induk Siswa (NIS)</td>
                 <td class="separator-col">:</td>
-                <td>${data.studentNis || "-"}</td>
+                <td>${escapeLetterHtml(data.studentNis || "-")}</td>
               </tr>
               <tr>
                 <td class="label-col">Kelas dan Jurusan</td>
                 <td class="separator-col">:</td>
-                <td>${data.studentKelas || "-"}</td>
+                <td>${escapeLetterHtml(data.studentKelas || "-")}</td>
               </tr>
               <tr>
                 <td class="label-col">Hari dan Tanggal</td>
                 <td class="separator-col">:</td>
-                <td>${formatTanggalIndonesia(data.tanggal)}</td>
+                <td>${escapeLetterHtml(formatTanggalIndonesia(data.tanggal))}</td>
               </tr>
               <tr>
                 <td class="label-col">Waktu Pelaksanaan Izin</td>
                 <td class="separator-col">:</td>
-                <td><strong>${formatRentangWaktu(data.jamMulai, data.jamSelesai)}</strong></td>
+                <td><strong>${escapeLetterHtml(formatRentangWaktu(data.jamMulai, data.jamSelesai))}</strong></td>
               </tr>
               <tr>
                 <td class="label-col">Keperluan Izin</td>
                 <td class="separator-col">:</td>
-                <td><strong>${data.keperluan}</strong></td>
+                <td><strong>${escapeLetterHtml(data.keperluan)}</strong></td>
               </tr>
               ${
                 data.keterangan
                   ? `<tr>
                       <td class="label-col">Rincian Keterangan</td>
                       <td class="separator-col">:</td>
-                      <td style="font-style: italic;">${data.keterangan}</td>
+                      <td style="font-style: italic;">${escapeLetterHtml(data.keterangan)}</td>
                     </tr>`
                   : ""
               }
@@ -285,35 +237,20 @@ export function DispensationPrintModal({
           <!-- TANDA TANGAN -->
           <div class="tanda-tangan-wrapper">
             <div class="tanda-tangan-box">
-              <p style="margin: 0;">Tangerang, ${formatTanggalIndonesia(data.tanggal)}</p>
+              <p style="margin: 0;">${escapeLetterHtml(SCHOOL_IDENTITY.kota)}, ${escapeLetterHtml(formatTanggalIndonesia(data.tanggal))}</p>
               <p style="font-weight: 600; margin: 4px 0 0 0;">Petugas Penerbit Dispensasi,</p>
               <div class="stempel-space">
-                <span style="font-size: 26pt; color: #059669; opacity: 0.65;">✓</span>
+                <span style="font-size: 26pt; color: #059669; opacity: 0.65;">&#10003;</span>
               </div>
-              <p class="nama-pejabat">${data.issuerName || "Petugas BK dan Kesiswaan"}</p>
-              <p class="instansi-pejabat">SMK Penerbangan Dirgantara</p>
+              <p class="nama-pejabat">${escapeLetterHtml(data.issuerName || data.diterbitkanOleh || "Petugas BK dan Kesiswaan")}</p>
+              <p class="instansi-pejabat">${escapeLetterHtml(SCHOOL_IDENTITY.namaSekolahTitle)}</p>
             </div>
           </div>
         </body>
       </html>
     `;
 
-    frameDoc.open();
-    frameDoc.write(htmlContent);
-    frameDoc.close();
-
-    // Tunggu gambar logo selesai termuat sebelum trigger print
-    setTimeout(() => {
-      printFrame.contentWindow?.focus();
-      printFrame.contentWindow?.print();
-
-      // Bersihkan iframe setelah dialog cetak ditutup
-      setTimeout(() => {
-        if (document.body.contains(printFrame)) {
-          document.body.removeChild(printFrame);
-        }
-      }, 1000);
-    }, 300);
+    printIsolatedHtmlDocument(htmlContent);
   };
 
   return (
@@ -333,7 +270,7 @@ export function DispensationPrintModal({
                 Pratinjau Surat Dispensasi Izin Meninggalkan Kelas
               </DialogTitle>
               <p className="text-xs text-slate-500 ">
-                Dokumen kedinasan resmi siap cetak format A4 SMK Penerbangan Dirgantara
+                Dokumen kedinasan resmi siap cetak format A4 {SCHOOL_IDENTITY.namaSekolahTitle}
               </p>
             </div>
           </div>
@@ -362,36 +299,11 @@ export function DispensationPrintModal({
         <div className="p-4 sm:p-6 max-h-[82vh] overflow-y-auto flex justify-center bg-slate-200/70 ">
           <div
             ref={printRef}
-            className="w-full max-w-[210mm] bg-white text-slate-900 p-8 sm:p-12 shadow-xl rounded-sm border border-slate-300 font-serif text-[13px] leading-relaxed"
+            className="w-full max-w-[210mm] bg-white text-black px-8 sm:px-14 py-8 sm:py-10 shadow-xl rounded-sm border border-slate-300 text-[14px] leading-relaxed"
+            style={{ fontFamily: "'Times New Roman', Times, serif" }}
           >
-            {/* KOP SURAT RESMI DENGAN LOGO */}
-            <div className="border-b-4 border-double border-slate-900 pb-3 mb-6 text-center relative">
-              <div className="flex items-center justify-center gap-4">
-                <div className="w-16 h-16 relative shrink-0">
-                  <Image
-                    src="/logo.png"
-                    alt="Logo Sekolah"
-                    width={64}
-                    height={64}
-                    className="object-contain"
-                  />
-                </div>
-                <div className="text-center">
-                  <p className="text-xs font-semibold tracking-wider text-slate-700 uppercase">
-                    Yayasan Pendidikan Kedirgantaraan Nusantara
-                  </p>
-                  <h1 className="text-lg sm:text-xl font-black tracking-wide text-slate-950 uppercase">
-                    SMK Penerbangan Dirgantara
-                  </h1>
-                  <p className="text-[11px] text-slate-600 font-sans mt-0.5">
-                    Jl. Protokol Bandara No. 45, Kompleks Edukasi Dirgantara | Telp. (021) 876-5432
-                  </p>
-                  <p className="text-[10px] text-slate-500 font-sans">
-                    Email: info@smkpenerbangan.sch.id | NPSN: 20109988 | Terakreditasi A
-                  </p>
-                </div>
-              </div>
-            </div>
+            {/* KOP SURAT RESMI 2 LOGO */}
+            <OfficialLetterheadPreview />
 
             {/* JUDUL SURAT */}
             <div className="text-center mb-6">
@@ -405,7 +317,7 @@ export function DispensationPrintModal({
 
             {/* PENGANTAR */}
             <p className="mb-4 text-justify">
-              Yang bertanda tangan di bawah ini, Petugas Bimbingan Konseling dan Kesiswaan SMK Penerbangan Dirgantara menerangkan bahwa:
+              Yang bertanda tangan di bawah ini, Petugas Bimbingan Konseling dan Kesiswaan {SCHOOL_IDENTITY.namaSekolahTitle} menerangkan bahwa:
             </p>
 
             {/* BIODATA SISWA */}
@@ -470,7 +382,7 @@ export function DispensationPrintModal({
                 <p className="font-bold underline uppercase text-slate-950">
                   {data.issuerName || data.diterbitkanOleh || "Petugas BK dan Kesiswaan"}
                 </p>
-                <p className="text-[11px] text-slate-600">SMK Penerbangan Dirgantara</p>
+                <p className="text-[11px] text-slate-600">{SCHOOL_IDENTITY.namaSekolahTitle}</p>
               </div>
             </div>
           </div>

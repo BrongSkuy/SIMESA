@@ -13,6 +13,7 @@ import {
 import { eq, and, inArray } from "drizzle-orm";
 import { DEFAULT_PERIODE } from "@/lib/utils";
 import { DEFAULT_KKM_FALLBACK, DEFAULT_KKM_KEY } from "@/lib/erapor-utils";
+import { SCHOOL_IDENTITY } from "@/lib/school-letterhead";
 
 export const DEFAULT_KKM = DEFAULT_KKM_FALLBACK;
 
@@ -249,9 +250,9 @@ export async function getStudentReportCard(
   );
   const waliKelasNip = matchedWaliTeacher?.nip || "-";
 
-  // Ambil data Kepala Sekolah (jika ada guru bertitel Kepala Sekolah atau default)
-  const kepalaSekolahNama = "Drs. H. Hendra Dirgantara, M.Pd.";
-  const kepalaSekolahNip = "19720315 199802 1 003";
+  // Data Kepala Sekolah resmi SMK Penerbangan Dirghantara
+  const kepalaSekolahNama = SCHOOL_IDENTITY.pejabat.kepalaSekolah.nama;
+  const kepalaSekolahNip = SCHOOL_IDENTITY.pejabat.kepalaSekolah.nip;
 
   // Identifikasi Mata Pelajaran yang diampu untuk kelas siswa
   const teacherById = new Map<string, string>();
@@ -477,11 +478,11 @@ export async function getStudentReportCard(
       nip: kepalaSekolahNip,
     },
     sekolah: {
-      nama: "SMK Penerbangan Dirgantara",
-      npsn: "20235678",
-      alamat: "Jl. Marsekal Suryadarma No. 12, Kompleks Bandara",
-      telepon: "(021) 5567-8901",
-      email: "info@smkpenerbangan.sch.id",
+      nama: SCHOOL_IDENTITY.namaSekolahTitle,
+      npsn: SCHOOL_IDENTITY.npsn,
+      alamat: SCHOOL_IDENTITY.alamat,
+      telepon: SCHOOL_IDENTITY.teleponFax,
+      email: SCHOOL_IDENTITY.email,
     },
     subjects: subjectItems,
     rekapNilai: {
@@ -858,8 +859,8 @@ export async function getBulkStudentReportCards(params: {
 
   const noteByStudent = new Map(allReportNotes.map((n) => [n.studentId, n]));
 
-  const kepalaSekolahNama = "Drs. H. Hendra Dirgantara, M.Pd.";
-  const kepalaSekolahNip = "19720315 199802 1 003";
+  const kepalaSekolahNama = SCHOOL_IDENTITY.pejabat.kepalaSekolah.nama;
+  const kepalaSekolahNip = SCHOOL_IDENTITY.pejabat.kepalaSekolah.nip;
 
   let reports: StudentReportCardData[] = activeStudents.map((student) => {
     const kelasRow = classByName.get(student.kelas);
@@ -1056,11 +1057,11 @@ export async function getBulkStudentReportCards(params: {
       waliKelas: { nama: waliKelasNama, nip: waliKelasNip },
       kepalaSekolah: { nama: kepalaSekolahNama, nip: kepalaSekolahNip },
       sekolah: {
-        nama: "SMK Penerbangan Dirgantara",
-        npsn: "20235678",
-        alamat: "Jl. Marsekal Suryadarma No. 12, Kompleks Bandara",
-        telepon: "(021) 5567-8901",
-        email: "info@smkpenerbangan.sch.id",
+        nama: SCHOOL_IDENTITY.namaSekolahTitle,
+        npsn: SCHOOL_IDENTITY.npsn,
+        alamat: SCHOOL_IDENTITY.alamat,
+        telepon: SCHOOL_IDENTITY.teleponFax,
+        email: SCHOOL_IDENTITY.email,
       },
       subjects: subjectItems,
       rekapNilai: {

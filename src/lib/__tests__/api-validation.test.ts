@@ -25,6 +25,9 @@ import {
   violationTypePostSchema,
   violationThresholdsPostSchema,
   warningLetterPostSchema,
+  statementLetterPostSchema,
+  homeVisitCreateSchema,
+  homeVisitPatchSchema,
 } from "../api-validation";
 
 function makeJsonRequest(rawBody: string): Request {
@@ -364,13 +367,67 @@ describe("API Zod Validation Helper & Schemas", () => {
       ).toBe(false);
 
       expect(
-        warningLetterPostSchema.safeParse({ studentId: "stu-1", tingkatSp: 2 }).success
+        warningLetterPostSchema.safeParse({
+          studentId: "stu-1",
+          tingkatSp: 3,
+          tanggalTerbit: "2026-12-01",
+          nomorSuratCustom: "421.5/300/SMKPD/XII/2026",
+          jenisPelanggaran: "Melakukan tindak tawuran",
+          tanggalSp1: "2026-09-10",
+          tanggalSp2: "2026-10-15",
+          tanggalEfektifKeluar: "2026-12-01",
+        }).success
       ).toBe(true);
       expect(
         warningLetterPostSchema.safeParse({ studentId: "stu-1", tingkatSp: 4 }).success
       ).toBe(false);
       expect(
         warningLetterPostSchema.safeParse({ studentId: "stu-1", tingkatSp: 0 }).success
+      ).toBe(false);
+
+      expect(
+        statementLetterPostSchema.safeParse({
+          studentId: "stu-1",
+          jenisPernyataan: "DO",
+          tanggalSurat: "2026-12-01",
+          tempatTanggalLahir: "Tangerang, 10 Mei 2009",
+          tahunPelajaran: "2025/2026",
+        }).success
+      ).toBe(true);
+      expect(
+        statementLetterPostSchema.safeParse({
+          studentId: "stu-1",
+          jenisPernyataan: "LAINNYA",
+        }).success
+      ).toBe(false);
+
+      expect(
+        homeVisitCreateSchema.safeParse({
+          studentId: "stu-1",
+          tanggal: "2026-12-01",
+          namaOrangTua: "Bapak Budi",
+          statusKunjungan: "Dijadwalkan",
+        }).success
+      ).toBe(true);
+      expect(
+        homeVisitCreateSchema.safeParse({
+          studentId: "stu-1",
+          statusKunjungan: "SelesaiSembarang",
+        }).success
+      ).toBe(false);
+
+      expect(
+        homeVisitPatchSchema.safeParse({
+          id: "hv-1",
+          hasilWawancara: "Orang tua berkomitmen mengawasi kehadiran siswa",
+          kesimpulan: "Pembinaan lanjutan bersama wali kelas",
+          statusKunjungan: "Terlaksana",
+        }).success
+      ).toBe(true);
+      expect(
+        homeVisitPatchSchema.safeParse({
+          hasilWawancara: "Tanpa ID",
+        }).success
       ).toBe(false);
     });
   });
