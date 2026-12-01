@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Printer, FileText, CheckCircle2, X } from "lucide-react";
+import { Printer, FileText, X } from "lucide-react";
 import {
   DispensationLetterItem,
   formatTanggalIndonesia,
@@ -239,9 +239,7 @@ export function DispensationPrintModal({
             <div class="tanda-tangan-box">
               <p style="margin: 0;">${escapeLetterHtml(SCHOOL_IDENTITY.kota)}, ${escapeLetterHtml(formatTanggalIndonesia(data.tanggal))}</p>
               <p style="font-weight: 600; margin: 4px 0 0 0;">Petugas Penerbit Dispensasi,</p>
-              <div class="stempel-space">
-                <span style="font-size: 26pt; color: #059669; opacity: 0.65;">&#10003;</span>
-              </div>
+              <div class="stempel-space"></div>
               <p class="nama-pejabat">${escapeLetterHtml(data.issuerName || data.diterbitkanOleh || "Petugas BK dan Kesiswaan")}</p>
               <p class="instansi-pejabat">${escapeLetterHtml(SCHOOL_IDENTITY.namaSekolahTitle)}</p>
             </div>
@@ -372,17 +370,15 @@ export function DispensationPrintModal({
             </p>
 
             {/* TANDA TANGAN */}
-            <div className="flex justify-end mt-8 font-sans text-xs">
+            <div className="flex justify-end mt-8 font-serif text-[13.5px] text-black">
               <div className="text-center w-64">
-                <p className="text-slate-700">Tangerang, {formatTanggalIndonesia(data.tanggal)}</p>
-                <p className="font-semibold text-slate-900 mt-1">Petugas Penerbit Dispensasi,</p>
-                <div className="h-16 flex items-center justify-center">
-                  <CheckCircle2 className="w-8 h-8 text-emerald-600 opacity-60" />
-                </div>
-                <p className="font-bold underline uppercase text-slate-950">
+                <p>{SCHOOL_IDENTITY.kota}, {formatTanggalIndonesia(data.tanggal)}</p>
+                <p className="font-semibold mt-0.5">Petugas Penerbit Dispensasi,</p>
+                <div className="h-16" />
+                <p className="font-bold underline uppercase">
                   {data.issuerName || data.diterbitkanOleh || "Petugas BK dan Kesiswaan"}
                 </p>
-                <p className="text-[11px] text-slate-600">{SCHOOL_IDENTITY.namaSekolahTitle}</p>
+                <p className="text-[12px]">{SCHOOL_IDENTITY.namaSekolahTitle}</p>
               </div>
             </div>
           </div>
