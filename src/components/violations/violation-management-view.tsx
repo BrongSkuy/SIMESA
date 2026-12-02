@@ -339,6 +339,8 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
   const [editingRule, setEditingRule] = useState<Partial<ViolationTypeItem> | null>(null);
   const [rulePoinInput, setRulePoinInput] = useState<string>("10");
   const [ruleSubmitting, setRuleSubmitting] = useState(false);
+  const [confirmDeleteRule, setConfirmDeleteRule] = useState<ViolationTypeItem | null>(null);
+  const [deletingRule, setDeletingRule] = useState(false);
 
   // Header photo fallback state
   const [headerBgLoaded, setHeaderBgLoaded] = useState(true);
@@ -1132,6 +1134,30 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
       toast.error(err instanceof Error ? err.message : "Gagal menyimpan aturan");
     } finally {
       setRuleSubmitting(false);
+    }
+  };
+
+  const executeDeleteRule = async () => {
+    if (!confirmDeleteRule || deletingRule) return;
+    setDeletingRule(true);
+    try {
+      const res = await fetch(
+        `/api/violations/types?id=${encodeURIComponent(confirmDeleteRule.id)}`,
+        { method: "DELETE" }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Gagal menghapus aturan pelanggaran");
+      }
+      toast.success(data.message || "Aturan pelanggaran berhasil dihapus");
+      setConfirmDeleteRule(null);
+      await loadData();
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : "Gagal menghapus aturan pelanggaran"
+      );
+    } finally {
+      setDeletingRule(false);
     }
   };
 
@@ -2391,16 +2417,23 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                         <TableHead className="w-28 text-center text-xs">Kategori</TableHead>
                         <TableHead className="w-28 text-center text-xs">Poin Default</TableHead>
                         <TableHead className="text-xs">Arahan Tindakan Sanksi</TableHead>
-                        <TableHead className="w-20 text-right text-xs pr-4">Aksi</TableHead>
+                        <TableHead className="w-28 text-right text-xs pr-4">Aksi</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {violationTypesList.map((t) => (
+                      {violationTypesList.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={6} className="text-center py-10 text-xs text-slate-500">
+                            Belum ada aturan pelanggaran aktif di katalog.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                      violationTypesList.map((t) => (
                         <TableRow
                           key={t.id}
                           className="transition-colors hover:bg-slate-50/90 border-b border-slate-100 last:border-0"
                         >
-                          <TableCell className="font-mono text-xs font-bold text-slate-700">
+                          <TableCell className="font-mono text-xs font-bold text-slate-700 whitespace-nowrap">
                             {t.kode}
                           </TableCell>
                           <TableCell className="text-xs font-semibold text-slate-900">
@@ -2420,28 +2453,40 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                               {t.kategori}
                             </Badge>
                           </TableCell>
-                          <TableCell className="text-center text-xs font-bold font-mono text-red-600">
+                          <TableCell className="text-center text-xs font-bold font-mono text-red-600 whitespace-nowrap">
                             +{t.poinDefault} Poin
                           </TableCell>
                           <TableCell className="text-xs text-slate-600">
                             {t.deskripsiSanksi || "-"}
                           </TableCell>
-                          <TableCell className="text-right pr-4">
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => {
-                                setEditingRule(t);
-                                setRulePoinInput(String(t.poinDefault));
-                                setRuleModalOpen(true);
-                              }}
-                              className="h-7 px-2 text-xs text-blue-600 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer"
-                            >
-                              Edit
-                            </Button>
+                          <TableCell className="text-right pr-4 whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  setEditingRule(t);
+                                  setRulePoinInput(String(t.poinDefault));
+                                  setRuleModalOpen(true);
+                                }}
+                                className="h-7 px-2 text-xs text-blue-600 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer"
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setConfirmDeleteRule(t)}
+                                className="h-7 px-2 text-xs text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                title="Hapus Aturan Pelanggaran"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </Button>
+                            </div>
                           </TableCell>
                         </TableRow>
-                      ))}
+                      ))
+                      )}
                     </TableBody>
                   </Table>
                 </div>
@@ -2595,6 +2640,23 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
         variant="destructive"
         loading={deletingLetter}
         onConfirm={executeDeleteArchiveLetter}
+      />
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteRule)}
+        onOpenChange={(open) => {
+          if (!open) setConfirmDeleteRule(null);
+        }}
+        title="Hapus Aturan Pelanggaran?"
+        description={
+          confirmDeleteRule
+            ? `Aturan ${confirmDeleteRule.kode} (${confirmDeleteRule.namaPelanggaran}) akan dihapus dari katalog. Riwayat pelanggaran siswa yang sudah tercatat sebelumnya tetap terjaga.`
+            : "Aturan pelanggaran ini akan dihapus dari katalog."
+        }
+        confirmLabel="Ya, Hapus Aturan"
+        variant="destructive"
+        loading={deletingRule}
+        onConfirm={executeDeleteRule}
       />
     </div>
   );
