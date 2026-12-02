@@ -7,7 +7,7 @@ import {
   studentViolations,
   warningLetters,
 } from "@/db/schema";
-import { eq, desc, and, or, like, sql } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 import {
   generateDispensationDocNumber,
   CounselingSessionItem,
@@ -329,6 +329,29 @@ export async function createStudentMonitoringLog(data: {
 }
 
 /**
+ * Menghapus catatan log pemantauan perkembangan siswa
+ */
+export async function deleteStudentMonitoringLog(id: string) {
+  const [existing] = await db
+    .select({
+      id: studentMonitoringLogs.id,
+      studentId: studentMonitoringLogs.studentId,
+      aspekPengamatan: studentMonitoringLogs.aspekPengamatan,
+      tanggal: studentMonitoringLogs.tanggal,
+      studentName: students.namaLengkap,
+    })
+    .from(studentMonitoringLogs)
+    .leftJoin(students, eq(studentMonitoringLogs.studentId, students.id))
+    .where(eq(studentMonitoringLogs.id, id))
+    .limit(1);
+
+  if (!existing) return null;
+
+  await db.delete(studentMonitoringLogs).where(eq(studentMonitoringLogs.id, id));
+  return existing;
+}
+
+/**
  * Mengambil daftar surat dispensasi kelas
  */
 export async function getDispensationLetters(filters: {
@@ -390,8 +413,21 @@ export async function createDispensationLetter(data: {
 }) {
   let docNumber = data.nomorSurat;
   if (!docNumber) {
-    const totalCount = (await db.select().from(dispensationLetters)).length;
-    docNumber = generateDispensationDocNumber(totalCount + 1, new Date());
+    const existingRows = await db
+      .select({ nomorSurat: dispensationLetters.nomorSurat })
+      .from(dispensationLetters);
+    let maxSeq = 0;
+    for (const row of existingRows) {
+      const m = /^(\d+)-/.exec(String(row.nomorSurat || "").trim());
+      if (m) {
+        const seq = Number(m[1]);
+        if (seq > maxSeq) maxSeq = seq;
+      }
+    }
+    docNumber = generateDispensationDocNumber(
+      Math.max(maxSeq, existingRows.length) + 1,
+      new Date()
+    );
   }
 
   const [created] = await db
@@ -429,6 +465,29 @@ export async function updateDispensationLetter(
     .returning();
 
   return updated;
+}
+
+/**
+ * Menghapus surat dispensasi kelas
+ */
+export async function deleteDispensationLetter(id: string) {
+  const [existing] = await db
+    .select({
+      id: dispensationLetters.id,
+      studentId: dispensationLetters.studentId,
+      nomorSurat: dispensationLetters.nomorSurat,
+      keperluan: dispensationLetters.keperluan,
+      studentName: students.namaLengkap,
+    })
+    .from(dispensationLetters)
+    .leftJoin(students, eq(dispensationLetters.studentId, students.id))
+    .where(eq(dispensationLetters.id, id))
+    .limit(1);
+
+  if (!existing) return null;
+
+  await db.delete(dispensationLetters).where(eq(dispensationLetters.id, id));
+  return existing;
 }
 
 /**

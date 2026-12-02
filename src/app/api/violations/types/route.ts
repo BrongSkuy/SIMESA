@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { db } from "@/db";
-import { violationTypes } from "@/db/schema";
+import { violationTypes, studentViolations } from "@/db/schema";
 import { auth } from "@/lib/auth";
-import { eq, asc } from "drizzle-orm";
+import { eq, asc, count } from "drizzle-orm";
 import { THRESHOLDS_CONFIG_CODE } from "@/lib/violations";
 import { getPortalForRole } from "@/lib/rbac";
+import { logActivity } from "@/lib/audit-server";
 import { parseJsonBody, violationTypePostSchema } from "@/lib/api-validation";
 
 // GET /api/violations/types — Ambil katalog jenis pelanggaran
@@ -101,6 +102,22 @@ export async function POST(req: NextRequest) {
         .where(eq(violationTypes.id, id))
         .returning();
 
+      await logActivity({
+        userId: session.user.id,
+        userName: session.user.name || "Pengelola Kesiswaan",
+        userRole: appRole || "admin",
+        action: "UPDATE",
+        module: "BUKU_POIN",
+        targetId: updated.id,
+        targetName: `${updated.kode} - ${updated.namaPelanggaran}`,
+        description: `Memperbarui aturan pelanggaran ${updated.kode} (${updated.namaPelanggaran}, +${updated.poinDefault} Poin)`,
+        details: {
+          kode: updated.kode,
+          kategori: updated.kategori,
+          poinDefault: updated.poinDefault,
+        },
+      });
+
       return NextResponse.json({
         success: true,
         message: "Jenis pelanggaran berhasil diperbarui",
@@ -110,14 +127,18 @@ export async function POST(req: NextRequest) {
 
     // Cek kode unik sebelum insert baru
     const [existingByKode] = await db
-      .select({ id: violationTypes.id })
+      .select({ id: violationTypes.id, isActive: violationTypes.isActive })
       .from(violationTypes)
       .where(eq(violationTypes.kode, normalizedKode))
       .limit(1);
 
     if (existingByKode) {
       return NextResponse.json(
-        { error: `Kode aturan ${normalizedKode} sudah terdaftar` },
+        {
+          error: existingByKode.isActive
+            ? `Kode aturan ${normalizedKode} sudah terdaftar`
+            : `Kode aturan ${normalizedKode} pernah digunakan pada riwayat lama, gunakan kode lain`,
+        },
         { status: 409 }
       );
     }
@@ -135,6 +156,22 @@ export async function POST(req: NextRequest) {
       })
       .returning();
 
+    await logActivity({
+      userId: session.user.id,
+      userName: session.user.name || "Pengelola Kesiswaan",
+      userRole: appRole || "admin",
+      action: "CREATE",
+      module: "BUKU_POIN",
+      targetId: inserted.id,
+      targetName: `${inserted.kode} - ${inserted.namaPelanggaran}`,
+      description: `Menambahkan aturan pelanggaran baru ${inserted.kode} (${inserted.namaPelanggaran}, +${inserted.poinDefault} Poin)`,
+      details: {
+        kode: inserted.kode,
+        kategori: inserted.kategori,
+        poinDefault: inserted.poinDefault,
+      },
+    });
+
     return NextResponse.json({
       success: true,
       message: "Jenis pelanggaran berhasil ditambahkan",
@@ -144,6 +181,100 @@ export async function POST(req: NextRequest) {
     console.error("Error saving violation type:", error);
     return NextResponse.json(
       { error: "Gagal menyimpan jenis pelanggaran" },
+      { status: 500 }
+    );
+  }
+}
+
+// DELETE /api/violations/types?id=... — Hapus aturan pelanggaran dari katalog
+export async function DELETE(req: NextRequest) {
+  try {
+    const session = await auth.api.getSession({ headers: await headers() });
+    if (!session) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
+    const portal = getPortalForRole(appRole || "");
+    if (portal !== "/admin" && portal !== "/guru") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id")?.trim();
+    if (!id) {
+      return NextResponse.json(
+        { error: "ID aturan pelanggaran wajib diisi" },
+        { status: 400 }
+      );
+    }
+
+    const [existingRule] = await db
+      .select({
+        id: violationTypes.id,
+        kode: violationTypes.kode,
+        namaPelanggaran: violationTypes.namaPelanggaran,
+        poinDefault: violationTypes.poinDefault,
+        isActive: violationTypes.isActive,
+      })
+      .from(violationTypes)
+      .where(eq(violationTypes.id, id))
+      .limit(1);
+
+    if (!existingRule || existingRule.kode === THRESHOLDS_CONFIG_CODE || !existingRule.isActive) {
+      return NextResponse.json(
+        { error: "Aturan pelanggaran tidak ditemukan" },
+        { status: 404 }
+      );
+    }
+
+    const [usage] = await db
+      .select({ total: count() })
+      .from(studentViolations)
+      .where(eq(studentViolations.violationTypeId, id));
+
+    const usedCount = Number(usage?.total ?? 0);
+
+    if (usedCount > 0) {
+      await db
+        .update(violationTypes)
+        .set({ isActive: false })
+        .where(eq(violationTypes.id, id));
+    } else {
+      await db.delete(violationTypes).where(eq(violationTypes.id, id));
+    }
+
+    await logActivity({
+      userId: session.user.id,
+      userName: session.user.name || "Pengelola Kesiswaan",
+      userRole: appRole || "admin",
+      action: "DELETE",
+      module: "BUKU_POIN",
+      targetId: existingRule.id,
+      targetName: `${existingRule.kode} - ${existingRule.namaPelanggaran}`,
+      description:
+        usedCount > 0
+          ? `Menghapus aturan pelanggaran ${existingRule.kode} (${existingRule.namaPelanggaran}) dari katalog aktif dengan tetap menjaga ${usedCount} riwayat siswa`
+          : `Menghapus aturan pelanggaran ${existingRule.kode} (${existingRule.namaPelanggaran}) dari katalog`,
+      details: {
+        kode: existingRule.kode,
+        poinDefault: existingRule.poinDefault,
+        mode: usedCount > 0 ? "soft_delete" : "hard_delete",
+        referencedViolations: usedCount,
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      mode: usedCount > 0 ? "soft_delete" : "hard_delete",
+      message:
+        usedCount > 0
+          ? "Aturan dihapus dari katalog aktif (riwayat catatan siswa tetap terjaga)"
+          : "Aturan pelanggaran berhasil dihapus",
+    });
+  } catch (error) {
+    console.error("Error deleting violation type:", error);
+    return NextResponse.json(
+      { error: "Gagal menghapus aturan pelanggaran" },
       { status: 500 }
     );
   }

@@ -8,6 +8,7 @@ import {
   getDispensationLetters,
   createDispensationLetter,
   updateDispensationLetter,
+  deleteDispensationLetter,
 } from "@/lib/counseling-server";
 import { logActivity } from "@/lib/audit-server";
 import { getPortalForRole } from "@/lib/rbac";
@@ -24,6 +25,11 @@ export async function GET(req: NextRequest) {
     const session = await auth.api.getSession({ headers: await headers() });
     if (!session) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
+    const portal = getPortalForRole(appRole || "");
+    if (portal !== "/admin" && portal !== "/guru") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const { searchParams } = new URL(req.url);
@@ -170,6 +176,65 @@ export async function PATCH(req: NextRequest) {
     console.error("Error updating dispensation:", error);
     return NextResponse.json(
       { error: "Gagal memperbarui status dispensasi" },
+      { status: 500 }
+    );
+  }
+}
+
+// DELETE /api/counseling/dispensation?id=... — Menghapus surat dispensasi kelas
+export async function DELETE(req: NextRequest) {
+  try {
+    const session = await auth.api.getSession({ headers: await headers() });
+    if (!session) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
+    const portal = getPortalForRole(appRole || "");
+    if (portal !== "/admin" && portal !== "/guru") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id")?.trim();
+    if (!id) {
+      return NextResponse.json(
+        { error: "ID surat dispensasi wajib diisi" },
+        { status: 400 }
+      );
+    }
+
+    const deleted = await deleteDispensationLetter(id);
+    if (!deleted) {
+      return NextResponse.json(
+        { error: "Surat dispensasi tidak ditemukan" },
+        { status: 404 }
+      );
+    }
+
+    await logActivity({
+      userId: session.user.id,
+      userName: session.user.name || "Petugas BK",
+      userRole: appRole || "guru_bk",
+      action: "DELETE",
+      module: "KONSELING_BK",
+      targetId: deleted.studentId,
+      targetName: deleted.studentName || "Siswa",
+      description: `Menghapus Surat Dispensasi (${deleted.nomorSurat}) milik siswa ${deleted.studentName || "Siswa"}`,
+      details: {
+        dispensationId: deleted.id,
+        nomorSurat: deleted.nomorSurat,
+        keperluan: deleted.keperluan,
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: "Surat dispensasi berhasil dihapus",
+    });
+  } catch (error) {
+    console.error("Error deleting dispensation:", error);
+    return NextResponse.json(
+      { error: "Gagal menghapus surat dispensasi" },
       { status: 500 }
     );
   }

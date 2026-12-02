@@ -544,6 +544,13 @@ export const warningLetterPostSchema = z.object({
   waliKelasNama: optionalTrimmed(120),
 });
 
+export const warningLetterPatchSchema = z.object({
+  id: nonEmptyTrimmed("ID surat peringatan wajib diisi", 100),
+  statusPanggilan: z.enum(["Menunggu Panggilan", "Hadir", "Tidak Hadir"], {
+    error: "Status panggilan harus Menunggu Panggilan, Hadir, atau Tidak Hadir",
+  }),
+});
+
 export const statementLetterPostSchema = z.object({
   studentId: nonEmptyTrimmed("Siswa wajib dipilih", 100),
   jenisPernyataan: z.enum(STATEMENT_LETTER_TYPES, {
