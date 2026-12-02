@@ -9,7 +9,7 @@ import { academicYears } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
-import { getPortalForRole } from "@/lib/rbac";
+import { getRequestAuth } from "@/lib/rbac-server";
 import { logActivity } from "@/lib/audit-server";
 
 function validateTahunAjaranFormat(tahunAjaran: string): string | null {
@@ -50,9 +50,11 @@ export async function GET() {
 
 // POST /api/system/academic-years — Create new academic year
 export async function POST(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const appRole = (session?.user as Record<string, unknown>)?.appRole as string | undefined;
-  if (!session || getPortalForRole(appRole || "") !== "/admin") {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!authCtx.access.canAccessDataManagement) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -112,11 +114,14 @@ export async function POST(request: NextRequest) {
 
 // PUT /api/system/academic-years — Update/Toggle active academic year or update fields
 export async function PUT(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const appRole = (session?.user as Record<string, unknown>)?.appRole as string | undefined;
-  if (!session || getPortalForRole(appRole || "") !== "/admin") {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!authCtx.access.canAccessDataManagement) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  const { session, primaryRole } = authCtx;
 
   try {
     const parsed = await parseJsonBody(request, academicYearUpdateSchema);
@@ -194,7 +199,7 @@ export async function PUT(request: NextRequest) {
       await logActivity({
         userId: session.user.id,
         userName: session.user.name || "Administrator",
-        userRole: (session.user as any).role || (session.user as any).appRole || "admin",
+        userRole: primaryRole.toLowerCase(),
         action: "UPDATE",
         module: "SISTEM",
         targetId: updated.id,
@@ -216,9 +221,11 @@ export async function PUT(request: NextRequest) {
 
 // DELETE /api/system/academic-years — Delete an academic year
 export async function DELETE(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const appRole = (session?.user as Record<string, unknown>)?.appRole as string | undefined;
-  if (!session || getPortalForRole(appRole || "") !== "/admin") {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!authCtx.access.canAccessDataManagement) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

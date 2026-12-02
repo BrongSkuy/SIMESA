@@ -3,14 +3,15 @@ import { parseJsonBody, spkArchivePostSchema } from "@/lib/api-validation";
 import { db } from "@/db";
 import { leaderboardArchives } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
-import { getPortalForRole } from "@/lib/rbac";
+import { getRequestAuth } from "@/lib/rbac-server";
 
 export async function GET() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!authCtx.access.canViewSpkConfig) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   try {
@@ -27,18 +28,11 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-
-  const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-  const isAdmin =
-    session.user.role === "admin" ||
-    session.user.role === "super_admin" ||
-    getPortalForRole(appRole || "") === "/admin";
-
-  if (!isAdmin) {
+  if (!authCtx.access.canPublishSpk) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -72,18 +66,11 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-
-  const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-  const isAdmin =
-    session.user.role === "admin" ||
-    session.user.role === "super_admin" ||
-    getPortalForRole(appRole || "") === "/admin";
-
-  if (!isAdmin) {
+  if (!authCtx.access.canPublishSpk) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

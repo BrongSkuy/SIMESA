@@ -116,6 +116,10 @@ export async function PUT(
         (existingUser.appRole as string) || "SISWA"
       ).toUpperCase() as AppRole;
 
+      if (!isSuperadmin && currentAppRole === "SUPERADMIN") {
+        throw new Error("PROTECTED_SUPERADMIN");
+      }
+
       const nextAppRole: AppRole =
         body.appRole !== undefined
           ? (String(body.appRole).toUpperCase().trim() as AppRole)
@@ -390,6 +394,15 @@ export async function PUT(
         return NextResponse.json(
           { error: "Peran utama yang dipilih tidak valid" },
           { status: 400 }
+        );
+      }
+      if (error.message === "PROTECTED_SUPERADMIN") {
+        return NextResponse.json(
+          {
+            error:
+              "Akses ditolak. Hanya Superadmin yang berwenang mengubah data akun Superadmin.",
+          },
+          { status: 403 }
         );
       }
       if (error.message === "SELF_ROLE_CHANGE") {

@@ -2,22 +2,22 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { teachers, classes, attendance, students, subjects, academicYears } from "@/db/schema";
 import { eq, inArray, and, isNotNull, ne } from "drizzle-orm";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import { DEFAULT_PERIODE, getTodayWIB } from "@/lib/utils";
-import { getPortalForRole } from "@/lib/rbac";
+import { isTeacherCategoryRole } from "@/lib/rbac";
+import { getRequestAuth } from "@/lib/rbac-server";
 
 // GET /api/teachers/me/dashboard — get dashboard stats & classes for logged in teacher
 export async function GET() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-  const portal = getPortalForRole(appRole || "");
+  const { session, allRoles, access } = authCtx;
+  const isExecutiveOrAdmin = access.isAdmin || access.isExecutiveReadOnly;
+  const isTeacher = allRoles.some((r) => isTeacherCategoryRole(r));
 
-  if (portal !== "/guru" && portal !== "/admin") {
+  if (!isExecutiveOrAdmin && !isTeacher) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -114,7 +114,7 @@ export async function GET() {
             (c) => c.subjects.length > 0 || c.waliKelas === teacher.namaLengkap
           );
       }
-    } else if (portal === "/admin") {
+    } else if (isExecutiveOrAdmin) {
       const allFullClasses = await db.select().from(classes).all();
       assignedClasses = allFullClasses.map((c) => ({
         id: c.id,
@@ -160,7 +160,7 @@ export async function GET() {
 
     for (const c of assignedClasses) {
       let hasAttendance = false;
-      if (portal === "/admin") {
+      if (isExecutiveOrAdmin) {
         hasAttendance = allAttendanceToday.some((a) => a.kelas === c.namaKelas);
       } else if (c.subjects.length > 0) {
         hasAttendance = c.subjects.every((m) =>
@@ -208,7 +208,7 @@ export async function GET() {
       });
 
       const scopedAtt =
-        portal === "/admin"
+        isExecutiveOrAdmin
           ? properAtt
           : properAtt.filter((row) => {
               const taughtSet = classSubjectLookup.get(row.kelas);

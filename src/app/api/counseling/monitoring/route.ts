@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { headers } from "next/headers";
-import { auth } from "@/lib/auth";
-import { getPortalForRole } from "@/lib/rbac";
+import { getRequestAuth } from "@/lib/rbac-server";
 import { logActivity } from "@/lib/audit-server";
 import { getLocalIsoDate } from "@/lib/counseling";
 import {
@@ -14,13 +12,11 @@ import { parseJsonBody, monitoringCreateSchema } from "@/lib/api-validation";
 // GET /api/counseling/monitoring — Mengambil log pemantauan perkembangan karakter siswa
 export async function GET(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-    const portal = getPortalForRole(appRole || "");
-    if (portal !== "/admin" && portal !== "/guru") {
+    if (!authCtx.access.canViewCounseling) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -48,16 +44,15 @@ export async function GET(req: NextRequest) {
 // POST /api/counseling/monitoring — Menambahkan catatan pemantauan baru
 export async function POST(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-    const portal = getPortalForRole(appRole || "");
-    if (portal !== "/admin" && portal !== "/guru") {
+    if (!authCtx.access.canManageCounseling) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+    const { session, primaryRole } = authCtx;
+    const appRole = primaryRole.toLowerCase();
 
     const parsed = await parseJsonBody(req, monitoringCreateSchema);
     if (!parsed.success) return parsed.response;
@@ -107,15 +102,15 @@ export async function POST(req: NextRequest) {
 // DELETE /api/counseling/monitoring?id=... — Menghapus catatan pantauan karakter siswa
 export async function DELETE(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-    const portal = getPortalForRole(appRole || "");
-    if (portal !== "/admin" && portal !== "/guru") {
+    if (!authCtx.access.canManageCounseling) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+    const { session, primaryRole } = authCtx;
+    const appRole = primaryRole.toLowerCase();
 
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id")?.trim();

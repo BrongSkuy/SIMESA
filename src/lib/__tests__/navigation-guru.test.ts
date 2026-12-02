@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { computeModuleAccess } from "../rbac";
 import {
   ADMIN_DROPDOWN_GROUPS,
   GURU_DROPDOWN_GROUPS,
@@ -156,5 +157,45 @@ describe("Validasi Menu Navigasi Siswa (Ringkas Akademik dan Kesiswaan)", () => 
     expect(
       adminNoErapor.flatMap((g) => g.items.map((i) => i.href))
     ).not.toContain("/admin/erapor");
+  });
+
+  it("menyaring seluruh menu navigasi Guru & Admin berdasarkan matriks hak akses tiap peran", () => {
+    // Guru Mapel murni tidak melihat Kesiswaan (Buku Poin & Konseling BK) maupun E-Rapor
+    const guruMapelGroups = filterNavGroupsForAccess(GURU_DROPDOWN_GROUPS, {
+      moduleAccess: computeModuleAccess(["GURU"], false),
+    });
+    expect(guruMapelGroups.map((g) => g.label)).toEqual(["Akademik"]);
+    const guruMapelHrefs = guruMapelGroups.flatMap((g) => g.items.map((i) => i.href));
+    expect(guruMapelHrefs).not.toContain("/guru/erapor");
+    expect(guruMapelHrefs).not.toContain("/guru/pelanggaran");
+    expect(guruMapelHrefs).not.toContain("/guru/konseling");
+
+    // Guru BK murni hanya melihat grup Kesiswaan
+    const guruBkGroups = filterNavGroupsForAccess(GURU_DROPDOWN_GROUPS, {
+      moduleAccess: computeModuleAccess(["GURU_BK"], false),
+    });
+    expect(guruBkGroups.map((g) => g.label)).toEqual(["Kesiswaan"]);
+
+    // Pembina Ekskul murni tidak melihat dropdown Akademik/Kesiswaan
+    const pembinaGroups = filterNavGroupsForAccess(GURU_DROPDOWN_GROUPS, {
+      moduleAccess: computeModuleAccess(["PEMBINA_EKSKUL"], false),
+    });
+    expect(pembinaGroups).toHaveLength(0);
+
+    // Kepala Sekolah tidak melihat Manajemen Akun & Manajemen Data
+    const kepsekGroups = filterNavGroupsForAccess(ADMIN_DROPDOWN_GROUPS, {
+      moduleAccess: computeModuleAccess(["KEPALA_SEKOLAH"], true),
+    });
+    const kepsekHrefs = kepsekGroups.flatMap((g) => g.items.map((i) => i.href));
+    expect(kepsekHrefs).not.toContain("/admin/akun");
+    expect(kepsekHrefs).not.toContain("/admin/manajemen-data");
+    expect(kepsekHrefs).toContain("/admin/riwayat-aktivitas");
+    expect(kepsekHrefs).toContain("/admin/erapor");
+
+    // Staf Perpus & Sarpras tidak melihat grup menu akademik/manajemen Admin
+    const stafGroups = filterNavGroupsForAccess(ADMIN_DROPDOWN_GROUPS, {
+      moduleAccess: computeModuleAccess(["STAF_PERPUS"], false),
+    });
+    expect(stafGroups).toHaveLength(0);
   });
 });

@@ -18,6 +18,7 @@ import {
 import { toast } from "sonner";
 import { getTodayWIB } from "@/lib/utils";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
+import { useModuleAccess } from "@/components/layout/module-access-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -84,6 +85,7 @@ function validateTahunAjaranInput(val: string): string | null {
 }
 
 export default function ManajemenDataPage() {
+  const { access } = useModuleAccess();
   const [exporting, setExporting] = useState(false);
   const [resetting, setResetting] = useState(false);
 
@@ -543,39 +545,41 @@ export default function ManajemenDataPage() {
             </div>
           </div>
 
-          {/* Reset Card (Danger Zone) */}
-          <div className="rounded-2xl border border-rose-200/90 bg-rose-50/30 p-5 shadow-xs space-y-4">
-            <div className="pb-3 border-b border-rose-200">
-              <CardTitle className="flex items-center gap-2 text-sm font-semibold text-rose-900">
-                <ShieldAlert className="h-4 w-4 text-rose-600" />
-                Zona Bahaya: Reset Operasional
-              </CardTitle>
-              <CardDescription className="text-xs text-rose-700/80 mt-0.5">
-                Bersihkan seluruh data transaksi operasional dengan tetap
-                mempertahankan akun & bobot SPK
-              </CardDescription>
-            </div>
-            <div>
-              <div className="rounded-xl border border-rose-200 bg-white/90 p-3.5 mb-4">
-                <div className="flex items-start gap-2.5">
-                  <AlertTriangle className="h-4 w-4 text-rose-600 mt-0.5 shrink-0" />
-                  <p className="text-xs text-rose-800 leading-relaxed">
-                    <strong>Tindakan Permanen:</strong> Pastikan Anda telah
-                    mengunduh berkas Backup Excel di atas sebelum melakukan
-                    reset data sistem.
-                  </p>
-                </div>
+          {/* Reset Card (Danger Zone — khusus SUPERADMIN) */}
+          {access.canResetSystem && (
+            <div className="rounded-2xl border border-rose-200/90 bg-rose-50/30 p-5 shadow-xs space-y-4">
+              <div className="pb-3 border-b border-rose-200">
+                <CardTitle className="flex items-center gap-2 text-sm font-semibold text-rose-900">
+                  <ShieldAlert className="h-4 w-4 text-rose-600" />
+                  Zona Bahaya: Reset Operasional
+                </CardTitle>
+                <CardDescription className="text-xs text-rose-700/80 mt-0.5">
+                  Bersihkan seluruh data transaksi operasional dengan tetap
+                  mempertahankan akun & bobot SPK
+                </CardDescription>
               </div>
-              <Button
-                variant="destructive"
-                className="w-full gap-2"
-                onClick={() => setResetStep(1)}
-              >
-                <Trash2 className="h-4 w-4" />
-                Reset Seluruh Data Operasional
-              </Button>
+              <div>
+                <div className="rounded-xl border border-rose-200 bg-white/90 p-3.5 mb-4">
+                  <div className="flex items-start gap-2.5">
+                    <AlertTriangle className="h-4 w-4 text-rose-600 mt-0.5 shrink-0" />
+                    <p className="text-xs text-rose-800 leading-relaxed">
+                      <strong>Tindakan Permanen:</strong> Pastikan Anda telah
+                      mengunduh berkas Backup Excel di atas sebelum melakukan
+                      reset data sistem.
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  variant="destructive"
+                  className="w-full gap-2"
+                  onClick={() => setResetStep(1)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Reset Seluruh Data Operasional
+                </Button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
 

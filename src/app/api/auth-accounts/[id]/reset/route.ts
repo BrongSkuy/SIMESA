@@ -18,8 +18,9 @@ export async function PUT(
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const { allRoles } = await getUserFullRoles(session.user.id);
-  if (!allRoles.some((r) => r === "SUPERADMIN" || r === "ADMIN")) {
+  const { primaryRole, allRoles } = await getUserFullRoles(session.user.id);
+  const isSuperadmin = allRoles.includes("SUPERADMIN");
+  if (!isSuperadmin && !allRoles.includes("ADMIN")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -29,6 +30,28 @@ export async function PUT(
   const body = parsed.data;
 
   try {
+    const [targetUser] = await db
+      .select({ name: user.name, email: user.email, appRole: user.appRole })
+      .from(user)
+      .where(eq(user.id, id));
+
+    if (!targetUser) {
+      return NextResponse.json({ error: "User tidak ditemukan" }, { status: 404 });
+    }
+
+    if (
+      !isSuperadmin &&
+      String(targetUser.appRole || "").toUpperCase() === "SUPERADMIN"
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Akses ditolak. Hanya Superadmin yang dapat mengatur ulang kata sandi akun Superadmin.",
+        },
+        { status: 403 }
+      );
+    }
+
     const hashedPassword = await hashPassword(String(body.newPassword));
 
     const [updated] = await db
@@ -48,11 +71,6 @@ export async function PUT(
     }
 
     // Catat ke riwayat aktivitas (audit trail)
-    const [targetUser] = await db
-      .select({ name: user.name, email: user.email })
-      .from(user)
-      .where(eq(user.id, id));
-
     const reqHeaders = await headers();
     const ipAddress =
       reqHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ||
@@ -62,7 +80,7 @@ export async function PUT(
     await logActivity({
       userId: session.user.id,
       userName: session.user.name || "Administrator",
-      userRole: (session.user as any).role || (session.user as any).appRole || "admin",
+      userRole: primaryRole.toLowerCase(),
       action: "UPDATE",
       module: "MANAJEMEN_PENGGUNA",
       targetId: id,

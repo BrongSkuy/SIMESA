@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import Image from "next/image";
+import { useModuleAccess } from "@/components/layout/module-access-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -294,6 +295,9 @@ const BOOK_TABS: Array<{
 ];
 
 export function ViolationManagementView({ portal }: ViolationManagementViewProps) {
+  const { access } = useModuleAccess();
+  const canManageViolations = access.canManageViolations;
+  const canManageViolationTypes = access.canManageViolationTypes;
   const [activeTab, setActiveTab] = useState<BookTabKey>("students");
   const [selectedClass, setSelectedClass] = useState("all");
   const [pointSegment, setPointSegment] = useState<"all" | "berpoin" | "sp">("all");
@@ -1242,26 +1246,34 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingRule({ kategori: "Ringan", poinDefault: 10 });
-                  setRulePoinInput("10");
-                  setRuleModalOpen(true);
-                }}
-                className="inline-flex items-center bg-white/[0.08] hover:bg-white/15 active:bg-white/20 border border-white/25 rounded-xl px-4 py-2 text-xs font-semibold text-white backdrop-blur-xs transition-all cursor-pointer"
-              >
-                <Settings className="w-3.5 h-3.5 mr-2 text-blue-200" />
-                Aturan Pelanggaran
-              </button>
-              <button
-                type="button"
-                onClick={() => handleOpenQuickModal(activeStudent?.studentId)}
-                className="inline-flex items-center bg-[#ebb04d] hover:bg-[#f2be63] active:bg-[#d99b38] border border-amber-200/40 rounded-xl px-4 py-2 text-xs font-bold text-slate-950 shadow-sm transition-all cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5 mr-1.5 text-slate-950" />
-                Catat Pelanggaran
-              </button>
+              {canManageViolationTypes && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingRule({ kategori: "Ringan", poinDefault: 10 });
+                    setRulePoinInput("10");
+                    setRuleModalOpen(true);
+                  }}
+                  className="inline-flex items-center bg-white/[0.08] hover:bg-white/15 active:bg-white/20 border border-white/25 rounded-xl px-4 py-2 text-xs font-semibold text-white backdrop-blur-xs transition-all cursor-pointer"
+                >
+                  <Settings className="w-3.5 h-3.5 mr-2 text-blue-200" />
+                  Aturan Pelanggaran
+                </button>
+              )}
+              {canManageViolations ? (
+                <button
+                  type="button"
+                  onClick={() => handleOpenQuickModal(activeStudent?.studentId)}
+                  className="inline-flex items-center bg-[#ebb04d] hover:bg-[#f2be63] active:bg-[#d99b38] border border-amber-200/40 rounded-xl px-4 py-2 text-xs font-bold text-slate-950 shadow-sm transition-all cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5 mr-1.5 text-slate-950" />
+                  Catat Pelanggaran
+                </button>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 bg-white/[0.08] border border-white/15 rounded-xl px-3.5 py-2 text-xs font-medium text-blue-100/90 backdrop-blur-xs">
+                  Mode Pemantauan
+                </span>
+              )}
             </div>
           </div>
 
@@ -2487,18 +2499,20 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                     Dapat disesuaikan sewaktu-waktu sesuai buku tata tertib resmi sekolah
                   </p>
                 </div>
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    setEditingRule({ kategori: "Ringan", poinDefault: 10 });
-                    setRulePoinInput("10");
-                    setRuleModalOpen(true);
-                  }}
-                  className="bg-[#0d1e38] hover:bg-[#162f54] text-white text-xs inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Tambah Aturan Baru</span>
-                </Button>
+                {canManageViolationTypes && (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setEditingRule({ kategori: "Ringan", poinDefault: 10 });
+                      setRulePoinInput("10");
+                      setRuleModalOpen(true);
+                    }}
+                    className="bg-[#0d1e38] hover:bg-[#162f54] text-white text-xs inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Tambah Aturan Baru</span>
+                  </Button>
+                )}
               </div>
 
               <div className="rounded-xl border border-[#e5dcc9] bg-white overflow-hidden">
@@ -2554,29 +2568,33 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                             {t.deskripsiSanksi || "-"}
                           </TableCell>
                           <TableCell className="text-right pr-4 whitespace-nowrap">
-                            <div className="inline-flex items-center gap-1">
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => {
-                                  setEditingRule(t);
-                                  setRulePoinInput(String(t.poinDefault));
-                                  setRuleModalOpen(true);
-                                }}
-                                className="h-7 px-2 text-xs text-blue-600 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer"
-                              >
-                                Edit
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => setConfirmDeleteRule(t)}
-                                className="h-7 px-2 text-xs text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                                title="Hapus Aturan Pelanggaran"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </Button>
-                            </div>
+                            {canManageViolationTypes ? (
+                              <div className="inline-flex items-center gap-1">
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => {
+                                    setEditingRule(t);
+                                    setRulePoinInput(String(t.poinDefault));
+                                    setRuleModalOpen(true);
+                                  }}
+                                  className="h-7 px-2 text-xs text-blue-600 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer"
+                                >
+                                  Edit
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => setConfirmDeleteRule(t)}
+                                  className="h-7 px-2 text-xs text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                  title="Hapus Aturan Pelanggaran"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </Button>
+                              </div>
+                            ) : (
+                              <span className="text-[11px] text-slate-400">Hanya baca</span>
+                            )}
                           </TableCell>
                         </TableRow>
                       ))

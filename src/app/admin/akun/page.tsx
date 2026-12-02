@@ -725,53 +725,60 @@ export default function AdminAkunPage() {
                       </span>
                     </TableCell>
                     <TableCell className="text-right pr-6">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="xs"
-                          className="gap-1 text-slate-700 hover:text-blue-600 hover:bg-blue-50 transition-colors"
-                          onClick={() => openEdit(a)}
-                        >
-                          <Edit className="h-3 w-3" /> Edit
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="xs"
-                          className="gap-1 text-amber-700 hover:text-amber-800 hover:bg-amber-50 transition-colors"
-                          onClick={() => openReset(a)}
-                        >
-                          <KeyRound className="h-3 w-3" /> Reset Sandi
-                        </Button>
-                        {!a.banned ? (
+                      {!isSuperadmin &&
+                      String(a.appRole || "").toUpperCase() === "SUPERADMIN" ? (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-500 border border-slate-200">
+                          Dilindungi (Superadmin)
+                        </span>
+                      ) : (
+                        <div className="flex items-center justify-end gap-1">
                           <Button
                             variant="ghost"
                             size="xs"
-                            disabled={a.isCurrentUser}
-                            title={
-                              a.isCurrentUser
-                                ? "Akun yang sedang digunakan login tidak dapat ditangguhkan"
-                                : "Tangguhkan akses akun"
-                            }
-                            className="gap-1 text-rose-600 hover:text-rose-700 hover:bg-rose-50 transition-colors disabled:opacity-30"
-                            onClick={() =>
-                              setStatusTarget({ account: a, setBanned: true })
-                            }
+                            className="gap-1 text-slate-700 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                            onClick={() => openEdit(a)}
                           >
-                            <Ban className="h-3 w-3" /> Suspend
+                            <Edit className="h-3 w-3" /> Edit
                           </Button>
-                        ) : (
                           <Button
                             variant="ghost"
                             size="xs"
-                            className="gap-1 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 transition-colors"
-                            onClick={() =>
-                              setStatusTarget({ account: a, setBanned: false })
-                            }
+                            className="gap-1 text-amber-700 hover:text-amber-800 hover:bg-amber-50 transition-colors"
+                            onClick={() => openReset(a)}
                           >
-                            <CheckCircle2 className="h-3 w-3" /> Aktifkan
+                            <KeyRound className="h-3 w-3" /> Reset Sandi
                           </Button>
-                        )}
-                      </div>
+                          {!a.banned ? (
+                            <Button
+                              variant="ghost"
+                              size="xs"
+                              disabled={a.isCurrentUser}
+                              title={
+                                a.isCurrentUser
+                                  ? "Akun yang sedang digunakan login tidak dapat ditangguhkan"
+                                  : "Tangguhkan akses akun"
+                              }
+                              className="gap-1 text-rose-600 hover:text-rose-700 hover:bg-rose-50 transition-colors disabled:opacity-30"
+                              onClick={() =>
+                                setStatusTarget({ account: a, setBanned: true })
+                              }
+                            >
+                              <Ban className="h-3 w-3" /> Suspend
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="ghost"
+                              size="xs"
+                              className="gap-1 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 transition-colors"
+                              onClick={() =>
+                                setStatusTarget({ account: a, setBanned: false })
+                              }
+                            >
+                              <CheckCircle2 className="h-3 w-3" /> Aktifkan
+                            </Button>
+                          )}
+                        </div>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))

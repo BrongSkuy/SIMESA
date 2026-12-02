@@ -2,15 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { parseJsonBody, classCreateSchema } from "@/lib/api-validation";
 import { db } from "@/db";
 import { classes, students } from "@/db/schema";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import { eq, sql } from "drizzle-orm";
-import { getPortalForRole } from "@/lib/rbac";
+import { getRequestAuth } from "@/lib/rbac-server";
 
 // GET /api/classes — list all classes
 export async function GET() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -32,9 +30,11 @@ export async function GET() {
 
 // POST /api/classes — create a new class
 export async function POST(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const appRole = (session?.user as Record<string, unknown>)?.appRole as string | undefined;
-  if (!session || getPortalForRole(appRole || "") !== "/admin") {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!authCtx.access.canEditMasterData) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

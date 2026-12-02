@@ -60,12 +60,21 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// POST /api/audit-logs — Mencatat log aktivitas secara manual dari client (misal: aksi cetak atau ekspor)
+// POST /api/audit-logs — Mencatat log aktivitas secara manual (khusus ADMIN / SUPERADMIN)
 export async function POST(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
+    const reqHeaders = await headers();
+    const session = await auth.api.getSession({ headers: reqHeaders });
     if (!session) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { primaryRole, allRoles } = await getUserFullRoles(session.user.id);
+    if (!allRoles.includes("SUPERADMIN") && !allRoles.includes("ADMIN")) {
+      return NextResponse.json(
+        { error: "Akses ditolak. Hanya Admin atau Superadmin yang dapat mencatat log manual." },
+        { status: 403 }
+      );
     }
 
     const parsed = await parseJsonBody(req, auditLogPostSchema);
@@ -74,17 +83,15 @@ export async function POST(req: NextRequest) {
       parsed.data;
 
     // Mendapatkan alamat IP dari headers
-    const reqHeaders = await headers();
     const ipAddress =
       reqHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ||
       reqHeaders.get("x-real-ip") ||
       "127.0.0.1";
 
-    const user = session.user as { id: string; name?: string | null; role?: string | null; appRole?: string | null };
     const logged = await logActivity({
-      userId: user.id,
-      userName: user.name || "Pengguna",
-      userRole: user.appRole || user.role || "guru",
+      userId: session.user.id,
+      userName: session.user.name || "Pengguna",
+      userRole: primaryRole.toLowerCase(),
       action,
       module: auditModule,
       targetId,

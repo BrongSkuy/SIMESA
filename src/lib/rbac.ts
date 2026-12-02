@@ -322,3 +322,230 @@ export function sanitizeAdditionalTeacherRoles(
 
   return result;
 }
+
+/**
+ * Menggabungkan seluruh permission dari daftar peran pengguna (utama + tambahan)
+ */
+export function getPermissionsForRoles(roles: readonly AppRole[]): Permission[] {
+  const permSet = new Set<Permission>();
+  for (const r of roles) {
+    const normalized = String(r || "").toUpperCase() as AppRole;
+    const perms = ROLE_PERMISSIONS[normalized];
+    if (perms) {
+      for (const p of perms) permSet.add(p);
+    }
+  }
+  return Array.from(permSet);
+}
+
+/**
+ * Cek apakah kumpulan peran memiliki permission tertentu
+ */
+export function hasPermission(
+  roles: readonly AppRole[],
+  permission: Permission
+): boolean {
+  if (roles.some((r) => String(r).toUpperCase() === "SUPERADMIN")) return true;
+  return getPermissionsForRoles(roles).includes(permission);
+}
+
+export function hasAnyPermission(
+  roles: readonly AppRole[],
+  permissions: readonly Permission[]
+): boolean {
+  if (roles.some((r) => String(r).toUpperCase() === "SUPERADMIN")) return true;
+  const owned = new Set(getPermissionsForRoles(roles));
+  return permissions.some((p) => owned.has(p));
+}
+
+export function isSuperAdmin(roles: readonly AppRole[]): boolean {
+  return roles.some((r) => String(r).toUpperCase() === "SUPERADMIN");
+}
+
+export function isAdminOrSuperAdmin(roles: readonly AppRole[]): boolean {
+  return roles.some((r) => {
+    const up = String(r).toUpperCase();
+    return up === "SUPERADMIN" || up === "ADMIN";
+  });
+}
+
+/**
+ * Matriks hak akses terpusat untuk seluruh modul SIMESA (digunakan di navigasi,
+ * guard halaman UI, dan endpoint API agar konsisten 100%).
+ */
+export interface ModuleAccessFlags {
+  isSuperAdmin: boolean;
+  isAdmin: boolean;
+  isExecutiveReadOnly: boolean;
+  // Data Master
+  canViewMasterData: boolean;
+  canEditMasterData: boolean;
+  // Mata Pelajaran
+  canViewSubjects: boolean;
+  canEditSubjects: boolean;
+  // Absensi
+  canViewAttendance: boolean;
+  canRecordAttendance: boolean;
+  // Nilai & Rekap
+  canViewGrades: boolean;
+  canManageGrades: boolean;
+  canViewRecap: boolean;
+  // E-Rapor
+  canAccessErapor: boolean;
+  // Konseling BK
+  canViewCounseling: boolean;
+  canManageCounseling: boolean;
+  canViewConfidentialCounseling: boolean;
+  // Buku Poin & Pelanggaran
+  canViewViolations: boolean;
+  canManageViolations: boolean;
+  canManageViolationTypes: boolean;
+  canManageViolationThresholds: boolean;
+  // SPK & Leaderboard
+  canViewSpkConfig: boolean;
+  canEditSpkConfig: boolean;
+  canViewLeaderboard: boolean;
+  canPublishSpk: boolean;
+  // Sistem, Akun, Audit & Dashboard Eksekutif
+  canAccessDataManagement: boolean;
+  canResetSystem: boolean;
+  canManageAccounts: boolean;
+  canCreateAccounts: boolean;
+  canViewAuditLogs: boolean;
+  canViewDashboardStats: boolean;
+}
+
+/**
+ * Hitung matriks hak akses seluruh modul dari daftar peran lengkap user.
+ */
+export function computeModuleAccess(
+  allRoles: readonly AppRole[],
+  canAccessErapor = false
+): ModuleAccessFlags {
+  const normalized = allRoles.map((r) =>
+    String(r || "").toUpperCase() as AppRole
+  );
+  const superAdmin = normalized.includes("SUPERADMIN");
+  const admin = superAdmin || normalized.includes("ADMIN");
+  const hasAnalytics = admin || hasPermission(normalized, "view:analytics");
+  const executiveReadOnly = !admin && hasAnalytics;
+
+  const canRecordAttendance =
+    admin || hasPermission(normalized, "record:attendance_siswa");
+  const canManageGrades =
+    admin || hasPermission(normalized, "manage:academic_grades");
+  const canManageCounseling =
+    admin || hasPermission(normalized, "manage:counseling_bk");
+  const canManageViolations =
+    admin || hasPermission(normalized, "manage:violation_points");
+  const isStudentOrAcademic = normalized.some(
+    (r) =>
+      r === "SISWA" ||
+      r === "GURU" ||
+      r === "WALI_KELAS" ||
+      r === "GURU_PIKET" ||
+      r === "GURU_BK" ||
+      r === "PEMBINA_EKSKUL"
+  );
+
+  return {
+    isSuperAdmin: superAdmin,
+    isAdmin: admin,
+    isExecutiveReadOnly: executiveReadOnly,
+    // Master Data (Siswa, Guru, Kelas)
+    canViewMasterData: admin || hasAnalytics,
+    canEditMasterData: admin || hasPermission(normalized, "manage:master_data"),
+    // Mata Pelajaran
+    canViewSubjects: admin || hasAnalytics || canManageGrades,
+    canEditSubjects: admin || hasPermission(normalized, "manage:master_data"),
+    // Absensi
+    canViewAttendance: admin || hasAnalytics || canRecordAttendance,
+    canRecordAttendance,
+    // Nilai & Rekap
+    canViewGrades: admin || hasAnalytics || canManageGrades,
+    canManageGrades,
+    canViewRecap:
+      admin || hasAnalytics || canManageGrades || canRecordAttendance,
+    // E-Rapor
+    canAccessErapor,
+    // Konseling BK
+    canViewCounseling: admin || hasAnalytics || canManageCounseling,
+    canManageCounseling,
+    canViewConfidentialCounseling: canManageCounseling,
+    // Buku Poin & Pelanggaran
+    canViewViolations: admin || hasAnalytics || canManageViolations,
+    canManageViolations,
+    canManageViolationTypes: admin || normalized.includes("GURU_BK"),
+    canManageViolationThresholds: admin,
+    // SPK & Leaderboard
+    canViewSpkConfig: admin || hasAnalytics,
+    canEditSpkConfig: admin,
+    canViewLeaderboard: admin || hasAnalytics || isStudentOrAcademic,
+    canPublishSpk: admin,
+    // Sistem, Akun, Audit & Dashboard
+    canAccessDataManagement: admin,
+    canResetSystem: superAdmin,
+    canManageAccounts: admin || hasPermission(normalized, "manage:users"),
+    canCreateAccounts: superAdmin,
+    canViewAuditLogs: admin || hasAnalytics,
+    canViewDashboardStats: admin || hasAnalytics,
+  };
+}
+
+/**
+ * Evaluasi apakah suatu path menu (/admin/* atau /guru/*) boleh tampil
+ * di navigasi berdasarkan ModuleAccessFlags.
+ */
+export function canAccessNavHref(
+  href: string,
+  access: ModuleAccessFlags
+): boolean {
+  switch (href) {
+    case "/admin":
+    case "/guru":
+    case "/siswa":
+    case "/admin/profil":
+    case "/guru/profil":
+    case "/siswa/profil":
+      return true;
+    case "/admin/siswa":
+    case "/admin/guru":
+    case "/admin/kelas":
+      return access.canViewMasterData;
+    case "/admin/mapel":
+    case "/guru/mapel":
+      return access.canViewSubjects;
+    case "/admin/absensi":
+    case "/guru/absensi":
+      return access.canViewAttendance;
+    case "/admin/nilai":
+    case "/admin/nilai-saya":
+    case "/guru/nilai":
+      return access.canViewGrades;
+    case "/admin/rekap":
+    case "/guru/rekap":
+      return access.canViewRecap;
+    case "/admin/erapor":
+    case "/guru/erapor":
+      return access.canAccessErapor;
+    case "/admin/konseling":
+    case "/guru/konseling":
+      return access.canViewCounseling;
+    case "/admin/pelanggaran":
+    case "/guru/pelanggaran":
+      return access.canViewViolations;
+    case "/admin/spk":
+      return access.canViewSpkConfig;
+    case "/admin/leaderboard":
+    case "/guru/leaderboard":
+      return access.canViewLeaderboard;
+    case "/admin/manajemen-data":
+      return access.canAccessDataManagement;
+    case "/admin/akun":
+      return access.canManageAccounts;
+    case "/admin/riwayat-aktivitas":
+      return access.canViewAuditLogs;
+    default:
+      return true;
+  }
+}

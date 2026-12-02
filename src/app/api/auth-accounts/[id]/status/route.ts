@@ -19,8 +19,9 @@ export async function PUT(
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const { allRoles } = await getUserFullRoles(session.user.id);
-  if (!allRoles.some((r) => r === "SUPERADMIN" || r === "ADMIN")) {
+  const { primaryRole, allRoles } = await getUserFullRoles(session.user.id);
+  const isSuperadmin = allRoles.includes("SUPERADMIN");
+  if (!isSuperadmin && !allRoles.includes("ADMIN")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -36,6 +37,28 @@ export async function PUT(
       return NextResponse.json(
         { error: "Tidak dapat menangguhkan akun Anda sendiri yang sedang digunakan login." },
         { status: 400 }
+      );
+    }
+
+    const [targetUser] = await db
+      .select({ id: user.id, appRole: user.appRole })
+      .from(user)
+      .where(eq(user.id, id));
+
+    if (!targetUser) {
+      return NextResponse.json({ error: "User tidak ditemukan" }, { status: 404 });
+    }
+
+    if (
+      !isSuperadmin &&
+      String(targetUser.appRole || "").toUpperCase() === "SUPERADMIN"
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Akses ditolak. Hanya Superadmin yang dapat mengubah status akun Superadmin.",
+        },
+        { status: 403 }
       );
     }
 
@@ -90,7 +113,7 @@ export async function PUT(
       await logActivity({
         userId: session.user.id,
         userName: session.user.name || "Administrator",
-        userRole: (session.user as any).role || (session.user as any).appRole || "admin",
+        userRole: primaryRole.toLowerCase(),
         action: "UPDATE",
         module: "MANAJEMEN_PENGGUNA",
         targetId: id,

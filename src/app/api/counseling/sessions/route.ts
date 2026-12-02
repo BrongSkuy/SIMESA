@@ -1,8 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { headers } from "next/headers";
-import { auth } from "@/lib/auth";
-import { getPortalForRole } from "@/lib/rbac";
-import { getUserFullRoles } from "@/lib/rbac-server";
+import { getRequestAuth } from "@/lib/rbac-server";
 import { db } from "@/db";
 import { students } from "@/db/schema";
 import { eq, or } from "drizzle-orm";
@@ -19,9 +16,16 @@ import {
 // GET /api/counseling/sessions — Mengambil daftar riwayat sesi konseling
 export async function GET(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (!authCtx.access.canViewCounseling) {
+      return NextResponse.json(
+        { error: "Akses ditolak. Riwayat konseling hanya untuk Guru BK dan manajemen." },
+        { status: 403 }
+      );
     }
 
     const { searchParams } = new URL(req.url);
@@ -31,19 +35,13 @@ export async function GET(req: NextRequest) {
     const kelas = searchParams.get("kelas") || undefined;
     const studentId = searchParams.get("studentId") || undefined;
 
-    // Akses catatan rahasia hanya untuk Superadmin, Admin, Kepala Sekolah, dan Guru BK (termasuk multi-role dewan guru)
-    const { allRoles } = await getUserFullRoles(session.user.id);
-    const canViewConfidential = allRoles.some((r) =>
-      ["SUPERADMIN", "ADMIN", "KEPALA_SEKOLAH", "GURU_BK"].includes(r)
-    );
-
     const sessions = await getCounselingSessions({
       search,
       kategori,
       statusKasus,
       kelas,
       studentId,
-      canViewConfidential,
+      canViewConfidential: authCtx.access.canViewCounseling,
     });
 
     return NextResponse.json(sessions);
@@ -59,10 +57,11 @@ export async function GET(req: NextRequest) {
 // POST /api/counseling/sessions — Mencatat sesi konseling baru
 export async function POST(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const { session, primaryRole, allRoles, access, reqHeaders } = authCtx;
 
     const parsed = await parseJsonBody(req, counselingSessionCreateSchema);
     if (!parsed.success) return parsed.response;
@@ -83,13 +82,19 @@ export async function POST(req: NextRequest) {
       createDispensation,
     } = parsed.data;
 
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
     const username = (session.user as Record<string, unknown>)?.username as string | undefined;
-    const portal = getPortalForRole(appRole || "");
-    const isStaff = portal === "/admin" || portal === "/guru";
+    const isCounselor = access.canManageCounseling;
+    const isStudent = !isCounselor && allRoles.includes("SISWA");
+
+    if (!isCounselor && !isStudent) {
+      return NextResponse.json(
+        { error: "Akses ditolak. Hanya Guru BK atau Administrator yang dapat mencatat sesi konseling." },
+        { status: 403 }
+      );
+    }
 
     let resolvedStudentId = studentId;
-    if (!isStaff) {
+    if (isStudent) {
       const conditions = [eq(students.userId, session.user.id)];
       if (username) conditions.push(eq(students.nis, username));
       const [ownStudent] = await db
@@ -104,7 +109,7 @@ export async function POST(req: NextRequest) {
       resolvedStudentId = ownStudent.id;
     }
 
-    const counselorId = isStaff
+    const counselorId = isCounselor
       ? counselorNameCustom || session.user.name || "Guru BK"
       : "Guru BK Sekolah";
 
@@ -115,14 +120,14 @@ export async function POST(req: NextRequest) {
       waktuMulai,
       waktuSelesai,
       kategori,
-      jenisLayanan: isStaff ? jenisLayanan : "Konseling Perorangan",
-      tingkatKerahasiaan: isStaff ? tingkatKerahasiaan : "Umum",
+      jenisLayanan: isCounselor ? jenisLayanan : "Konseling Perorangan",
+      tingkatKerahasiaan: isCounselor ? tingkatKerahasiaan : "Umum",
       pokokMasalah,
-      pendekatanKonseling: isStaff ? pendekatanKonseling : undefined,
-      hasilKonseling: isStaff ? hasilKonseling : undefined,
-      tindakLanjut: isStaff ? tindakLanjut : undefined,
-      statusKasus: isStaff ? statusKasus : "Dalam Pemantauan",
-      createDispensation: isStaff ? Boolean(createDispensation) : false,
+      pendekatanKonseling: isCounselor ? pendekatanKonseling : undefined,
+      hasilKonseling: isCounselor ? hasilKonseling : undefined,
+      tindakLanjut: isCounselor ? tindakLanjut : undefined,
+      statusKasus: isCounselor ? statusKasus : "Dalam Pemantauan",
+      createDispensation: isCounselor ? Boolean(createDispensation) : false,
     });
 
     // Catat ke riwayat aktivitas (audit trail)
@@ -132,7 +137,7 @@ export async function POST(req: NextRequest) {
       .where(eq(students.id, resolvedStudentId))
       .limit(1);
 
-    const reqHeaders = await headers();
+    const appRole = primaryRole.toLowerCase();
     const ipAddress =
       reqHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ||
       reqHeaders.get("x-real-ip") ||
@@ -146,7 +151,7 @@ export async function POST(req: NextRequest) {
       module: "KONSELING_BK",
       targetId: resolvedStudentId,
       targetName: targetStudent?.namaLengkap || "Siswa",
-      description: `Mencatat sesi konseling ${isStaff ? jenisLayanan : "Konseling Perorangan"} (${kategori}) untuk siswa ${targetStudent?.namaLengkap || "Siswa"}`,
+      description: `Mencatat sesi konseling ${isCounselor ? jenisLayanan : "Konseling Perorangan"} (${kategori}) untuk siswa ${targetStudent?.namaLengkap || "Siswa"}`,
       details: {
         sessionId: result.session?.id,
         kategori,

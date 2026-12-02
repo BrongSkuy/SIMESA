@@ -14,9 +14,13 @@ import {
   Trophy,
   AlertCircle,
   RefreshCw,
+  ShieldAlert,
+  HeartHandshake,
+  BookMarked,
 } from "lucide-react";
 import { StatCard } from "@/components/shared/stat-card";
 import { PageHeader } from "@/components/shared/page-header";
+import { useModuleAccess } from "@/components/layout/module-access-context";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 
@@ -37,6 +41,7 @@ interface DashboardData {
 }
 
 export default function GuruDashboard() {
+  const { access } = useModuleAccess();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -308,65 +313,137 @@ export default function GuruDashboard() {
               </p>
             </div>
             <div className="space-y-2">
-              <Link
-                href="/guru/absensi"
-                className="flex items-center justify-between p-3 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-100 transition-all"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 transition-colors">
-                    <ClipboardCheck className="h-4 w-4" />
+              {access.canViewAttendance && (
+                <Link
+                  href="/guru/absensi"
+                  className="flex items-center justify-between p-3 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-100 transition-all"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 transition-colors">
+                      <ClipboardCheck className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-slate-800 transition-colors">
+                        Presensi Siswa
+                      </p>
+                      <p className="text-xs text-slate-500 mt-0.5 transition-colors">
+                        Input &amp; impor absensi Excel
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-xs font-semibold text-slate-800 transition-colors">
-                      Presensi Per Mapel
-                    </p>
-                    <p className="text-xs text-slate-500 mt-0.5 transition-colors">
-                      Input & impor absensi Excel
-                    </p>
-                  </div>
-                </div>
-                <ArrowRight className="h-4 w-4 text-slate-400 transition-colors" />
-              </Link>
+                  <ArrowRight className="h-4 w-4 text-slate-400 transition-colors" />
+                </Link>
+              )}
 
-              <Link
-                href="/guru/nilai"
-                className="flex items-center justify-between p-3 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-100 transition-all"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 transition-colors">
-                    <PenLine className="h-4 w-4" />
+              {access.canViewGrades && (
+                <Link
+                  href="/guru/nilai"
+                  className="flex items-center justify-between p-3 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-100 transition-all"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 transition-colors">
+                      <PenLine className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-slate-800 transition-colors">
+                        Input Nilai Penilaian
+                      </p>
+                      <p className="text-xs text-slate-500 mt-0.5 transition-colors">
+                        Tugas, UTS, UAS, dan aspek sikap
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-xs font-semibold text-slate-800 transition-colors">
-                      Input Nilai Penilaian
-                    </p>
-                    <p className="text-xs text-slate-500 mt-0.5 transition-colors">
-                      Tugas, UTS, UAS, dan aspek sikap
-                    </p>
-                  </div>
-                </div>
-                <ArrowRight className="h-4 w-4 text-slate-400 transition-colors" />
-              </Link>
+                  <ArrowRight className="h-4 w-4 text-slate-400 transition-colors" />
+                </Link>
+              )}
 
-              <Link
-                href="/guru/leaderboard"
-                className="flex items-center justify-between p-3 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-100 transition-all"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 transition-colors">
-                    <Trophy className="h-4 w-4" />
+              {access.canAccessErapor && (
+                <Link
+                  href="/guru/erapor"
+                  className="flex items-center justify-between p-3 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-100 transition-all"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 transition-colors">
+                      <BookMarked className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-slate-800 transition-colors">
+                        E-Rapor Kelas Binaan
+                      </p>
+                      <p className="text-xs text-slate-500 mt-0.5 transition-colors">
+                        Catatan wali kelas &amp; penerbitan rapor
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-xs font-semibold text-slate-800 transition-colors">
-                      Peringkat Siswa
-                    </p>
-                    <p className="text-xs text-slate-500 mt-0.5 transition-colors">
-                      Hasil pemeringkatan siswa berprestasi
-                    </p>
+                  <ArrowRight className="h-4 w-4 text-slate-400 transition-colors" />
+                </Link>
+              )}
+
+              {access.canViewViolations && (
+                <Link
+                  href="/guru/pelanggaran"
+                  className="flex items-center justify-between p-3 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-100 transition-all"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 transition-colors">
+                      <ShieldAlert className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-slate-800 transition-colors">
+                        Buku Poin &amp; Pelanggaran
+                      </p>
+                      <p className="text-xs text-slate-500 mt-0.5 transition-colors">
+                        Pencatatan tata tertib &amp; surat peringatan
+                      </p>
+                    </div>
                   </div>
-                </div>
-                <ArrowRight className="h-4 w-4 text-slate-400 transition-colors" />
-              </Link>
+                  <ArrowRight className="h-4 w-4 text-slate-400 transition-colors" />
+                </Link>
+              )}
+
+              {access.canViewCounseling && (
+                <Link
+                  href="/guru/konseling"
+                  className="flex items-center justify-between p-3 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-100 transition-all"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-teal-50 text-teal-700 border border-teal-200 transition-colors">
+                      <HeartHandshake className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-slate-800 transition-colors">
+                        Bimbingan Konseling
+                      </p>
+                      <p className="text-xs text-slate-500 mt-0.5 transition-colors">
+                        Sesi konseling, pantauan, &amp; dispensasi
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowRight className="h-4 w-4 text-slate-400 transition-colors" />
+                </Link>
+              )}
+
+              {access.canViewLeaderboard && (
+                <Link
+                  href="/guru/leaderboard"
+                  className="flex items-center justify-between p-3 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-100 transition-all"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 transition-colors">
+                      <Trophy className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-slate-800 transition-colors">
+                        Peringkat Siswa
+                      </p>
+                      <p className="text-xs text-slate-500 mt-0.5 transition-colors">
+                        Hasil pemeringkatan siswa berprestasi
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowRight className="h-4 w-4 text-slate-400 transition-colors" />
+                </Link>
+              )}
             </div>
           </div>
         </div>

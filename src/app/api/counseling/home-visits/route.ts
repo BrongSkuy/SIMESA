@@ -1,12 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { headers } from "next/headers";
 import { db } from "@/db";
 import { homeVisitLetters, students, classes } from "@/db/schema";
-import { auth } from "@/lib/auth";
 import { eq, desc } from "drizzle-orm";
 import { ensureKesiswaanLettersTables } from "@/lib/letters-db";
 import { logActivity } from "@/lib/audit-server";
-import { getPortalForRole } from "@/lib/rbac";
+import { getRequestAuth } from "@/lib/rbac-server";
 import { getLocalIsoDate } from "@/lib/counseling";
 import {
   parseJsonBody,
@@ -17,13 +15,11 @@ import {
 // GET /api/counseling/home-visits — Ambil daftar Laporan Kunjungan Rumah (Home Visit)
 export async function GET(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-    const portal = getPortalForRole(appRole || "");
-    if (portal !== "/admin" && portal !== "/guru") {
+    if (!authCtx.access.canViewCounseling && !authCtx.access.canViewViolations) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -106,15 +102,15 @@ export async function GET(req: NextRequest) {
 // POST /api/counseling/home-visits — Buat jadwal / blangko / laporan Kunjungan Rumah
 export async function POST(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-    const portal = getPortalForRole(appRole || "");
-    if (portal !== "/admin" && portal !== "/guru") {
+    if (!authCtx.access.canManageCounseling && !authCtx.access.canManageViolations) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+    const { session, primaryRole } = authCtx;
+    const appRole = primaryRole.toLowerCase();
 
     await ensureKesiswaanLettersTables();
 
@@ -223,15 +219,15 @@ export async function POST(req: NextRequest) {
 // PATCH /api/counseling/home-visits — Perbarui hasil wawancara, kesimpulan, atau status kunjungan
 export async function PATCH(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-    const portal = getPortalForRole(appRole || "");
-    if (portal !== "/admin" && portal !== "/guru") {
+    if (!authCtx.access.canManageCounseling && !authCtx.access.canManageViolations) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+    const { session, primaryRole } = authCtx;
+    const appRole = primaryRole.toLowerCase();
 
     await ensureKesiswaanLettersTables();
 
@@ -311,15 +307,15 @@ export async function PATCH(req: NextRequest) {
 // DELETE /api/counseling/home-visits?id=... — Hapus laporan kunjungan rumah
 export async function DELETE(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-    const portal = getPortalForRole(appRole || "");
-    if (portal !== "/admin" && portal !== "/guru") {
+    if (!authCtx.access.canManageCounseling && !authCtx.access.canManageViolations) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+    const { session, primaryRole } = authCtx;
+    const appRole = primaryRole.toLowerCase();
 
     await ensureKesiswaanLettersTables();
 

@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { students, teachers, attendance, spkScores, spkCriteria, classes, subjects, spkGradingCategories, academicYears } from "@/db/schema";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import {
   buildStyledWorkbookBuffer,
   attendanceStatusCellStyle,
@@ -15,14 +13,19 @@ import {
 } from "@/lib/excel-styled";
 import { calculateSPK } from "@/lib/spk";
 import { getTodayWIB } from "@/lib/utils";
-import { getPortalForRole } from "@/lib/rbac";
+import { getRequestAuth } from "@/lib/rbac-server";
 
 // GET /api/system/export-all — Export all operational data as a multi-sheet Excel file
 export async function GET() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const appRole = (session?.user as Record<string, unknown>)?.appRole as string | undefined;
-  if (!session || getPortalForRole(appRole || "") !== "/admin") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!authCtx.access.canAccessDataManagement) {
+    return NextResponse.json(
+      { error: "Akses ditolak. Ekspor penuh hanya untuk Admin dan Superadmin." },
+      { status: 403 }
+    );
   }
 
   try {

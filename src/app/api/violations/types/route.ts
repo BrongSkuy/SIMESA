@@ -1,19 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { headers } from "next/headers";
 import { db } from "@/db";
 import { violationTypes, studentViolations } from "@/db/schema";
-import { auth } from "@/lib/auth";
 import { eq, asc, count } from "drizzle-orm";
 import { THRESHOLDS_CONFIG_CODE } from "@/lib/violations";
-import { getPortalForRole } from "@/lib/rbac";
+import { getRequestAuth } from "@/lib/rbac-server";
 import { logActivity } from "@/lib/audit-server";
 import { parseJsonBody, violationTypePostSchema } from "@/lib/api-validation";
 
 // GET /api/violations/types — Ambil katalog jenis pelanggaran
 export async function GET() {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -36,15 +34,18 @@ export async function GET() {
 // POST /api/violations/types — Tambah atau perbarui jenis pelanggaran (konfigurasi master)
 export async function POST(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-    const portal = getPortalForRole(appRole || "");
-    if (portal !== "/admin" && portal !== "/guru") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!authCtx.access.canManageViolationTypes) {
+      return NextResponse.json(
+        { error: "Akses ditolak. Hanya Admin, Superadmin, atau Guru BK yang dapat mengelola katalog aturan pelanggaran." },
+        { status: 403 }
+      );
     }
+    const { session, primaryRole } = authCtx;
+    const appRole = primaryRole.toLowerCase();
 
     const parsed = await parseJsonBody(req, violationTypePostSchema);
     if (!parsed.success) return parsed.response;
@@ -189,15 +190,18 @@ export async function POST(req: NextRequest) {
 // DELETE /api/violations/types?id=... — Hapus aturan pelanggaran dari katalog
 export async function DELETE(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-    const portal = getPortalForRole(appRole || "");
-    if (portal !== "/admin" && portal !== "/guru") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!authCtx.access.canManageViolationTypes) {
+      return NextResponse.json(
+        { error: "Akses ditolak. Hanya Admin, Superadmin, atau Guru BK yang dapat menghapus aturan pelanggaran." },
+        { status: 403 }
+      );
     }
+    const { session, primaryRole } = authCtx;
+    const appRole = primaryRole.toLowerCase();
 
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id")?.trim();

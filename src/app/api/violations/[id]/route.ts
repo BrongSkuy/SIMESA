@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { headers } from "next/headers";
 import { db } from "@/db";
 import { studentViolations, students } from "@/db/schema";
-import { auth } from "@/lib/auth";
 import { eq } from "drizzle-orm";
-import { getPortalForRole } from "@/lib/rbac";
+import { getRequestAuth } from "@/lib/rbac-server";
 import { logActivity } from "@/lib/audit-server";
 import { parseJsonBody, violationPatchSchema } from "@/lib/api-validation";
 
@@ -17,15 +15,15 @@ interface Params {
 // PATCH /api/violations/[id] — Update status / tindak lanjut pembinaan
 export async function PATCH(req: NextRequest, { params }: Params) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-    const portal = getPortalForRole(appRole || "");
-    if (portal !== "/admin" && portal !== "/guru") {
+    if (!authCtx.access.canManageViolations) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+    const { session, primaryRole } = authCtx;
+    const appRole = primaryRole.toLowerCase();
 
     const { id } = await params;
     const parsed = await parseJsonBody(req, violationPatchSchema);
@@ -112,17 +110,17 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 }
 
 // DELETE /api/violations/[id] — Hapus / batalkan catatan pelanggaran
-export async function DELETE(req: NextRequest, { params }: Params) {
+export async function DELETE(_req: NextRequest, { params }: Params) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-    const portal = getPortalForRole(appRole || "");
-    if (portal !== "/admin" && portal !== "/guru") {
+    if (!authCtx.access.canManageViolations) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+    const { session, primaryRole } = authCtx;
+    const appRole = primaryRole.toLowerCase();
 
     const { id } = await params;
 

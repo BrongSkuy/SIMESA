@@ -1,30 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
-import { headers } from "next/headers";
-import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { students } from "@/db/schema";
 import { eq, or } from "drizzle-orm";
-import { getPortalForRole } from "@/lib/rbac";
-import { getUserFullRoles } from "@/lib/rbac-server";
+import { getRequestAuth } from "@/lib/rbac-server";
 import { getStudentCounselingProfile } from "@/lib/counseling-server";
 
 // GET /api/counseling/student/[id] — Mengambil profil pembinaan konseling terpadu per siswa
 export async function GET(
-  req: NextRequest,
+  _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const { session, access } = authCtx;
 
     const { id } = await params;
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
     const username = (session.user as Record<string, unknown>)?.username as string | undefined;
-    const portal = getPortalForRole(appRole || "");
 
-    if (id !== "me" && portal !== "/admin" && portal !== "/guru") {
+    if (id !== "me" && !access.canViewCounseling) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -49,13 +45,7 @@ export async function GET(
       targetStudentId = student.id;
     }
 
-    // Akses catatan rahasia hanya untuk Superadmin, Admin, Kepala Sekolah, dan Guru BK (termasuk multi-role dewan guru)
-    const { allRoles } = await getUserFullRoles(session.user.id);
-    const canViewConfidential =
-      id !== "me" &&
-      allRoles.some((r) =>
-        ["SUPERADMIN", "ADMIN", "KEPALA_SEKOLAH", "GURU_BK"].includes(r)
-      );
+    const canViewConfidential = id !== "me" && access.canViewCounseling;
 
     const profile = await getStudentCounselingProfile(targetStudentId, canViewConfidential);
     if (!profile) {

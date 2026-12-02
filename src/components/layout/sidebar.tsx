@@ -7,7 +7,13 @@ import { LayoutDashboard, Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { UserRole } from "@/lib/mock-data";
-import { getPortalForRole, ROLE_CONFIGS, type AppRole } from "@/lib/rbac";
+import {
+  getPortalForRole,
+  ROLE_CONFIGS,
+  computeModuleAccess,
+  type AppRole,
+  type ModuleAccessFlags,
+} from "@/lib/rbac";
 import {
   ADMIN_DROPDOWN_GROUPS,
   GURU_DROPDOWN_GROUPS,
@@ -20,24 +26,34 @@ interface SidebarProps {
   collapsed?: boolean;
   onToggle: () => void;
   canAccessErapor?: boolean;
+  moduleAccess?: ModuleAccessFlags;
 }
 
-export function Sidebar({ role, onToggle, canAccessErapor }: SidebarProps) {
+export function Sidebar({
+  role,
+  onToggle,
+  canAccessErapor,
+  moduleAccess,
+}: SidebarProps) {
   const pathname = usePathname();
   const currentPortal = getPortalForRole(role);
   const homeHref = currentPortal;
   const roleConfig = ROLE_CONFIGS[role as AppRole];
 
+  const primaryAppRole = String(role || "SISWA").toUpperCase() as AppRole;
   const resolvedCanAccessErapor =
     canAccessErapor ??
     ["SUPERADMIN", "ADMIN", "KEPALA_SEKOLAH", "WALI_KELAS"].includes(
-      String(role || "").toUpperCase()
+      primaryAppRole
     );
+  const resolvedModuleAccess =
+    moduleAccess ??
+    computeModuleAccess([primaryAppRole], resolvedCanAccessErapor);
   const visibleAdminGroups = filterNavGroupsForAccess(ADMIN_DROPDOWN_GROUPS, {
-    canAccessErapor: resolvedCanAccessErapor,
+    moduleAccess: resolvedModuleAccess,
   });
   const visibleGuruGroups = filterNavGroupsForAccess(GURU_DROPDOWN_GROUPS, {
-    canAccessErapor: resolvedCanAccessErapor,
+    moduleAccess: resolvedModuleAccess,
   });
 
   const isRouteActive = (href: string) => {
@@ -185,28 +201,30 @@ export function Sidebar({ role, onToggle, canAccessErapor }: SidebarProps) {
                 </div>
               ))}
 
-              <div>
-                <Link
-                  href="/guru/leaderboard"
-                  onClick={onToggle}
-                  className={cn(
-                    "flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs transition-colors",
-                    pathname === "/guru/leaderboard"
-                      ? activeLinkClass
-                      : inactiveLinkClass
-                  )}
-                >
-                  <Trophy
+              {resolvedModuleAccess.canViewLeaderboard && (
+                <div>
+                  <Link
+                    href="/guru/leaderboard"
+                    onClick={onToggle}
                     className={cn(
-                      "w-4 h-4",
+                      "flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs transition-colors",
                       pathname === "/guru/leaderboard"
-                        ? "text-amber-300"
-                        : "text-slate-400"
+                        ? activeLinkClass
+                        : inactiveLinkClass
                     )}
-                  />
-                  Leaderboard
-                </Link>
-              </div>
+                  >
+                    <Trophy
+                      className={cn(
+                        "w-4 h-4",
+                        pathname === "/guru/leaderboard"
+                          ? "text-amber-300"
+                          : "text-slate-400"
+                      )}
+                    />
+                    Leaderboard
+                  </Link>
+                </div>
+              )}
             </>
           ) : (
             <>

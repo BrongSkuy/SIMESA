@@ -8,18 +8,18 @@ import {
   spkGradingCategories,
 } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
-import { getPortalForRole } from "@/lib/rbac";
+import { getRequestAuth } from "@/lib/rbac-server";
 
 // PUT /api/subjects/[id] — update subject and cascade rename across attendance & scores
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const appRole = (session?.user as Record<string, unknown>)?.appRole as string | undefined;
-  if (!session || getPortalForRole(appRole || "") !== "/admin") {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!authCtx.access.canEditSubjects) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -112,9 +112,11 @@ export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const appRole = (session?.user as Record<string, unknown>)?.appRole as string | undefined;
-  if (!session || getPortalForRole(appRole || "") !== "/admin") {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!authCtx.access.canEditSubjects) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

@@ -14,16 +14,19 @@ import {
 } from "@/db/schema";
 import { user, session as sessionTable, account } from "@/db/auth-schema";
 import { inArray } from "drizzle-orm";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
-import { getPortalForRole } from "@/lib/rbac";
+import { getRequestAuth } from "@/lib/rbac-server";
 
-// POST /api/system/reset — Reset (delete) all operational data
+// POST /api/system/reset — Reset (delete) all operational data (khusus SUPERADMIN)
 export async function POST() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const appRole = (session?.user as Record<string, unknown>)?.appRole as string | undefined;
-  if (!session || getPortalForRole(appRole || "") !== "/admin") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!authCtx.access.canResetSystem) {
+    return NextResponse.json(
+      { error: "Akses ditolak. Reset database hanya dapat dilakukan oleh Superadmin." },
+      { status: 403 }
+    );
   }
 
   try {

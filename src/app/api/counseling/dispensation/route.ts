@@ -1,6 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { headers } from "next/headers";
-import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { students } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -11,7 +9,7 @@ import {
   deleteDispensationLetter,
 } from "@/lib/counseling-server";
 import { logActivity } from "@/lib/audit-server";
-import { getPortalForRole } from "@/lib/rbac";
+import { getRequestAuth } from "@/lib/rbac-server";
 import { getLocalIsoDate } from "@/lib/counseling";
 import {
   parseJsonBody,
@@ -22,13 +20,11 @@ import {
 // GET /api/counseling/dispensation — Mengambil daftar surat dispensasi kelas
 export async function GET(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-    const portal = getPortalForRole(appRole || "");
-    if (portal !== "/admin" && portal !== "/guru") {
+    if (!authCtx.access.canViewCounseling) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -58,16 +54,15 @@ export async function GET(req: NextRequest) {
 // POST /api/counseling/dispensation — Menerbitkan surat dispensasi kelas baru
 export async function POST(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-    const portal = getPortalForRole(appRole || "");
-    if (portal !== "/admin" && portal !== "/guru") {
+    if (!authCtx.access.canManageCounseling) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+    const { session, primaryRole } = authCtx;
+    const appRole = primaryRole.toLowerCase();
 
     const parsed = await parseJsonBody(req, dispensationCreateSchema);
     if (!parsed.success) return parsed.response;
@@ -132,16 +127,15 @@ export async function POST(req: NextRequest) {
 // PATCH /api/counseling/dispensation — Memperbarui status surat dispensasi
 export async function PATCH(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-    const portal = getPortalForRole(appRole || "");
-    if (portal !== "/admin" && portal !== "/guru") {
+    if (!authCtx.access.canManageCounseling) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+    const { session, primaryRole } = authCtx;
+    const appRole = primaryRole.toLowerCase();
 
     const parsed = await parseJsonBody(req, dispensationPatchSchema);
     if (!parsed.success) return parsed.response;
@@ -184,15 +178,15 @@ export async function PATCH(req: NextRequest) {
 // DELETE /api/counseling/dispensation?id=... — Menghapus surat dispensasi kelas
 export async function DELETE(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-    const portal = getPortalForRole(appRole || "");
-    if (portal !== "/admin" && portal !== "/guru") {
+    if (!authCtx.access.canManageCounseling) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+    const { session, primaryRole } = authCtx;
+    const appRole = primaryRole.toLowerCase();
 
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id")?.trim();

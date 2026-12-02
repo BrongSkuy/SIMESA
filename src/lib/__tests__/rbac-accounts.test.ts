@@ -7,6 +7,8 @@ import {
   isTeacherCategoryRole,
   parseRoleMetadata,
   sanitizeAdditionalTeacherRoles,
+  computeModuleAccess,
+  canAccessNavHref,
 } from "../rbac";
 
 describe("Manajemen Akun & Multi-Role RBAC Helpers", () => {
@@ -102,5 +104,107 @@ describe("Manajemen Akun & Multi-Role RBAC Helpers", () => {
       { role: "WALI_KELAS", metadata: null },
       { role: "PEMBINA_EKSKUL", metadata: null },
     ]);
+  });
+});
+
+describe("Matriks Hak Akses Modul Terpusat (computeModuleAccess & canAccessNavHref)", () => {
+  it("memberikan akses penuh termasuk reset sistem hanya untuk SUPERADMIN, sedangkan ADMIN tanpa reset sistem", () => {
+    const sa = computeModuleAccess(["SUPERADMIN"], true);
+    expect(sa.canResetSystem).toBe(true);
+    expect(sa.canCreateAccounts).toBe(true);
+    expect(sa.canAccessDataManagement).toBe(true);
+    expect(sa.canManageAccounts).toBe(true);
+    expect(sa.canPublishSpk).toBe(true);
+
+    const admin = computeModuleAccess(["ADMIN"], true);
+    expect(admin.canResetSystem).toBe(false);
+    expect(admin.canCreateAccounts).toBe(false);
+    expect(admin.canAccessDataManagement).toBe(true);
+    expect(admin.canManageAccounts).toBe(true);
+    expect(admin.canEditMasterData).toBe(true);
+    expect(admin.canPublishSpk).toBe(true);
+  });
+
+  it("membatasi KEPALA_SEKOLAH pada mode pemantauan (hanya baca) dan memblokir manajemen akun & data sistem", () => {
+    const ks = computeModuleAccess(["KEPALA_SEKOLAH"], true);
+    expect(ks.isExecutiveReadOnly).toBe(true);
+    expect(ks.canViewMasterData).toBe(true);
+    expect(ks.canEditMasterData).toBe(false);
+    expect(ks.canViewCounseling).toBe(true);
+    expect(ks.canManageCounseling).toBe(false);
+    expect(ks.canViewViolations).toBe(true);
+    expect(ks.canManageViolations).toBe(false);
+    expect(ks.canViewSpkConfig).toBe(true);
+    expect(ks.canEditSpkConfig).toBe(false);
+    expect(ks.canPublishSpk).toBe(false);
+    expect(ks.canManageAccounts).toBe(false);
+    expect(ks.canAccessDataManagement).toBe(false);
+    expect(ks.canResetSystem).toBe(false);
+    expect(canAccessNavHref("/admin/akun", ks)).toBe(false);
+    expect(canAccessNavHref("/admin/manajemen-data", ks)).toBe(false);
+    expect(canAccessNavHref("/admin/riwayat-aktivitas", ks)).toBe(true);
+  });
+
+  it("mengisolasi STAF_PERPUS dan STAF_SARPRAS dari seluruh modul akademik, kesiswaan, SPK, dan akun", () => {
+    for (const role of ["STAF_PERPUS", "STAF_SARPRAS"] as const) {
+      const access = computeModuleAccess([role], false);
+      expect(access.canViewMasterData).toBe(false);
+      expect(access.canEditMasterData).toBe(false);
+      expect(access.canViewAttendance).toBe(false);
+      expect(access.canViewGrades).toBe(false);
+      expect(access.canViewCounseling).toBe(false);
+      expect(access.canViewViolations).toBe(false);
+      expect(access.canViewLeaderboard).toBe(false);
+      expect(access.canManageAccounts).toBe(false);
+      expect(access.canAccessDataManagement).toBe(false);
+      expect(access.canViewDashboardStats).toBe(false);
+      expect(canAccessNavHref("/admin/siswa", access)).toBe(false);
+      expect(canAccessNavHref("/admin/akun", access)).toBe(false);
+      expect(canAccessNavHref("/admin", access)).toBe(true);
+    }
+  });
+
+  it("memisahkan kewenangan antar peran guru (GURU Mapel, WALI_KELAS, GURU_BK, GURU_PIKET, PEMBINA_EKSKUL)", () => {
+    const guru = computeModuleAccess(["GURU"], false);
+    expect(guru.canRecordAttendance).toBe(true);
+    expect(guru.canManageGrades).toBe(true);
+    expect(guru.canViewCounseling).toBe(false);
+    expect(guru.canViewViolations).toBe(false);
+
+    const wali = computeModuleAccess(["WALI_KELAS"], true);
+    expect(wali.canAccessErapor).toBe(true);
+    expect(wali.canManageViolations).toBe(true);
+    expect(wali.canManageViolationTypes).toBe(false);
+    expect(wali.canViewCounseling).toBe(false);
+
+    const bk = computeModuleAccess(["GURU_BK"], false);
+    expect(bk.canManageCounseling).toBe(true);
+    expect(bk.canManageViolations).toBe(true);
+    expect(bk.canManageViolationTypes).toBe(true);
+    expect(bk.canViewAttendance).toBe(false);
+    expect(bk.canViewGrades).toBe(false);
+
+    const piket = computeModuleAccess(["GURU_PIKET"], false);
+    expect(piket.canRecordAttendance).toBe(true);
+    expect(piket.canManageViolations).toBe(true);
+    expect(piket.canViewGrades).toBe(false);
+    expect(piket.canViewCounseling).toBe(false);
+
+    const ekskul = computeModuleAccess(["PEMBINA_EKSKUL"], false);
+    expect(ekskul.canViewAttendance).toBe(false);
+    expect(ekskul.canViewGrades).toBe(false);
+    expect(ekskul.canViewCounseling).toBe(false);
+    expect(ekskul.canViewViolations).toBe(false);
+    expect(ekskul.canViewLeaderboard).toBe(true);
+  });
+
+  it("menggabungkan izin dengan benar untuk guru multi-role (GURU + GURU_BK + WALI_KELAS)", () => {
+    const multi = computeModuleAccess(["GURU", "GURU_BK", "WALI_KELAS"], true);
+    expect(multi.canRecordAttendance).toBe(true);
+    expect(multi.canManageGrades).toBe(true);
+    expect(multi.canAccessErapor).toBe(true);
+    expect(multi.canManageCounseling).toBe(true);
+    expect(multi.canManageViolations).toBe(true);
+    expect(multi.canManageAccounts).toBe(false);
   });
 });

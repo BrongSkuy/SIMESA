@@ -23,6 +23,7 @@ import {
   scoreCellStyle,
 } from "@/lib/excel-styled";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
+import { useModuleAccess } from "@/components/layout/module-access-context";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import LeaderboardCard, {
   LeaderboardPagination,
@@ -157,6 +158,8 @@ function getPredikatBadge(rawScore: number) {
 
 export default function AdminLeaderboardPage() {
   const [classes, setClasses] = useState<ClassRow[]>([]);
+  const { access } = useModuleAccess();
+  const canPublishSpk = access.canPublishSpk;
   const [activeTab, setActiveTab] = useState("umum");
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -652,6 +655,7 @@ export default function AdminLeaderboardPage() {
             </div>
 
             {/* Controls */}
+            {canPublishSpk ? (
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
               {publishStatus.isPublished ? (
                 <AlertDialog>
@@ -745,6 +749,11 @@ export default function AdminLeaderboardPage() {
                 </AlertDialog>
               )}
             </div>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 shrink-0">
+                Mode Pemantauan (Hanya Baca)
+              </span>
+            )}
           </div>
 
           {/* Validation Notice Panel inside Status card */}
@@ -1031,21 +1040,25 @@ export default function AdminLeaderboardPage() {
               Simpan dan unduh salinan berkas rekapitulasi semester sebelumnya
             </CardDescription>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            onClick={() => archiveRef.current?.click()}
-          >
-            <Upload className="h-3.5 w-3.5 text-slate-500" /> Unggah Arsip
-          </Button>
-          <input
-            ref={archiveRef}
-            type="file"
-            accept=".xlsx,.pdf,.csv"
-            className="hidden"
-            onChange={handleUploadArsip}
-          />
+          {canPublishSpk && (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => archiveRef.current?.click()}
+              >
+                <Upload className="h-3.5 w-3.5 text-slate-500" /> Unggah Arsip
+              </Button>
+              <input
+                ref={archiveRef}
+                type="file"
+                accept=".xlsx,.pdf,.csv"
+                className="hidden"
+                onChange={handleUploadArsip}
+              />
+            </>
+          )}
         </div>
         <div className="pt-2">
           <div className="space-y-3">
@@ -1083,14 +1096,16 @@ export default function AdminLeaderboardPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Button
-                      variant="destructive"
-                      size="xs"
-                      className="gap-1"
-                      onClick={() => handleDeleteArsip(arc.id, arc.namaFile)}
-                    >
-                      <Trash2 className="h-3 w-3" /> Hapus
-                    </Button>
+                    {canPublishSpk && (
+                      <Button
+                        variant="destructive"
+                        size="xs"
+                        className="gap-1"
+                        onClick={() => handleDeleteArsip(arc.id, arc.namaFile)}
+                      >
+                        <Trash2 className="h-3 w-3" /> Hapus
+                      </Button>
+                    )}
                     <Button
                       variant="outline"
                       size="xs"

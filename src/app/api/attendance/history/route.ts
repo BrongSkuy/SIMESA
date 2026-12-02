@@ -2,22 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { attendance, students, academicYears } from "@/db/schema";
 import { eq, and, inArray } from "drizzle-orm";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import { DEFAULT_PERIODE } from "@/lib/utils";
 import { verifyTeacherSubjectAccess } from "@/lib/teacher-auth";
-import { getPortalForRole } from "@/lib/rbac";
+import { getRequestAuth } from "@/lib/rbac-server";
 
 // GET /api/attendance/history?kelas=..&mapel=..
 export async function GET(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-  const portal = getPortalForRole(appRole || "");
-  if (portal !== "/admin" && portal !== "/guru") {
+  const { userId, allRoles, access } = authCtx;
+  if (!access.canViewAttendance) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -32,9 +29,12 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  if (portal === "/guru") {
+  const isPiketUmum =
+    allRoles.includes("GURU_PIKET") && (!rawMapel || rawMapel === "Umum");
+
+  if (!access.isAdmin && !access.isExecutiveReadOnly && !isPiketUmum) {
     const authCheck = await verifyTeacherSubjectAccess(
-      session.user.id,
+      userId,
       kelas,
       rawMapel || ""
     );

@@ -3,16 +3,14 @@ import { parseJsonBody, spkCriteriaPutSchema } from "@/lib/api-validation";
 import { db } from "@/db";
 import { academicYears, spkCriteria, spkPublishStatus, spkResults } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import { calculateSPK } from "@/lib/spk";
 import { DEFAULT_PERIODE } from "@/lib/utils";
-import { getPortalForRole } from "@/lib/rbac";
+import { getRequestAuth } from "@/lib/rbac-server";
 
 // GET /api/spk-criteria — list all criteria
 export async function GET() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -22,14 +20,11 @@ export async function GET() {
 
 // PUT /api/spk-criteria — batch update bobot & auto-sync published leaderboard cache
 export async function PUT(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const appRole = (session?.user as Record<string, unknown> | undefined)?.appRole as string | undefined;
-  const isAdmin =
-    session?.user?.role === "admin" ||
-    session?.user?.role === "super_admin" ||
-    getPortalForRole(appRole || "") === "/admin";
-
-  if (!session || !isAdmin) {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!authCtx.access.canEditSpkConfig) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

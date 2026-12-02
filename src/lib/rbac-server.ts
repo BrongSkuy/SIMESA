@@ -2,7 +2,14 @@ import { db } from "@/db";
 import { user, userRoles } from "@/db/auth-schema";
 import { classes } from "@/db/schema";
 import { and, eq, inArray, ne } from "drizzle-orm";
-import { parseRoleMetadata, type AppRole } from "@/lib/rbac";
+import { headers } from "next/headers";
+import { auth } from "@/lib/auth";
+import {
+  computeModuleAccess,
+  parseRoleMetadata,
+  type AppRole,
+  type ModuleAccessFlags,
+} from "@/lib/rbac";
 
 /**
  * Mengambil daftar peran lengkap milik seorang user dari database (Server-only)
@@ -33,6 +40,41 @@ export async function getUserFullRoles(userId: string): Promise<{
   const allRoles = Array.from(allRolesSet);
 
   return { primaryRole, additionalRoles, allRoles };
+}
+
+export interface RequestAuthContext {
+  session: NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>;
+  userId: string;
+  primaryRole: AppRole;
+  additionalRoles: AppRole[];
+  allRoles: AppRole[];
+  access: ModuleAccessFlags;
+  reqHeaders: Headers;
+}
+
+/**
+ * Resolusi sesi + peran lengkap (multi-role) + matriks hak akses modul
+ * secara seragam untuk seluruh API route. Mengembalikan null jika belum login.
+ */
+export async function getRequestAuth(): Promise<RequestAuthContext | null> {
+  const reqHeaders = await headers();
+  const session = await auth.api.getSession({ headers: reqHeaders });
+  if (!session) return null;
+
+  const { primaryRole, additionalRoles, allRoles } = await getUserFullRoles(
+    session.user.id
+  );
+  const access = computeModuleAccess(allRoles);
+
+  return {
+    session,
+    userId: session.user.id,
+    primaryRole,
+    additionalRoles,
+    allRoles,
+    access,
+    reqHeaders,
+  };
 }
 
 /**

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
+import { useModuleAccess } from "@/components/layout/module-access-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -24,6 +25,8 @@ interface SpkCriteria {
 }
 
 export default function AdminSpkPage() {
+  const { access } = useModuleAccess();
+  const canEditSpk = access.canEditSpkConfig;
   const [criteria, setCriteria] = useState<SpkCriteria[]>([]);
   const [initialCriteria, setInitialCriteria] = useState<SpkCriteria[]>([]);
   const [saved, setSaved] = useState(false);
@@ -153,33 +156,39 @@ export default function AdminSpkPage() {
         },
       ]}
       actions={
-        <>
-          {hasChanges && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              disabled={saving}
-              onClick={handleResetChanges}
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Kembalikan Awal
-            </Button>
-          )}
-          <Button
-            className="gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold border border-amber-300/40"
-            size="sm"
-            disabled={!isValid || saving || !hasChanges}
-            onClick={handleSave}
-          >
-            {saving ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Save className="h-3.5 w-3.5" />
+        canEditSpk ? (
+          <>
+            {hasChanges && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                disabled={saving}
+                onClick={handleResetChanges}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Kembalikan Awal
+              </Button>
             )}
-            {saving ? "Menyimpan..." : "Simpan Konfigurasi"}
-          </Button>
-        </>
+            <Button
+              className="gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold border border-amber-300/40"
+              size="sm"
+              disabled={!isValid || saving || !hasChanges}
+              onClick={handleSave}
+            >
+              {saving ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="h-3.5 w-3.5" />
+              )}
+              {saving ? "Menyimpan..." : "Simpan Konfigurasi"}
+            </Button>
+          </>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 bg-white/[0.08] border border-white/15 rounded-xl px-3.5 py-2 text-xs font-medium text-amber-100/90 backdrop-blur-xs">
+            Mode Pemantauan
+          </span>
+        )
       }
       sheetClassName="p-5 sm:p-6 space-y-6"
     >
@@ -298,11 +307,12 @@ export default function AdminSpkPage() {
                       type="number"
                       min={0}
                       max={100}
+                      disabled={!canEditSpk}
                       value={c.bobot}
                       onChange={(e) =>
                         updateBobot(c.id, parseInt(e.target.value, 10) || 0)
                       }
-                      className="h-10 text-center text-lg font-mono font-bold text-slate-900 w-24 transition-colors"
+                      className="h-10 text-center text-lg font-mono font-bold text-slate-900 w-24 transition-colors disabled:opacity-75"
                     />
                     <span className="text-sm font-mono font-semibold text-slate-500 transition-colors">
                       %

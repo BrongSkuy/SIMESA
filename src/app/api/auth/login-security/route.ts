@@ -1,4 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { headers } from "next/headers";
+import { auth } from "@/lib/auth";
+import { getUserFullRoles } from "@/lib/rbac-server";
 import { parseJsonBody, loginSecurityPostSchema } from "@/lib/api-validation";
 import {
   checkLoginStatus,
@@ -45,6 +48,33 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === "reset") {
+      const session = await auth.api.getSession({ headers: await headers() });
+      if (!session) {
+        return NextResponse.json(
+          { error: "Unauthorized" },
+          { status: 401 }
+        );
+      }
+
+      const sessionUser = session.user as {
+        id: string;
+        email?: string | null;
+        username?: string | null;
+      };
+      const normId = identifier.trim().toLowerCase();
+      const matchesOwnAccount =
+        sessionUser.username?.toLowerCase() === normId ||
+        sessionUser.email?.toLowerCase() === normId;
+
+      if (!matchesOwnAccount) {
+        const { allRoles } = await getUserFullRoles(session.user.id);
+        const isAdmin =
+          allRoles.includes("SUPERADMIN") || allRoles.includes("ADMIN");
+        if (!isAdmin) {
+          return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        }
+      }
+
       await resetLoginAttempts(identifier);
       return NextResponse.json({ success: true });
     }

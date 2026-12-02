@@ -10,15 +10,17 @@ import {
   spkPublishStatus,
 } from "@/db/schema";
 import { eq, sql, count } from "drizzle-orm";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { getRequestAuth } from "@/lib/rbac-server";
 import { getTodayWIB } from "@/lib/utils";
 
 // GET /api/dashboard/stats — enriched enterprise dashboard statistics
 export async function GET() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!authCtx.access.canViewDashboardStats) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const [[studentCount], [teacherCount], [classCount], [criteriaCount]] =

@@ -1,23 +1,25 @@
-import { NextRequest, NextResponse } from "next/server";
-import { headers } from "next/headers";
-import { auth } from "@/lib/auth";
-import { getUserFullRoles } from "@/lib/rbac-server";
+import { NextResponse } from "next/server";
+import { getRequestAuth } from "@/lib/rbac-server";
 import { getCounselingOverviewSummary } from "@/lib/counseling-server";
 
 // GET /api/counseling/overview — Ringkasan statistik layanan konseling
-export async function GET(req: NextRequest) {
+export async function GET() {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { allRoles } = await getUserFullRoles(session.user.id);
-    const canViewConfidential = allRoles.some((r) =>
-      ["SUPERADMIN", "ADMIN", "KEPALA_SEKOLAH", "GURU_BK"].includes(r)
-    );
+    if (!authCtx.access.canViewCounseling) {
+      return NextResponse.json(
+        { error: "Akses ditolak. Ringkasan konseling hanya untuk Guru BK dan manajemen." },
+        { status: 403 }
+      );
+    }
 
-    const summary = await getCounselingOverviewSummary(canViewConfidential);
+    const summary = await getCounselingOverviewSummary(
+      authCtx.access.canViewCounseling
+    );
     return NextResponse.json(summary);
   } catch (error) {
     console.error("Error fetching counseling overview:", error);

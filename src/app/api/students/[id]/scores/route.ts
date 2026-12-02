@@ -2,24 +2,22 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { students } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import { buildStudentScoreTranscript } from "@/lib/spk";
-import { getPortalForRole } from "@/lib/rbac";
+import { getRequestAuth } from "@/lib/rbac-server";
+import { verifyTeacherClassAccess } from "@/lib/teacher-auth";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 // GET /api/students/[id]/scores
-export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
+export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-  const portal = getPortalForRole(appRole || "");
-  if (portal !== "/admin" && portal !== "/guru") {
+  const { userId, access } = authCtx;
+  if (!access.canViewGrades) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -36,6 +34,17 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       { error: "Profil siswa tidak ditemukan" },
       { status: 404 }
     );
+  }
+
+  // Non-admin/non-executive teachers may only read transcripts for classes they teach or homeroom
+  if (!access.isAdmin && !access.isExecutiveReadOnly) {
+    const classAuth = await verifyTeacherClassAccess(userId, student.kelas);
+    if (!classAuth.ok) {
+      return NextResponse.json(
+        { error: classAuth.error },
+        { status: classAuth.status }
+      );
+    }
   }
 
   try {

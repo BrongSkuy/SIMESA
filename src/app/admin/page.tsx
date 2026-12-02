@@ -36,6 +36,8 @@ import {
 import { cn } from "@/lib/utils";
 import { StatCard } from "@/components/shared/stat-card";
 import { PageHeader } from "@/components/shared/page-header";
+import { useModuleAccess } from "@/components/layout/module-access-context";
+import { ROLE_CONFIGS } from "@/lib/rbac";
 import {
   Dialog,
   DialogContent,
@@ -143,6 +145,7 @@ const CustomPresensiTooltip = ({ active, payload, label }: CustomTooltipProps) =
 };
 
 export default function AdminDashboard() {
+  const { access, primaryRole, loading: accessLoading } = useModuleAccess();
   const [stats, setStats] = useState<DashboardStats>({
     totalSiswa: 0,
     totalGuru: 0,
@@ -162,6 +165,8 @@ export default function AdminDashboard() {
     useState<SpkLeaderboardEntry | null>(null);
 
   useEffect(() => {
+    if (accessLoading || !access.canViewDashboardStats) return;
+
     fetch("/api/dashboard/stats")
       .then((r) => r.json())
       .then((d) => {
@@ -194,7 +199,7 @@ export default function AdminDashboard() {
         }
       })
       .catch(() => {});
-  }, []);
+  }, [accessLoading, access.canViewDashboardStats]);
 
   const isWeightValid = useMemo(() => {
     if (criteriaList.length === 0) return true;
@@ -386,6 +391,45 @@ export default function AdminDashboard() {
   const todayDiff = Number(
     (stats.kehadiranHariIni - (stats.avgAttendance || stats.kehadiranHariIni)).toFixed(1)
   );
+
+  if (!accessLoading && !access.canViewDashboardStats) {
+    const roleCfg = ROLE_CONFIGS[primaryRole];
+    return (
+      <div className="space-y-6 pb-8">
+        <PageHeader
+          title={`Portal ${roleCfg?.label || "Layanan Sekolah"}`}
+          description={
+            roleCfg?.description ||
+            "Ruang kerja layanan sekolah SMK Penerbangan Dirgantara."
+          }
+        />
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-8 shadow-xs max-w-2xl space-y-4">
+          <div className="inline-flex items-center gap-2 rounded-full bg-slate-100 border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700">
+            <Info className="h-3.5 w-3.5 text-[#1e3a8a]" />
+            Akses Layanan Terisolasi
+          </div>
+          <h2 className="text-base font-bold text-slate-900">
+            Selamat Datang, {roleCfg?.label || primaryRole}
+          </h2>
+          <p className="text-xs leading-relaxed text-slate-600">
+            Akun Anda memiliki kewenangan khusus pada unit layanan (
+            <strong>{roleCfg?.label || primaryRole}</strong>). Modul akademik,
+            data master siswa/guru, konfigurasi SPK, dan manajemen akun hanya
+            dapat diakses oleh Administrator dan jajaran manajemen sekolah.
+          </p>
+          <div className="pt-2">
+            <Link
+              href="/admin/profil"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1e3a8a] hover:bg-[#172554] px-4 py-2 text-xs font-semibold text-white transition-colors"
+            >
+              Buka Profil Akun
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -749,10 +793,16 @@ export default function AdminDashboard() {
                   {stats.isSpkPublished ? "Hasil telah dipublikasikan" : "Status draf internal"}
                 </span>
                 <Link
-                  href={spkValid ? "/admin/leaderboard" : "/admin/nilai"}
+                  href={
+                    spkValid || !access.canManageGrades
+                      ? "/admin/leaderboard"
+                      : "/admin/nilai"
+                  }
                   className="text-blue-600 font-semibold transition-colors"
                 >
-                  {spkValid ? "Buka Leaderboard →" : "Lengkapi Nilai →"}
+                  {spkValid || !access.canManageGrades
+                    ? "Buka Leaderboard →"
+                    : "Lengkapi Nilai →"}
                 </Link>
               </div>
             </div>

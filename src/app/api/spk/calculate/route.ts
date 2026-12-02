@@ -2,34 +2,33 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { academicYears, spkPublishStatus, spkResults, students } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import { DEFAULT_PERIODE } from "@/lib/utils";
-
 import { calculateSPK, validateSPKCriteriaFilled } from "@/lib/spk";
-import { getPortalForRole } from "@/lib/rbac";
+import { getRequestAuth } from "@/lib/rbac-server";
 
 export async function GET(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const authCtx = await getRequestAuth();
+  if (!authCtx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { userId, allRoles, access } = authCtx;
+
+  if (!access.canViewLeaderboard) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   const { searchParams } = new URL(request.url);
   const kelas = searchParams.get("kelas");
   if (!kelas) return NextResponse.json({ error: "Parameter kelas wajib" }, { status: 400 });
 
-  const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-  const isAdmin = 
-    session.user.role === "admin" || 
-    session.user.role === "super_admin" || 
-    getPortalForRole(appRole || "") === "/admin";
+  const canViewRealTime = access.isAdmin || access.isExecutiveReadOnly;
+  const isStudentOnly = !canViewRealTime && allRoles.every((r) => r === "SISWA");
 
   try {
     // 1. Get active academic period
     const [activeYear] = await db.select().from(academicYears).where(eq(academicYears.isActive, true));
     const activePeriode = activeYear ? `${activeYear.tahunAjaran}-${activeYear.semester}` : DEFAULT_PERIODE;
 
-    // 2. Handle Admin role (gets real-time calculation + school-wide validation details)
-    if (isAdmin) {
+    // 2. Handle Admin / Executive role (gets real-time calculation + school-wide validation details)
+    if (canViewRealTime) {
       const results = await calculateSPK(kelas, activePeriode);
       const validation = await validateSPKCriteriaFilled("umum", activePeriode);
       return NextResponse.json({ results, validation, activePeriode });
@@ -41,6 +40,45 @@ export async function GET(request: NextRequest) {
 
     if (!isPublished) {
       return NextResponse.json({ isPublished: false, error: "Leaderboard belum dipublikasikan oleh pihak sekolah.", activePeriode });
+    }
+
+    // For students, restrict strictly to their own class and omit sensitive fields (nis, detailRaw)
+    if (isStudentOnly) {
+      const [ownStudent] = await db
+        .select({ id: students.id, kelas: students.kelas })
+        .from(students)
+        .where(eq(students.userId, userId))
+        .limit(1);
+
+      if (!ownStudent) {
+        return NextResponse.json({ isPublished: true, data: [], activePeriode });
+      }
+
+      const ownClassRows = await db
+        .select({
+          studentId: spkResults.studentId,
+          namaLengkap: students.namaLengkap,
+          kelas: spkResults.kelas,
+          rawScore: spkResults.rawScore,
+          persentase: spkResults.persentase,
+        })
+        .from(spkResults)
+        .innerJoin(students, eq(spkResults.studentId, students.id))
+        .where(eq(spkResults.periode, activePeriode))
+        .all();
+
+      const filtered = ownClassRows
+        .filter((r) => r.kelas.toLowerCase() === ownStudent.kelas.toLowerCase())
+        .sort((a, b) => b.rawScore - a.rawScore || a.namaLengkap.localeCompare(b.namaLengkap))
+        .map((r, idx) => ({
+          studentId: r.studentId,
+          namaLengkap: r.namaLengkap,
+          kelas: r.kelas,
+          persentase: r.persentase,
+          rank: idx + 1,
+        }));
+
+      return NextResponse.json({ isPublished: true, data: filtered, activePeriode });
     }
 
     // Fetch from published cache
@@ -116,18 +154,12 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// POST /api/spk/calculate — trigger SPK calculation (Admin only)
+// POST /api/spk/calculate — trigger SPK calculation (Admin / Superadmin only)
 export async function POST(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const authCtx = await getRequestAuth();
+  if (!authCtx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-  const isAdmin =
-    session.user.role === "admin" ||
-    session.user.role === "super_admin" ||
-    getPortalForRole(appRole || "") === "/admin";
-
-  if (!isAdmin) {
+  if (!authCtx.access.canPublishSpk) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

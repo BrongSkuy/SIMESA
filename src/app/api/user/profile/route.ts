@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { user } from "@/db/auth-schema";
 import { classes, teachers, students } from "@/db/schema";
 import { eq } from "drizzle-orm";
+import { isTeacherCategoryRole } from "@/lib/rbac";
 
 const MAX_IMAGE_DATA_URI_LENGTH = 2_800_000; // ~2 MB decoded
 const DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i;
@@ -74,7 +75,7 @@ export async function PATCH(request: NextRequest) {
     await db.transaction(async (tx) => {
       await tx.update(user).set(updateData).where(eq(user.id, userId)).run();
 
-      if (appRole === "GURU") {
+      if (isTeacherCategoryRole(appRole)) {
         const [oldTeacher] = await tx
           .select()
           .from(teachers)

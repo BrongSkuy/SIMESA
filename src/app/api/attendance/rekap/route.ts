@@ -2,21 +2,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { attendance, students, academicYears, spkScores, spkCriteria } from "@/db/schema";
 import { eq, inArray, and } from "drizzle-orm";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import { verifyTeacherClassAccess } from "@/lib/teacher-auth";
-import { getPortalForRole } from "@/lib/rbac";
+import { getRequestAuth } from "@/lib/rbac-server";
 
 // GET /api/attendance/rekap?kelas=X-A
 export async function GET(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-  const portal = getPortalForRole(appRole || "");
-  if (portal !== "/admin" && portal !== "/guru") {
+  const { userId, allRoles, access } = authCtx;
+  if (!access.canViewRecap) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -29,8 +26,10 @@ export async function GET(request: NextRequest) {
   }
 
   let guruScopeMapels: string[] | null = null;
+  const isPiketUmum =
+    allRoles.includes("GURU_PIKET") && (!mapel || mapel === "Umum");
 
-  if (portal === "/guru") {
+  if (!access.isAdmin && !access.isExecutiveReadOnly && !isPiketUmum) {
     if (mapel === "Umum") {
       return NextResponse.json(
         { error: "Akses Ditolak: Kategori Umum tidak berlaku untuk akun Guru." },
@@ -38,7 +37,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const authCheck = await verifyTeacherClassAccess(session.user.id, kelas);
+    const authCheck = await verifyTeacherClassAccess(userId, kelas);
     if (!authCheck.ok) {
       return NextResponse.json(
         { error: authCheck.error },

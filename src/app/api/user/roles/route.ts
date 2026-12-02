@@ -3,7 +3,11 @@ import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { getUserFullRoles } from "@/lib/rbac-server";
 import { resolveEraporAccessForUser } from "@/lib/erapor-auth";
-import { ROLE_CONFIGS, ROLE_PERMISSIONS } from "@/lib/rbac";
+import {
+  computeModuleAccess,
+  ROLE_CONFIGS,
+  ROLE_PERMISSIONS,
+} from "@/lib/rbac";
 
 export async function GET() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -24,12 +28,18 @@ export async function GET() {
     permissions: ROLE_PERMISSIONS[role] || [],
   }));
 
+  const moduleAccess = computeModuleAccess(
+    allRoles,
+    eraporAccess.canAccessManagement
+  );
+
   return NextResponse.json({
     primaryRole,
     additionalRoles,
     allRoles,
     rolesInfo,
     eraporAccess,
+    moduleAccess,
   });
 }
 

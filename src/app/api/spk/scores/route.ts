@@ -9,23 +9,20 @@ import {
   spkPublishStatus,
 } from "@/db/schema";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import { DEFAULT_PERIODE } from "@/lib/utils";
 import { verifyTeacherSubjectAccess } from "@/lib/teacher-auth";
-import { getPortalForRole } from "@/lib/rbac";
+import { getRequestAuth } from "@/lib/rbac-server";
 import { logActivity } from "@/lib/audit-server";
 
 // GET /api/spk/scores?kelas=..&criteriaId=..&mapel=..
 export async function GET(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-  const portal = getPortalForRole(appRole || "");
-  if (portal !== "/admin" && portal !== "/guru") {
+  const { userId, access } = authCtx;
+  if (!access.canViewGrades) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -41,9 +38,9 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  if (portal === "/guru") {
+  if (!access.isAdmin && !access.isExecutiveReadOnly) {
     const authCheck = await verifyTeacherSubjectAccess(
-      session.user.id,
+      userId,
       kelas,
       rawMapel || ""
     );
@@ -161,10 +158,12 @@ export async function GET(request: NextRequest) {
 
 // POST /api/spk/scores
 export async function POST(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const appRole = (session?.user as Record<string, unknown>)?.appRole as string | undefined;
-  const portal = getPortalForRole(appRole || "");
-  if (!session || (portal !== "/admin" && portal !== "/guru")) {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const { session, userId, primaryRole, access, reqHeaders } = authCtx;
+  if (!access.canManageGrades) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -177,10 +176,10 @@ export async function POST(request: NextRequest) {
     const kelas = body.kelas;
     const criteriaId = body.criteriaId;
 
-    // Strict Curriculum Subject & Ownership Check for GURU
-    if (portal === "/guru") {
+    // Strict Curriculum Subject & Ownership Check for non-admin teachers
+    if (!access.isAdmin) {
       const authCheck = await verifyTeacherSubjectAccess(
-        session.user.id,
+        userId,
         kelas,
         rawMapel || ""
       );
@@ -342,7 +341,6 @@ export async function POST(request: NextRequest) {
       ? `Memperbarui nilai ${subjectLabel} untuk siswa ${targetStudent.namaLengkap} di kelas ${kelas} (Periode ${safePeriode})`
       : `Memperbarui nilai ${subjectLabel} untuk ${valuesToInsert.length} siswa di kelas ${kelas} (Periode ${safePeriode})`;
 
-    const reqHeaders = await headers();
     const ipAddress =
       reqHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ||
       reqHeaders.get("x-real-ip") ||
@@ -351,7 +349,7 @@ export async function POST(request: NextRequest) {
     await logActivity({
       userId: session.user.id,
       userName: session.user.name || "Pengguna",
-      userRole: (session.user as any).role || (session.user as any).appRole || "admin",
+      userRole: primaryRole.toLowerCase(),
       action: "UPDATE",
       module: "AKADEMIK_NILAI",
       targetId,
@@ -378,10 +376,12 @@ export async function POST(request: NextRequest) {
 
 // DELETE /api/spk/scores
 export async function DELETE(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const appRole = (session?.user as Record<string, unknown>)?.appRole as string | undefined;
-  const portal = getPortalForRole(appRole || "");
-  if (!session || (portal !== "/admin" && portal !== "/guru")) {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const { session, userId, primaryRole, access, reqHeaders } = authCtx;
+  if (!access.canManageGrades) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -398,9 +398,9 @@ export async function DELETE(request: NextRequest) {
   }
 
   // Strict Curriculum Subject & Ownership Check for DELETE
-  if (portal === "/guru") {
+  if (!access.isAdmin) {
     const authCheck = await verifyTeacherSubjectAccess(
-      session.user.id,
+      userId,
       kelas,
       rawMapel || ""
     );
@@ -478,7 +478,6 @@ export async function DELETE(request: NextRequest) {
     // Catat ke riwayat aktivitas (audit trail)
     const subjectLabel = mapel ? `mata pelajaran ${mapel}` : "komponen kriteria umum";
     const safePeriode = (periode || "").replace(/\//g, "-");
-    const reqHeaders = await headers();
     const ipAddress =
       reqHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ||
       reqHeaders.get("x-real-ip") ||
@@ -487,7 +486,7 @@ export async function DELETE(request: NextRequest) {
     await logActivity({
       userId: session.user.id,
       userName: session.user.name || "Pengguna",
-      userRole: (session.user as any).role || (session.user as any).appRole || "admin",
+      userRole: primaryRole.toLowerCase(),
       action: "DELETE",
       module: "AKADEMIK_NILAI",
       targetId: null,

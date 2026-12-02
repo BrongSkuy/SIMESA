@@ -42,7 +42,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { UserRole } from "@/lib/mock-data";
 import { authClient, setSigningOut } from "@/lib/auth-client";
-import { ROLE_CONFIGS, type AppRole, getPortalForRole } from "@/lib/rbac";
+import {
+  ROLE_CONFIGS,
+  type AppRole,
+  type ModuleAccessFlags,
+  getPortalForRole,
+  computeModuleAccess,
+  canAccessNavHref,
+} from "@/lib/rbac";
 
 export interface TopbarUser {
   id: string;
@@ -318,15 +325,27 @@ export const SISWA_NAV_ITEMS = [
 ];
 
 /**
- * Menyaring grup dropdown navigasi berdasarkan hak akses modul user.
- * Menyembunyikan menu manajemen E-Rapor (/guru/erapor & /admin/erapor)
- * untuk pengguna yang tidak berwenang (misalnya Guru Mapel non-Wali Kelas,
- * Guru BK/Piket/Pembina tanpa peran Wali Kelas, atau Staf Perpus/Sarpras).
+ * Menyaring grup dropdown navigasi berdasarkan matriks hak akses modul user.
+ * Mendukung pemanggilan ringkas `{ canAccessErapor }` maupun matriks lengkap
+ * `{ moduleAccess }` agar setiap peran hanya melihat modul sesuai wewenangnya.
  */
 export function filterNavGroupsForAccess(
   groups: NavDropdownGroup[],
-  options: { canAccessErapor: boolean }
+  options: {
+    canAccessErapor?: boolean;
+    moduleAccess?: ModuleAccessFlags;
+  }
 ): NavDropdownGroup[] {
+  if (options.moduleAccess) {
+    const access = options.moduleAccess;
+    return groups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) => canAccessNavHref(item.href, access)),
+      }))
+      .filter((group) => group.items.length > 0);
+  }
+
   if (options.canAccessErapor) return groups;
   return groups
     .map((group) => ({
@@ -369,6 +388,7 @@ interface TopbarProps {
   onMenuClick: () => void;
   extraRoles?: AppRole[];
   canAccessErapor?: boolean;
+  moduleAccess?: ModuleAccessFlags;
 }
 
 interface AcademicYearItem {
@@ -383,6 +403,7 @@ export function Topbar({
   onMenuClick,
   extraRoles: extraRolesProp,
   canAccessErapor: canAccessEraporProp,
+  moduleAccess: moduleAccessProp,
 }: TopbarProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -500,9 +521,14 @@ export function Topbar({
 
   const [fetchedExtraRoles, setFetchedExtraRoles] = useState<AppRole[]>([]);
   const [fetchedCanAccessErapor, setFetchedCanAccessErapor] = useState<boolean | null>(null);
+  const [fetchedModuleAccess, setFetchedModuleAccess] = useState<ModuleAccessFlags | null>(null);
 
   useEffect(() => {
-    if (extraRolesProp !== undefined && canAccessEraporProp !== undefined) {
+    if (
+      extraRolesProp !== undefined &&
+      canAccessEraporProp !== undefined &&
+      moduleAccessProp !== undefined
+    ) {
       return;
     }
     let cancelled = false;
@@ -516,28 +542,36 @@ export function Topbar({
         if (typeof data.eraporAccess?.canAccessManagement === "boolean") {
           setFetchedCanAccessErapor(data.eraporAccess.canAccessManagement);
         }
+        if (data.moduleAccess && typeof data.moduleAccess === "object") {
+          setFetchedModuleAccess(data.moduleAccess as ModuleAccessFlags);
+        }
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [extraRolesProp, canAccessEraporProp]);
+  }, [extraRolesProp, canAccessEraporProp, moduleAccessProp]);
 
   const extraRoles = extraRolesProp ?? fetchedExtraRoles;
+  const primaryAppRole = String(user.role || "SISWA").toUpperCase() as AppRole;
   const fallbackCanAccessErapor = [
     "SUPERADMIN",
     "ADMIN",
     "KEPALA_SEKOLAH",
     "WALI_KELAS",
-  ].includes(String(user.role || "").toUpperCase());
+  ].includes(primaryAppRole);
   const canAccessErapor =
     canAccessEraporProp ?? fetchedCanAccessErapor ?? fallbackCanAccessErapor;
+  const resolvedModuleAccess =
+    moduleAccessProp ??
+    fetchedModuleAccess ??
+    computeModuleAccess([primaryAppRole, ...extraRoles], canAccessErapor);
 
   const visibleAdminGroups = filterNavGroupsForAccess(ADMIN_DROPDOWN_GROUPS, {
-    canAccessErapor,
+    moduleAccess: resolvedModuleAccess,
   });
   const visibleGuruGroups = filterNavGroupsForAccess(GURU_DROPDOWN_GROUPS, {
-    canAccessErapor,
+    moduleAccess: resolvedModuleAccess,
   });
 
   const roleMeta = getRoleMeta(user.role);
@@ -729,18 +763,20 @@ export function Topbar({
 
                 {visibleGuruGroups.map(renderDropdownGroup)}
 
-                <Link
-                  href="/guru/leaderboard"
-                  className={cn(
-                    "inline-flex items-center gap-1.5 px-2.5 py-1.5 xl:px-3 xl:py-1.5 text-xs xl:text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap",
-                    pathname === "/guru/leaderboard"
-                      ? "bg-white/12 text-white font-semibold"
-                      : "text-slate-300 hover:text-white hover:bg-white/[0.06]"
-                  )}
-                >
-                  <Trophy className={cn("w-3.5 h-3.5 xl:w-4 xl:h-4", pathname === "/guru/leaderboard" ? "text-amber-300" : "text-slate-400")} />
-                  Leaderboard
-                </Link>
+                {resolvedModuleAccess.canViewLeaderboard && (
+                  <Link
+                    href="/guru/leaderboard"
+                    className={cn(
+                      "inline-flex items-center gap-1.5 px-2.5 py-1.5 xl:px-3 xl:py-1.5 text-xs xl:text-[13px] font-medium rounded-lg transition-colors whitespace-nowrap",
+                      pathname === "/guru/leaderboard"
+                        ? "bg-white/12 text-white font-semibold"
+                        : "text-slate-300 hover:text-white hover:bg-white/[0.06]"
+                    )}
+                  >
+                    <Trophy className={cn("w-3.5 h-3.5 xl:w-4 xl:h-4", pathname === "/guru/leaderboard" ? "text-amber-300" : "text-slate-400")} />
+                    Leaderboard
+                  </Link>
+                )}
               </>
             ) : (
               <>

@@ -1,24 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
-import { headers } from "next/headers";
 import { db } from "@/db";
 import {
   studentViolations,
   violationTypes,
   students,
 } from "@/db/schema";
-import { auth } from "@/lib/auth";
 import { eq, desc, and, like, or } from "drizzle-orm";
 import { getClassDisciplineSummary } from "@/lib/violations-server";
 import { logActivity } from "@/lib/audit-server";
-import { getPortalForRole } from "@/lib/rbac";
+import { getRequestAuth } from "@/lib/rbac-server";
 import { parseJsonBody, violationCreateSchema } from "@/lib/api-validation";
 
 // GET /api/violations — List violations with filters or class summary
 export async function GET(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (!authCtx.access.canViewViolations) {
+      return NextResponse.json(
+        { error: "Akses ditolak. Data pelanggaran hanya untuk petugas kesiswaan, wali kelas, dan manajemen." },
+        { status: 403 }
+      );
     }
 
     const { searchParams } = new URL(req.url);
@@ -112,15 +116,18 @@ export async function GET(req: NextRequest) {
 // POST /api/violations — Catat pelanggaran baru siswa
 export async function POST(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-    const portal = getPortalForRole(appRole || "");
-    if (portal !== "/admin" && portal !== "/guru") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!authCtx.access.canManageViolations) {
+      return NextResponse.json(
+        { error: "Akses ditolak. Anda tidak memiliki wewenang mencatat pelanggaran." },
+        { status: 403 }
+      );
     }
+    const { session, primaryRole, reqHeaders } = authCtx;
+    const appRole = primaryRole.toLowerCase();
 
     const parsed = await parseJsonBody(req, violationCreateSchema);
     if (!parsed.success) return parsed.response;
@@ -174,7 +181,6 @@ export async function POST(req: NextRequest) {
       .where(eq(students.id, studentId))
       .limit(1);
 
-    const reqHeaders = await headers();
     const ipAddress =
       reqHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ||
       reqHeaders.get("x-real-ip") ||

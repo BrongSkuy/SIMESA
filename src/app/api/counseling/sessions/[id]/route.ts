@@ -1,8 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { headers } from "next/headers";
-import { auth } from "@/lib/auth";
-import { getPortalForRole } from "@/lib/rbac";
-import { getUserFullRoles } from "@/lib/rbac-server";
+import { getRequestAuth } from "@/lib/rbac-server";
 import { logActivity } from "@/lib/audit-server";
 import {
   getCounselingSessionById,
@@ -15,18 +12,16 @@ import {
 } from "@/lib/api-validation";
 
 export async function GET(
-  req: NextRequest,
+  _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-    const portal = getPortalForRole(appRole || "");
-    if (portal !== "/admin" && portal !== "/guru") {
+    if (!authCtx.access.canViewCounseling) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -34,19 +29,6 @@ export async function GET(
     const sessionData = await getCounselingSessionById(id);
     if (!sessionData) {
       return NextResponse.json({ error: "Data sesi konseling tidak ditemukan" }, { status: 404 });
-    }
-
-    if (sessionData.tingkatKerahasiaan === "Rahasia") {
-      const { allRoles } = await getUserFullRoles(session.user.id);
-      const canViewConfidential = allRoles.some((r) =>
-        ["SUPERADMIN", "ADMIN", "KEPALA_SEKOLAH", "GURU_BK"].includes(r)
-      );
-      if (!canViewConfidential) {
-        return NextResponse.json(
-          { error: "Akses ditolak untuk catatan konseling bersifat rahasia" },
-          { status: 403 }
-        );
-      }
     }
 
     return NextResponse.json(sessionData);
@@ -64,17 +46,19 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-    const portal = getPortalForRole(appRole || "");
-    if (portal !== "/admin" && portal !== "/guru") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!authCtx.access.canManageCounseling) {
+      return NextResponse.json(
+        { error: "Akses ditolak. Hanya Guru BK atau Administrator yang dapat mengubah sesi konseling." },
+        { status: 403 }
+      );
     }
 
+    const { session, primaryRole } = authCtx;
     const { id } = await params;
     const parsed = await parseJsonBody(req, counselingSessionPatchSchema);
     if (!parsed.success) return parsed.response;
@@ -87,7 +71,7 @@ export async function PATCH(
     await logActivity({
       userId: session.user.id,
       userName: session.user.name || "Guru BK",
-      userRole: appRole || "guru_bk",
+      userRole: primaryRole.toLowerCase(),
       action: "UPDATE",
       module: "KONSELING_BK",
       targetId: updated.studentId,
@@ -107,21 +91,23 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  req: NextRequest,
+  _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-    const portal = getPortalForRole(appRole || "");
-    if (portal !== "/admin" && portal !== "/guru") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!authCtx.access.canManageCounseling) {
+      return NextResponse.json(
+        { error: "Akses ditolak. Hanya Guru BK atau Administrator yang dapat menghapus sesi konseling." },
+        { status: 403 }
+      );
     }
 
+    const { session, primaryRole } = authCtx;
     const { id } = await params;
     const existing = await getCounselingSessionById(id);
     await deleteCounselingSession(id);
@@ -130,7 +116,7 @@ export async function DELETE(
       await logActivity({
         userId: session.user.id,
         userName: session.user.name || "Guru BK",
-        userRole: appRole || "guru_bk",
+        userRole: primaryRole.toLowerCase(),
         action: "DELETE",
         module: "KONSELING_BK",
         targetId: existing.studentId,

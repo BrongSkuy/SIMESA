@@ -3,15 +3,13 @@ import { parseJsonBody, spkPublishPostSchema } from "@/lib/api-validation";
 import { db } from "@/db";
 import { spkPublishStatus, spkResults, academicYears } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import { calculateSPK, validateSPKCriteriaFilled } from "@/lib/spk";
 import { DEFAULT_PERIODE } from "@/lib/utils";
-import { getPortalForRole } from "@/lib/rbac";
+import { getRequestAuth } from "@/lib/rbac-server";
 
 export async function GET() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const authCtx = await getRequestAuth();
+  if (!authCtx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
     const [activeYear] = await db.select().from(academicYears).where(eq(academicYears.isActive, true));
@@ -31,18 +29,16 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const authCtx = await getRequestAuth();
+  if (!authCtx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-  const isAdmin = 
-    session.user.role === "admin" || 
-    session.user.role === "super_admin" || 
-    getPortalForRole(appRole || "") === "/admin";
-
-  if (!isAdmin) {
-     return NextResponse.json({ error: "Forbidden: Hanya admin yang dapat mempublikasikan leaderboard" }, { status: 403 });
+  if (!authCtx.access.canPublishSpk) {
+    return NextResponse.json(
+      { error: "Forbidden: Hanya admin yang dapat mempublikasikan leaderboard" },
+      { status: 403 }
+    );
   }
+  const { session } = authCtx;
 
   const parsed = await parseJsonBody(request, spkPublishPostSchema);
   if (!parsed.success) return parsed.response;
@@ -119,17 +115,14 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const authCtx = await getRequestAuth();
+  if (!authCtx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-  const isAdmin = 
-    session.user.role === "admin" || 
-    session.user.role === "super_admin" || 
-    getPortalForRole(appRole || "") === "/admin";
-
-  if (!isAdmin) {
-     return NextResponse.json({ error: "Forbidden: Hanya admin yang dapat membatalkan publikasi leaderboard" }, { status: 403 });
+  if (!authCtx.access.canPublishSpk) {
+    return NextResponse.json(
+      { error: "Forbidden: Hanya admin yang dapat membatalkan publikasi leaderboard" },
+      { status: 403 }
+    );
   }
 
   const { searchParams } = new URL(request.url);

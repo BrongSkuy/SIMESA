@@ -3,25 +3,20 @@ import { parseJsonBody, attendancePostSchema } from "@/lib/api-validation";
 import { db } from "@/db";
 import { attendance, students, academicYears, spkPublishStatus } from "@/db/schema";
 import { and, eq, inArray } from "drizzle-orm";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import { DEFAULT_PERIODE, getTodayWIB } from "@/lib/utils";
-import { getPortalForRole } from "@/lib/rbac";
+import { getRequestAuth } from "@/lib/rbac-server";
 import { verifyTeacherSubjectAccess } from "@/lib/teacher-auth";
 import { logActivity } from "@/lib/audit-server";
 
-const VALID_STATUSES = new Set(["Hadir", "Izin", "Sakit", "Alfa"]);
-
 // GET /api/attendance — get attendance by kelas and tanggal
 export async function GET(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-  const portal = getPortalForRole(appRole || "");
-  if (portal !== "/admin" && portal !== "/guru") {
+  const { userId, allRoles, access } = authCtx;
+  if (!access.canViewAttendance) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -37,9 +32,12 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  if (portal === "/guru") {
+  const isPiketUmum =
+    allRoles.includes("GURU_PIKET") && (!rawMapel || rawMapel === "Umum");
+
+  if (!access.isAdmin && !access.isExecutiveReadOnly && !isPiketUmum) {
     const authCheck = await verifyTeacherSubjectAccess(
-      session.user.id,
+      userId,
       kelas,
       rawMapel || ""
     );
@@ -105,10 +103,12 @@ export async function GET(request: NextRequest) {
 
 // POST /api/attendance — batch save attendance for a class/date
 export async function POST(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const appRole = (session?.user as Record<string, unknown>)?.appRole as string | undefined;
-  const portal = getPortalForRole(appRole || "");
-  if (!session || (portal !== "/guru" && portal !== "/admin")) {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const { session, userId, primaryRole, allRoles, access, reqHeaders } = authCtx;
+  if (!access.canRecordAttendance) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -144,8 +144,11 @@ export async function POST(request: NextRequest) {
 
     const uniqueClasses = Array.from(new Set(targetStudents.map((s) => s.kelas)));
 
-    // Strict Curriculum Subject & Ownership Check for GURU
-    if (portal === "/guru") {
+    // Strict Curriculum Subject & Ownership Check for non-admin teachers (allow GURU_PIKET on Umum)
+    const isPiketUmum =
+      allRoles.includes("GURU_PIKET") && (!rawMapel || rawMapel === "Umum");
+
+    if (!access.isAdmin && !isPiketUmum) {
       if (uniqueClasses.length !== 1) {
         return NextResponse.json(
           { error: "Semua siswa dalam satu sesi presensi harus berasal dari kelas yang sama." },
@@ -154,7 +157,7 @@ export async function POST(request: NextRequest) {
       }
 
       const authCheck = await verifyTeacherSubjectAccess(
-        session.user.id,
+        userId,
         uniqueClasses[0],
         rawMapel || ""
       );
@@ -223,7 +226,6 @@ export async function POST(request: NextRequest) {
     const safePeriode = (periode || "").replace(/\//g, "-");
     const subjectLabel = mapel && mapel !== "Umum" ? `mata pelajaran ${mapel}` : "presensi harian";
 
-    const reqHeaders = await headers();
     const ipAddress =
       reqHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ||
       reqHeaders.get("x-real-ip") ||
@@ -232,7 +234,7 @@ export async function POST(request: NextRequest) {
     await logActivity({
       userId: session.user.id,
       userName: session.user.name || "Pengguna",
-      userRole: (session.user as any).role || (session.user as any).appRole || "guru",
+      userRole: primaryRole.toLowerCase(),
       action: "UPDATE",
       module: "PRESENSI",
       targetId: targetStudent ? targetStudent.id : null,
@@ -261,10 +263,12 @@ export async function POST(request: NextRequest) {
 
 // DELETE /api/attendance?kelas=..&tanggal=..&mapel=.. — clear attendance for a specific class day
 export async function DELETE(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const appRole = (session?.user as Record<string, unknown>)?.appRole as string | undefined;
-  const portal = getPortalForRole(appRole || "");
-  if (!session || (portal !== "/guru" && portal !== "/admin")) {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const { userId, allRoles, access } = authCtx;
+  if (!access.canRecordAttendance) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -280,10 +284,13 @@ export async function DELETE(request: NextRequest) {
     );
   }
 
-  // Strict Role & Ownership Check for DELETE
-  if (portal === "/guru") {
+  // Strict Role & Ownership Check for DELETE (allow GURU_PIKET on Umum)
+  const isPiketUmum =
+    allRoles.includes("GURU_PIKET") && (!rawMapel || rawMapel === "Umum");
+
+  if (!access.isAdmin && !isPiketUmum) {
     const authCheck = await verifyTeacherSubjectAccess(
-      session.user.id,
+      userId,
       kelas,
       rawMapel || ""
     );

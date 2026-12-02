@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { headers } from "next/headers";
 import { db } from "@/db";
 import {
   warningLetters,
@@ -7,7 +6,6 @@ import {
   studentViolations,
   classes,
 } from "@/db/schema";
-import { auth } from "@/lib/auth";
 import { eq, desc } from "drizzle-orm";
 import {
   suggestNextWarningLetterNumber,
@@ -16,7 +14,7 @@ import {
   parseWarningLetterMetadata,
 } from "@/lib/violations";
 import { logActivity } from "@/lib/audit-server";
-import { getPortalForRole } from "@/lib/rbac";
+import { getRequestAuth } from "@/lib/rbac-server";
 import { getLocalIsoDate } from "@/lib/counseling";
 import {
   parseJsonBody,
@@ -27,13 +25,11 @@ import {
 // GET /api/violations/warning-letters — Ambil riwayat surat peringatan
 export async function GET(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-    const portal = getPortalForRole(appRole || "");
-    if (portal !== "/admin" && portal !== "/guru") {
+    if (!authCtx.access.canViewViolations) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -90,15 +86,15 @@ export async function GET(req: NextRequest) {
 // POST /api/violations/warning-letters — Terbitkan Surat Peringatan (SP 1, 2, 3)
 export async function POST(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-    const portal = getPortalForRole(appRole || "");
-    if (portal !== "/admin" && portal !== "/guru") {
+    if (!authCtx.access.canManageViolations) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+    const { session, primaryRole } = authCtx;
+    const appRole = primaryRole.toLowerCase();
 
     const parsed = await parseJsonBody(req, warningLetterPostSchema);
     if (!parsed.success) return parsed.response;
@@ -264,15 +260,15 @@ export async function POST(req: NextRequest) {
 // PATCH /api/violations/warning-letters — Perbarui status panggilan orang tua pada SP
 export async function PATCH(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-    const portal = getPortalForRole(appRole || "");
-    if (portal !== "/admin" && portal !== "/guru") {
+    if (!authCtx.access.canManageViolations) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+    const { session, primaryRole } = authCtx;
+    const appRole = primaryRole.toLowerCase();
 
     const parsed = await parseJsonBody(req, warningLetterPatchSchema);
     if (!parsed.success) return parsed.response;
@@ -339,15 +335,15 @@ export async function PATCH(req: NextRequest) {
 // DELETE /api/violations/warning-letters?id=... — Hapus arsip SP bila salah input
 export async function DELETE(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-    const portal = getPortalForRole(appRole || "");
-    if (portal !== "/admin" && portal !== "/guru") {
+    if (!authCtx.access.canManageViolations) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+    const { session, primaryRole } = authCtx;
+    const appRole = primaryRole.toLowerCase();
 
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");

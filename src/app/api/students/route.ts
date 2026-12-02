@@ -4,19 +4,23 @@ import { db } from "@/db";
 import { students } from "@/db/schema";
 import { eq, like, or } from "drizzle-orm";
 import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
-import { getPortalForRole } from "@/lib/rbac";
+import { getRequestAuth } from "@/lib/rbac-server";
 
 // GET /api/students — list all students with optional search & filter
 export async function GET(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-  const portal = getPortalForRole(appRole || "");
-  if (portal !== "/admin" && portal !== "/guru") {
+  const { access } = authCtx;
+  const canReadStudents =
+    access.canViewMasterData ||
+    access.canViewAttendance ||
+    access.canViewGrades ||
+    access.canViewCounseling ||
+    access.canViewViolations;
+  if (!canReadStudents) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -45,9 +49,11 @@ export async function GET(request: NextRequest) {
 
 // POST /api/students — create a new student
 export async function POST(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const appRole = (session?.user as Record<string, unknown>)?.appRole as string | undefined;
-  if (!session || getPortalForRole(appRole || "") !== "/admin") {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!authCtx.access.canEditMasterData) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
