@@ -3,8 +3,8 @@ import { db } from "@/db";
 import { classes } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
-import { getPortalForRole } from "@/lib/rbac";
 import { getBulkStudentReportCards } from "@/lib/erapor";
+import { resolveEraporAccessForUser } from "@/lib/erapor-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -15,12 +15,15 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const appRole = (session.user as Record<string, unknown>)?.appRole as
-    | string
-    | undefined;
-  const portal = getPortalForRole(appRole || "");
-  if (portal !== "/admin" && portal !== "/guru") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const eraporAccess = await resolveEraporAccessForUser(session.user.id);
+  if (!eraporAccess.canAccessManagement) {
+    return NextResponse.json(
+      {
+        error:
+          "Akses ditolak: Hanya Wali Kelas, Kepala Sekolah, dan Administrator yang dapat mencetak rapor massal",
+      },
+      { status: 403 }
+    );
   }
 
   const { searchParams } = new URL(request.url);
@@ -32,7 +35,12 @@ export async function GET(request: NextRequest) {
 
   try {
     const allClasses = await db.select({ namaKelas: classes.namaKelas }).from(classes).all();
-    const validClassNames = allClasses.map((c) => c.namaKelas);
+    const validClassNames =
+      eraporAccess.scope === "homeroom"
+        ? allClasses
+            .map((c) => c.namaKelas)
+            .filter((k) => eraporAccess.allowedClasses.includes(k))
+        : allClasses.map((c) => c.namaKelas);
 
     let targetKelasList: string[];
     if (!rawKelas || rawKelas === "all") {
@@ -43,6 +51,18 @@ export async function GET(request: NextRequest) {
         .map((k) => k.trim())
         .filter(Boolean);
       const validSet = new Set(validClassNames);
+      if (
+        eraporAccess.scope === "homeroom" &&
+        requested.some((k) => !validSet.has(k))
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "Akses ditolak: Anda hanya dapat mencetak rapor untuk kelas binaan Anda",
+          },
+          { status: 403 }
+        );
+      }
       targetKelasList = requested.filter((k) => validSet.has(k));
     }
 

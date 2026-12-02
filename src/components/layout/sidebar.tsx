@@ -12,19 +12,33 @@ import {
   ADMIN_DROPDOWN_GROUPS,
   GURU_DROPDOWN_GROUPS,
   SISWA_DROPDOWN_GROUPS,
+  filterNavGroupsForAccess,
 } from "@/components/layout/topbar";
 
 interface SidebarProps {
   role: UserRole;
   collapsed?: boolean;
   onToggle: () => void;
+  canAccessErapor?: boolean;
 }
 
-export function Sidebar({ role, onToggle }: SidebarProps) {
+export function Sidebar({ role, onToggle, canAccessErapor }: SidebarProps) {
   const pathname = usePathname();
   const currentPortal = getPortalForRole(role);
   const homeHref = currentPortal;
   const roleConfig = ROLE_CONFIGS[role as AppRole];
+
+  const resolvedCanAccessErapor =
+    canAccessErapor ??
+    ["SUPERADMIN", "ADMIN", "KEPALA_SEKOLAH", "WALI_KELAS"].includes(
+      String(role || "").toUpperCase()
+    );
+  const visibleAdminGroups = filterNavGroupsForAccess(ADMIN_DROPDOWN_GROUPS, {
+    canAccessErapor: resolvedCanAccessErapor,
+  });
+  const visibleGuruGroups = filterNavGroupsForAccess(GURU_DROPDOWN_GROUPS, {
+    canAccessErapor: resolvedCanAccessErapor,
+  });
 
   const isRouteActive = (href: string) => {
     if (href === homeHref) return pathname === homeHref;
@@ -86,7 +100,7 @@ export function Sidebar({ role, onToggle }: SidebarProps) {
                 </Link>
               </div>
 
-              {ADMIN_DROPDOWN_GROUPS.map((group) => (
+              {visibleAdminGroups.map((group) => (
                 <div key={group.label} className="space-y-1">
                   <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                     {group.label}
@@ -139,7 +153,7 @@ export function Sidebar({ role, onToggle }: SidebarProps) {
                 </Link>
               </div>
 
-              {GURU_DROPDOWN_GROUPS.map((group) => (
+              {visibleGuruGroups.map((group) => (
                 <div key={group.label} className="space-y-1">
                   <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                     {group.label}

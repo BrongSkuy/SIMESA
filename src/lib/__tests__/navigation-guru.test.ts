@@ -1,9 +1,11 @@
 import { describe, it, expect } from "vitest";
 import {
+  ADMIN_DROPDOWN_GROUPS,
   GURU_DROPDOWN_GROUPS,
   GURU_NAV_ITEMS,
   SISWA_DROPDOWN_GROUPS,
   SISWA_NAV_ITEMS,
+  filterNavGroupsForAccess,
 } from "../../components/layout/topbar";
 
 describe("Validasi Menu Navigasi Guru & Bebas Simbol Slash (Fitur Layout)", () => {
@@ -130,5 +132,29 @@ describe("Validasi Menu Navigasi Siswa (Ringkas Akademik dan Kesiswaan)", () => 
     expect(navHrefs).toContain("/siswa/pelanggaran");
     expect(navHrefs).toContain("/siswa/konseling");
     expect(navHrefs).toContain("/siswa/leaderboard");
+  });
+
+  it("menyembunyikan menu E-Rapor dari navigasi Guru & Admin bila pengguna tidak memiliki akses E-Rapor", () => {
+    const guruNoErapor = filterNavGroupsForAccess(GURU_DROPDOWN_GROUPS, {
+      canAccessErapor: false,
+    });
+    const guruHrefs = guruNoErapor.flatMap((g) => g.items.map((i) => i.href));
+    expect(guruHrefs).not.toContain("/guru/erapor");
+    expect(guruHrefs).toContain("/guru/absensi");
+    expect(guruHrefs).toContain("/guru/nilai");
+
+    const guruWithErapor = filterNavGroupsForAccess(GURU_DROPDOWN_GROUPS, {
+      canAccessErapor: true,
+    });
+    expect(
+      guruWithErapor.flatMap((g) => g.items.map((i) => i.href))
+    ).toContain("/guru/erapor");
+
+    const adminNoErapor = filterNavGroupsForAccess(ADMIN_DROPDOWN_GROUPS, {
+      canAccessErapor: false,
+    });
+    expect(
+      adminNoErapor.flatMap((g) => g.items.map((i) => i.href))
+    ).not.toContain("/admin/erapor");
   });
 });

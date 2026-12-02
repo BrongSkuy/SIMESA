@@ -239,3 +239,103 @@ export function getStudentEraporGateInfo(
     message: "Nilai sedang dalam proses penilaian dan pengesahan wali kelas.",
   };
 }
+
+export type EraporAccessScope = "all" | "homeroom" | "self" | "none";
+
+export interface EraporAccessInfo {
+  /** Boleh mengakses halaman manajemen E-Rapor (/admin/erapor atau /guru/erapor) */
+  canAccessManagement: boolean;
+  /** Boleh mengisi/mengubah catatan wali kelas, ekskul, serta mengesahkan/menerbitkan rapor */
+  canEditAndPublish: boolean;
+  /** Cakupan akses: semua kelas, hanya kelas binaan wali kelas, diri sendiri (siswa), atau tidak ada */
+  scope: EraporAccessScope;
+  /** Daftar kelas yang diizinkan bila scope === "homeroom" */
+  allowedClasses: string[];
+}
+
+/**
+ * Menentukan hak akses E-Rapor secara konsisten lintas seluruh peran SIMESA:
+ * - SUPERADMIN & ADMIN: akses penuh seluruh kelas (lihat, catatan, cetak, terbitkan).
+ * - KEPALA_SEKOLAH: pemantauan & cetak seluruh kelas (hanya baca, tidak edit/terbitkan).
+ * - WALI_KELAS (utama, peran tambahan, atau tercatat di classes.waliKelas): akses penuh HANYA pada kelas binaannya.
+ * - GURU Mapel murni, GURU_BK, GURU_PIKET, PEMBINA_EKSKUL (tanpa WALI_KELAS): tidak memiliki akses E-Rapor.
+ * - STAF_PERPUS & STAF_SARPRAS: tidak memiliki akses E-Rapor.
+ * - SISWA: hanya rapor miliknya sendiri yang telah berstatus "Diterbitkan" (/siswa/erapor).
+ */
+export function computeEraporAccessFromRoles(
+  allRoles: readonly string[],
+  homeroomClasses: readonly string[] = []
+): EraporAccessInfo {
+  const roleSet = new Set(
+    allRoles.map((r) => String(r || "").toUpperCase().trim()).filter(Boolean)
+  );
+  const normalizedClasses = Array.from(
+    new Set(
+      homeroomClasses
+        .map((k) => String(k || "").trim())
+        .filter(Boolean)
+    )
+  ).sort((a, b) => a.localeCompare(b));
+
+  if (roleSet.has("SUPERADMIN") || roleSet.has("ADMIN")) {
+    return {
+      canAccessManagement: true,
+      canEditAndPublish: true,
+      scope: "all",
+      allowedClasses: [],
+    };
+  }
+
+  if (roleSet.has("KEPALA_SEKOLAH")) {
+    return {
+      canAccessManagement: true,
+      canEditAndPublish: false,
+      scope: "all",
+      allowedClasses: [],
+    };
+  }
+
+  if (
+    !roleSet.has("SISWA") &&
+    (roleSet.has("WALI_KELAS") || normalizedClasses.length > 0)
+  ) {
+    return {
+      canAccessManagement: true,
+      canEditAndPublish: true,
+      scope: "homeroom",
+      allowedClasses: normalizedClasses,
+    };
+  }
+
+  if (roleSet.has("SISWA")) {
+    return {
+      canAccessManagement: false,
+      canEditAndPublish: false,
+      scope: "self",
+      allowedClasses: [],
+    };
+  }
+
+  return {
+    canAccessManagement: false,
+    canEditAndPublish: false,
+    scope: "none",
+    allowedClasses: [],
+  };
+}
+
+/**
+ * Mengecek apakah user dengan `access` tertentu boleh mengakses data E-Rapor untuk kelas `kelasName`.
+ */
+export function canAccessEraporClass(
+  access: EraporAccessInfo,
+  kelasName: string
+): boolean {
+  if (!access.canAccessManagement) return false;
+  if (access.scope === "all") return true;
+  if (access.scope === "homeroom") {
+    const target = kelasName.trim().toLowerCase();
+    return access.allowedClasses.some((k) => k.trim().toLowerCase() === target);
+  }
+  return false;
+}

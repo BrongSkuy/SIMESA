@@ -5,7 +5,8 @@ import { studentReportNotes, academicYears, students, spkScores } from "@/db/sch
 import { and, eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
-import { getPortalForRole } from "@/lib/rbac";
+import { resolveEraporAccessForUser } from "@/lib/erapor-auth";
+import { canAccessEraporClass } from "@/lib/erapor-utils";
 import { DEFAULT_PERIODE } from "@/lib/utils";
 import { logActivity } from "@/lib/audit-server";
 
@@ -18,6 +19,14 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const eraporAccess = await resolveEraporAccessForUser(session.user.id);
+  if (!eraporAccess.canAccessManagement) {
+    return NextResponse.json(
+      { error: "Akses ditolak: Anda tidak berwenang melihat catatan E-Rapor" },
+      { status: 403 }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const studentId = searchParams.get("studentId")?.trim();
   let periode = searchParams.get("periode")?.trim();
@@ -27,6 +36,27 @@ export async function GET(request: NextRequest) {
       { error: "Parameter studentId wajib diisi" },
       { status: 400 }
     );
+  }
+
+  if (eraporAccess.scope === "homeroom") {
+    const [targetStudent] = await db
+      .select({ kelas: students.kelas })
+      .from(students)
+      .where(eq(students.id, studentId))
+      .limit(1);
+
+    if (
+      targetStudent &&
+      !canAccessEraporClass(eraporAccess, targetStudent.kelas)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Akses ditolak: Anda hanya dapat melihat catatan siswa di kelas binaan Anda",
+        },
+        { status: 403 }
+      );
+    }
   }
 
   if (!periode) {
@@ -64,10 +94,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-  const portal = getPortalForRole(appRole || "");
-  if (portal !== "/admin" && portal !== "/guru") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const eraporAccess = await resolveEraporAccessForUser(session.user.id);
+  if (!eraporAccess.canEditAndPublish) {
+    return NextResponse.json(
+      {
+        error:
+          "Akses ditolak: Hanya Wali Kelas binaan dan Administrator yang berwenang mengubah catatan atau status rapor",
+      },
+      { status: 403 }
+    );
   }
 
   try {
@@ -83,13 +118,22 @@ export async function POST(request: NextRequest) {
     const statusRapor = (body.statusRapor || "Draf") as "Draf" | "Disahkan" | "Diterbitkan";
 
     const [existingStudent] = await db
-      .select({ id: students.id })
+      .select({ id: students.id, kelas: students.kelas })
       .from(students)
       .where(eq(students.id, studentId));
     if (!existingStudent) {
       return NextResponse.json(
         { error: "Siswa tidak ditemukan" },
         { status: 404 }
+      );
+    }
+
+    if (!canAccessEraporClass(eraporAccess, existingStudent.kelas)) {
+      return NextResponse.json(
+        {
+          error: `Akses ditolak: Anda hanya berwenang mengelola rapor siswa di kelas binaan Anda`,
+        },
+        { status: 403 }
       );
     }
 
@@ -184,10 +228,14 @@ export async function POST(request: NextRequest) {
       reqHeaders.get("x-real-ip") ||
       "127.0.0.1";
 
+    const userRecord = session.user as Record<string, unknown>;
     await logActivity({
       userId: session.user.id,
       userName: session.user.name || "Wali Kelas",
-      userRole: (session.user as any).role || (session.user as any).appRole || "wali_kelas",
+      userRole:
+        (userRecord.appRole as string) ||
+        (userRecord.role as string) ||
+        "wali_kelas",
       action: "UPDATE",
       module: "E_RAPOR",
       targetId: studentId,

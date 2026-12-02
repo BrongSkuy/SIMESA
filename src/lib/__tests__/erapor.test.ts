@@ -8,6 +8,8 @@ import {
   DEFAULT_KKM_KEY,
   canStudentPrintErapor,
   getStudentEraporGateInfo,
+  computeEraporAccessFromRoles,
+  canAccessEraporClass,
 } from "../erapor-utils";
 
 describe("E-Rapor Akademik & Penilaian Bagi Rata Unit Tests", () => {
@@ -211,5 +213,58 @@ describe("E-Rapor & KKM Utility Helpers (Input Leading Zero, 3-Color Zone, Dedup
     expect(getStudentEraporGateInfo("Disahkan").badgeLabel).toBe("Disahkan");
     expect(getStudentEraporGateInfo("Diterbitkan").canPrint).toBe(true);
     expect(getStudentEraporGateInfo("Diterbitkan").badgeLabel).toBe("Diterbitkan");
+  });
+
+  it("enforces E-Rapor RBAC accurately across all 11 SIMESA roles", () => {
+    // SUPERADMIN & ADMIN: full access to all classes
+    for (const role of ["SUPERADMIN", "ADMIN"]) {
+      const access = computeEraporAccessFromRoles([role]);
+      expect(access.canAccessManagement).toBe(true);
+      expect(access.canEditAndPublish).toBe(true);
+      expect(access.scope).toBe("all");
+      expect(canAccessEraporClass(access, "X-A")).toBe(true);
+      expect(canAccessEraporClass(access, "XI-B")).toBe(true);
+    }
+
+    // KEPALA_SEKOLAH: read-only monitoring & print for all classes
+    const kepsek = computeEraporAccessFromRoles(["KEPALA_SEKOLAH"]);
+    expect(kepsek.canAccessManagement).toBe(true);
+    expect(kepsek.canEditAndPublish).toBe(false);
+    expect(kepsek.scope).toBe("all");
+    expect(canAccessEraporClass(kepsek, "X-A")).toBe(true);
+
+    // STAF_PERPUS & STAF_SARPRAS: NO E-Rapor access
+    for (const role of ["STAF_PERPUS", "STAF_SARPRAS"]) {
+      const access = computeEraporAccessFromRoles([role]);
+      expect(access.canAccessManagement).toBe(false);
+      expect(access.canEditAndPublish).toBe(false);
+      expect(access.scope).toBe("none");
+      expect(canAccessEraporClass(access, "X-A")).toBe(false);
+    }
+
+    // Pure GURU, GURU_BK, GURU_PIKET, PEMBINA_EKSKUL without Wali Kelas: NO E-Rapor access
+    for (const role of ["GURU", "GURU_BK", "GURU_PIKET", "PEMBINA_EKSKUL"]) {
+      const access = computeEraporAccessFromRoles([role], []);
+      expect(access.canAccessManagement).toBe(false);
+      expect(access.canEditAndPublish).toBe(false);
+      expect(access.scope).toBe("none");
+      expect(canAccessEraporClass(access, "X-A")).toBe(false);
+    }
+
+    // Guru with additional WALI_KELAS role or homeroom assignment: ONLY their homeroom class
+    const wali = computeEraporAccessFromRoles(["GURU", "WALI_KELAS"], ["X-B"]);
+    expect(wali.canAccessManagement).toBe(true);
+    expect(wali.canEditAndPublish).toBe(true);
+    expect(wali.scope).toBe("homeroom");
+    expect(wali.allowedClasses).toEqual(["X-B"]);
+    expect(canAccessEraporClass(wali, "X-B")).toBe(true);
+    expect(canAccessEraporClass(wali, "X-A")).toBe(false);
+
+    // SISWA: self-only (no management access)
+    const siswa = computeEraporAccessFromRoles(["SISWA"]);
+    expect(siswa.canAccessManagement).toBe(false);
+    expect(siswa.canEditAndPublish).toBe(false);
+    expect(siswa.scope).toBe("self");
+    expect(canAccessEraporClass(siswa, "X-A")).toBe(false);
   });
 });

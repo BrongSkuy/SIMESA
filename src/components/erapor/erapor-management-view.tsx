@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
 import {
   FileSpreadsheet,
   Printer,
@@ -14,10 +15,12 @@ import {
   Filter,
   ArrowUpDown,
   Send,
+  ShieldAlert,
+  ArrowLeft,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CardDescription, CardTitle } from "@/components/ui/card";
 import {
@@ -56,6 +59,7 @@ import type {
 import {
   DEFAULT_KKM_FALLBACK,
   getKkmAverageColorInfo,
+  type EraporAccessInfo,
 } from "@/lib/erapor-utils";
 
 function getInitials(name: string): string {
@@ -84,6 +88,9 @@ interface EraporManagementViewProps {
 export function EraporManagementView({
   portal = "guru",
 }: EraporManagementViewProps) {
+  const [eraporAccess, setEraporAccess] = useState<EraporAccessInfo | null>(
+    null
+  );
   const [kelasList, setKelasList] = useState<KelasOption[]>([]);
   const [selectedKelas, setSelectedKelas] = useState<string>("");
   const [loadingClasses, setLoadingClasses] = useState(true);
@@ -139,24 +146,59 @@ export function EraporManagementView({
   const [savingNote, setSavingNote] = useState(false);
 
   const activeDefaultKkm = summaryData?.defaultKkm ?? DEFAULT_KKM_FALLBACK;
+  const canEditAndPublish = eraporAccess?.canEditAndPublish ?? false;
 
-  // 1. Muat daftar kelas saat mount
+  // 1. Muat hak akses E-Rapor & daftar kelas yang boleh diakses saat mount
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/classes")
-      .then((res) => res.json())
-      .then((data) => {
+    Promise.all([
+      fetch("/api/user/roles").then((res) => (res.ok ? res.json() : null)),
+      fetch("/api/classes").then((res) => (res.ok ? res.json() : [])),
+    ])
+      .then(([rolesData, classesData]) => {
         if (cancelled) return;
-        if (Array.isArray(data)) {
-          setKelasList(data);
-          if (data.length > 0) {
-            setSelectedKelas(data[0].namaKelas);
-            setBulkSelectedClasses([data[0].namaKelas]);
-          }
+
+        const access: EraporAccessInfo = rolesData?.eraporAccess ?? {
+          scope: "none",
+          canAccessManagement: false,
+          canEditAndPublish: false,
+          allowedClasses: [],
+        };
+        setEraporAccess(access);
+
+        if (!access.canAccessManagement) {
+          setKelasList([]);
+          setSelectedKelas("");
+          setBulkSelectedClasses([]);
+          return;
+        }
+
+        const allClasses: KelasOption[] = Array.isArray(classesData)
+          ? classesData
+          : [];
+
+        const allowedSet = new Set(
+          access.allowedClasses.map((k) => k.trim().toLowerCase())
+        );
+
+        const accessibleClasses =
+          access.scope === "homeroom"
+            ? allClasses.filter((c) =>
+                allowedSet.has(c.namaKelas.trim().toLowerCase())
+              )
+            : allClasses;
+
+        setKelasList(accessibleClasses);
+        if (accessibleClasses.length > 0) {
+          setSelectedKelas(accessibleClasses[0].namaKelas);
+          setBulkSelectedClasses([accessibleClasses[0].namaKelas]);
+        } else {
+          setSelectedKelas("");
+          setBulkSelectedClasses([]);
         }
       })
       .catch(() => {
-        if (!cancelled) toast.error("Gagal memuat daftar kelas");
+        if (!cancelled) toast.error("Gagal memuat hak akses dan daftar kelas");
       })
       .finally(() => {
         if (!cancelled) setLoadingClasses(false);
@@ -469,6 +511,63 @@ export function EraporManagementView({
     }
   };
 
+  // Blokir tampilan untuk peran yang tidak memiliki wewenang pengelolaan E-Rapor
+  // (mis. Guru Mapel non-Wali Kelas, Guru BK, Guru Piket, Pembina Ekskul, Staf Perpus/Sarpras)
+  if (!loadingClasses && eraporAccess && !eraporAccess.canAccessManagement) {
+    return (
+      <ModulePageShell
+        title="Laporan Hasil Belajar Siswa (E-Rapor)"
+        eyebrow={`Laporan Hasil Belajar | ${portal === "admin" ? "Portal Admin" : "Portal Guru"}`}
+        description="Halaman ini hanya tersedia untuk Wali Kelas dan jajaran manajemen sekolah."
+        icon={FileSpreadsheet}
+        theme="emerald"
+        sheetClassName="p-8 sm:p-12"
+      >
+        <div className="max-w-md mx-auto text-center space-y-4">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 border border-amber-200 text-amber-600">
+            <ShieldAlert className="h-6 w-6" />
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="text-base font-bold text-slate-900">
+              Akses Khusus Wali Kelas &amp; Manajemen
+            </h2>
+            <p className="text-xs leading-relaxed text-slate-600">
+              Pengelolaan catatan rapor, pratinjau, dan penerbitan E-Rapor hanya
+              dapat diakses oleh <strong>Wali Kelas</strong> untuk kelas
+              binaannya, <strong>Kepala Sekolah</strong>, serta{" "}
+              <strong>Administrator</strong>. Guru mata pelajaran cukup
+              menginput nilai melalui menu <strong>Input Nilai</strong>.
+            </p>
+          </div>
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
+            <Link
+              href={portal === "admin" ? "/admin" : "/guru"}
+              className={buttonVariants({
+                variant: "outline",
+                size: "sm",
+                className: "gap-1.5",
+              })}
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Kembali ke Beranda
+            </Link>
+            {portal === "guru" && (
+              <Link
+                href="/guru/nilai"
+                className={buttonVariants({
+                  size: "sm",
+                  className: "bg-emerald-600 hover:bg-emerald-500 text-white",
+                })}
+              >
+                Buka Input Nilai
+              </Link>
+            )}
+          </div>
+        </div>
+      </ModulePageShell>
+    );
+  }
+
   return (
     <ModulePageShell
       title="Laporan Hasil Belajar Siswa (E-Rapor)"
@@ -559,15 +658,25 @@ export function EraporManagementView({
             Cetak Massal
           </button>
 
-          <button
-            type="button"
-            onClick={() => setPublishModalOpen(true)}
-            disabled={!selectedKelas || loadingSummary || stats.total === 0}
-            className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/30 rounded-xl px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-all cursor-pointer disabled:opacity-50"
-          >
-            <Send className="w-3.5 h-3.5" />
-            Terbitkan Rapor
-          </button>
+          {canEditAndPublish ? (
+            <button
+              type="button"
+              onClick={() => setPublishModalOpen(true)}
+              disabled={!selectedKelas || loadingSummary || stats.total === 0}
+              className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/30 rounded-xl px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-all cursor-pointer disabled:opacity-50"
+            >
+              <Send className="w-3.5 h-3.5" />
+              Terbitkan Rapor
+            </button>
+          ) : (
+            !loadingClasses &&
+            eraporAccess?.canAccessManagement && (
+              <span className="inline-flex items-center gap-1.5 bg-white/[0.08] border border-white/15 rounded-xl px-3 py-2 text-xs font-medium text-emerald-100/90 backdrop-blur-xs">
+                <Eye className="w-3.5 h-3.5 text-emerald-300" />
+                Mode Pemantauan
+              </span>
+            )
+          )}
         </>
       }
       afterSheet={
@@ -593,26 +702,30 @@ export function EraporManagementView({
           />
 
           {/* MODAL TERBITKAN RAPOR KELAS */}
-          <EraporPublishClassModal
-            open={publishModalOpen}
-            onOpenChange={setPublishModalOpen}
-            selectedKelas={selectedKelas}
-            stats={stats}
-            publishingClass={publishingClass}
-            onPublishClass={handlePublishClass}
-          />
+          {canEditAndPublish && (
+            <EraporPublishClassModal
+              open={publishModalOpen}
+              onOpenChange={setPublishModalOpen}
+              selectedKelas={selectedKelas}
+              stats={stats}
+              publishingClass={publishingClass}
+              onPublishClass={handlePublishClass}
+            />
+          )}
 
           {/* MODAL INPUT CATATAN WALI KELAS DAN EKSKUL */}
-          <EraporNoteModal
-            open={noteModalOpen}
-            onOpenChange={setNoteModalOpen}
-            selectedKelas={selectedKelas}
-            selectedStudent={selectedStudentForNote}
-            noteForm={noteForm}
-            onNoteFormChange={setNoteForm}
-            savingNote={savingNote}
-            onSaveNote={handleSaveNote}
-          />
+          {canEditAndPublish && (
+            <EraporNoteModal
+              open={noteModalOpen}
+              onOpenChange={setNoteModalOpen}
+              selectedKelas={selectedKelas}
+              selectedStudent={selectedStudentForNote}
+              noteForm={noteForm}
+              onNoteFormChange={setNoteForm}
+              savingNote={savingNote}
+              onSaveNote={handleSaveNote}
+            />
+          )}
 
           {/* MODAL PRATINJAU CETAK E-RAPOR INTERNAL (SERAGAM DENGAN SP DAN DISPENSASI) */}
           <Dialog
@@ -641,14 +754,30 @@ export function EraporManagementView({
       }
     >
       {/* Container Konten Utama di dalam White Sheet */}
-      {kelasList.length === 0 ? (
+      {loadingClasses ? (
+        <div className="py-16 text-center text-slate-500 space-y-2">
+          <Loader2 className="h-6 w-6 animate-spin mx-auto text-emerald-600" />
+          <p className="text-xs font-medium">
+            Memuat hak akses dan daftar kelas...
+          </p>
+        </div>
+      ) : kelasList.length === 0 ? (
         <div className="p-10 text-center space-y-2">
           <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 border border-slate-200 text-slate-400">
             <Users className="h-5 w-5" />
           </div>
           <p className="text-xs font-semibold text-slate-700">
-            Belum Ada Data Kelas Terdaftar
+            {eraporAccess?.scope === "homeroom"
+              ? "Belum Ada Kelas Binaan Terdaftar"
+              : "Belum Ada Data Kelas Terdaftar"}
           </p>
+          {eraporAccess?.scope === "homeroom" && (
+            <p className="text-xs text-slate-500 max-w-md mx-auto">
+              Anda belum ditugaskan sebagai Wali Kelas pada kelas mana pun.
+              Hubungi Administrator untuk menetapkan kelas binaan Anda di Data
+              Kelas.
+            </p>
+          )}
         </div>
       ) : (
         <div className="p-5 sm:p-6 space-y-4">
@@ -902,7 +1031,7 @@ export function EraporManagementView({
                     return (
                       <TableRow
                         key={`${s.studentId}-${idx}`}
-                        className="group/row transition-all duration-200 hover:bg-slate-50/90 cursor-pointer border-b border-slate-100 last:border-0"
+                        className="group/row transition-all duration-200 hover:bg-slate-50/90 border-b border-slate-100 last:border-0"
                       >
                         <TableCell className="pl-6 text-center font-mono text-xs text-slate-500 whitespace-nowrap">
                           {idx + 1}
@@ -980,16 +1109,18 @@ export function EraporManagementView({
                         </TableCell>
                         <TableCell className="text-right pr-6 whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">
-                            <Button
-                              variant="ghost"
-                              size="xs"
-                              onClick={() => handleOpenNoteModal(s)}
-                              className="h-7 px-2 text-xs gap-1"
-                              title="Input Catatan Wali Kelas dan Ekstrakurikuler"
-                            >
-                              <Edit3 className="w-3.5 h-3.5 text-blue-500 " />
-                              Catatan
-                            </Button>
+                            {canEditAndPublish && (
+                              <Button
+                                variant="ghost"
+                                size="xs"
+                                onClick={() => handleOpenNoteModal(s)}
+                                className="h-7 px-2 text-xs gap-1"
+                                title="Input Catatan Wali Kelas dan Ekstrakurikuler"
+                              >
+                                <Edit3 className="w-3.5 h-3.5 text-blue-500 " />
+                                Catatan
+                              </Button>
+                            )}
                             <Button
                               variant="outline"
                               size="xs"

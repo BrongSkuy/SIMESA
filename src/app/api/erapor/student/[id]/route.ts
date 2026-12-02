@@ -4,9 +4,9 @@ import { students } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
-import { getPortalForRole } from "@/lib/rbac";
 import { getStudentReportCard } from "@/lib/erapor";
-import { canStudentPrintErapor } from "@/lib/erapor-utils";
+import { resolveEraporAccessForUser } from "@/lib/erapor-auth";
+import { canAccessEraporClass, canStudentPrintErapor } from "@/lib/erapor-utils";
 
 export const dynamic = "force-dynamic";
 
@@ -30,11 +30,11 @@ export async function GET(
     );
   }
 
-  const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-  const portal = getPortalForRole(appRole || "");
+  const eraporAccess = await resolveEraporAccessForUser(session.user.id);
+  const isSelfStudent = eraporAccess.scope === "self";
 
   // Jika siswa mengakses, pastikan siswa hanya mengakses rapor dirinya sendiri
-  if (portal === "/siswa") {
+  if (isSelfStudent) {
     const [ownStudent] = await db
       .select({ id: students.id })
       .from(students)
@@ -46,8 +46,33 @@ export async function GET(
         { status: 403 }
       );
     }
-  } else if (portal !== "/admin" && portal !== "/guru") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  } else if (!eraporAccess.canAccessManagement) {
+    return NextResponse.json(
+      {
+        error:
+          "Akses ditolak: Hanya Wali Kelas, Kepala Sekolah, dan Administrator yang dapat mengakses E-Rapor siswa",
+      },
+      { status: 403 }
+    );
+  } else if (eraporAccess.scope === "homeroom") {
+    const [targetStudent] = await db
+      .select({ id: students.id, kelas: students.kelas })
+      .from(students)
+      .where(eq(students.id, studentId))
+      .limit(1);
+
+    if (
+      targetStudent &&
+      !canAccessEraporClass(eraporAccess, targetStudent.kelas)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Akses ditolak: Anda hanya dapat melihat rapor siswa di kelas binaan Anda",
+        },
+        { status: 403 }
+      );
+    }
   }
 
   const { searchParams } = new URL(request.url);
@@ -63,7 +88,7 @@ export async function GET(
     }
 
     // Untuk portal siswa: kunci lembar rapor sebelum berstatus "Diterbitkan"
-    if (portal === "/siswa" && !canStudentPrintErapor(reportCard.statusRapor)) {
+    if (isSelfStudent && !canStudentPrintErapor(reportCard.statusRapor)) {
       const jumlahMapelTerisi = reportCard.subjects.filter(
         (s) => s.nilaiAkhir !== null
       ).length;

@@ -1,19 +1,22 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { getUserFullRoles } from "@/lib/rbac-server";
+import { resolveEraporAccessForUser } from "@/lib/erapor-auth";
 import { ROLE_CONFIGS, ROLE_PERMISSIONS } from "@/lib/rbac";
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const userId = session.user.id;
-  const { primaryRole, additionalRoles, allRoles } = await getUserFullRoles(
-    userId
-  );
+  const [{ primaryRole, additionalRoles, allRoles }, eraporAccess] =
+    await Promise.all([
+      getUserFullRoles(userId),
+      resolveEraporAccessForUser(userId),
+    ]);
 
   const rolesInfo = allRoles.map((role) => ({
     role,
@@ -26,6 +29,7 @@ export async function GET(request: NextRequest) {
     additionalRoles,
     allRoles,
     rolesInfo,
+    eraporAccess,
   });
 }
 

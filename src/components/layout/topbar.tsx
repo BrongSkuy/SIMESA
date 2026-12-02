@@ -317,6 +317,27 @@ export const SISWA_NAV_ITEMS = [
   { label: "Leaderboard", href: "/siswa/leaderboard", icon: Trophy },
 ];
 
+/**
+ * Menyaring grup dropdown navigasi berdasarkan hak akses modul user.
+ * Menyembunyikan menu manajemen E-Rapor (/guru/erapor & /admin/erapor)
+ * untuk pengguna yang tidak berwenang (misalnya Guru Mapel non-Wali Kelas,
+ * Guru BK/Piket/Pembina tanpa peran Wali Kelas, atau Staf Perpus/Sarpras).
+ */
+export function filterNavGroupsForAccess(
+  groups: NavDropdownGroup[],
+  options: { canAccessErapor: boolean }
+): NavDropdownGroup[] {
+  if (options.canAccessErapor) return groups;
+  return groups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) => item.href !== "/guru/erapor" && item.href !== "/admin/erapor"
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
+}
+
 function getInitials(name: string): string {
   return (
     name
@@ -346,6 +367,8 @@ function getRoleMeta(role: UserRole) {
 interface TopbarProps {
   user: TopbarUser;
   onMenuClick: () => void;
+  extraRoles?: AppRole[];
+  canAccessErapor?: boolean;
 }
 
 interface AcademicYearItem {
@@ -355,12 +378,19 @@ interface AcademicYearItem {
   isActive: boolean;
 }
 
-export function Topbar({ user, onMenuClick }: TopbarProps) {
+export function Topbar({
+  user,
+  onMenuClick,
+  extraRoles: extraRolesProp,
+  canAccessErapor: canAccessEraporProp,
+}: TopbarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [academicYearDisplay, setAcademicYearDisplay] = useState("T.A. 2025/2026 - Genap");
-  const [isNavbarHidden, setIsNavbarHidden] = useState(false);
+  const [hiddenAtPath, setHiddenAtPath] = useState<string | null>(null);
+  const isNavbarHidden = hiddenAtPath === pathname;
+  const pathnameRef = useRef(pathname);
   const headerRef = useRef<HTMLElement | null>(null);
   const lastScrollYRef = useRef(0);
   const anchorYRef = useRef(0);
@@ -368,9 +398,9 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
   const profileMenuOpenRef = useRef(false);
 
   useEffect(() => {
+    pathnameRef.current = pathname;
     hiddenRef.current = false;
     profileMenuOpenRef.current = false;
-    setIsNavbarHidden(false);
     const y = typeof window !== "undefined" ? Math.max(0, window.scrollY) : 0;
     lastScrollYRef.current = y;
     anchorYRef.current = y;
@@ -397,7 +427,7 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
       if (currentY <= 80 || profileMenuOpenRef.current) {
         if (hiddenRef.current) {
           hiddenRef.current = false;
-          setIsNavbarHidden(false);
+          setHiddenAtPath(null);
         }
         anchorYRef.current = currentY;
         return;
@@ -414,7 +444,7 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
           currentY - anchorYRef.current >= HIDE_DISTANCE
         ) {
           hiddenRef.current = true;
-          setIsNavbarHidden(true);
+          setHiddenAtPath(pathnameRef.current);
           anchorYRef.current = currentY;
         }
       } else {
@@ -430,7 +460,7 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
           anchorYRef.current - currentY >= SHOW_DISTANCE
         ) {
           hiddenRef.current = false;
-          setIsNavbarHidden(false);
+          setHiddenAtPath(null);
           anchorYRef.current = currentY;
         }
       }
@@ -468,22 +498,47 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
     };
   }, []);
 
-  const [extraRoles, setExtraRoles] = useState<AppRole[]>([]);
+  const [fetchedExtraRoles, setFetchedExtraRoles] = useState<AppRole[]>([]);
+  const [fetchedCanAccessErapor, setFetchedCanAccessErapor] = useState<boolean | null>(null);
 
   useEffect(() => {
+    if (extraRolesProp !== undefined && canAccessEraporProp !== undefined) {
+      return;
+    }
     let cancelled = false;
     fetch("/api/user/roles")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (!cancelled && data && Array.isArray(data.additionalRoles)) {
-          setExtraRoles(data.additionalRoles);
+        if (cancelled || !data) return;
+        if (Array.isArray(data.additionalRoles)) {
+          setFetchedExtraRoles(data.additionalRoles);
+        }
+        if (typeof data.eraporAccess?.canAccessManagement === "boolean") {
+          setFetchedCanAccessErapor(data.eraporAccess.canAccessManagement);
         }
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [extraRolesProp, canAccessEraporProp]);
+
+  const extraRoles = extraRolesProp ?? fetchedExtraRoles;
+  const fallbackCanAccessErapor = [
+    "SUPERADMIN",
+    "ADMIN",
+    "KEPALA_SEKOLAH",
+    "WALI_KELAS",
+  ].includes(String(user.role || "").toUpperCase());
+  const canAccessErapor =
+    canAccessEraporProp ?? fetchedCanAccessErapor ?? fallbackCanAccessErapor;
+
+  const visibleAdminGroups = filterNavGroupsForAccess(ADMIN_DROPDOWN_GROUPS, {
+    canAccessErapor,
+  });
+  const visibleGuruGroups = filterNavGroupsForAccess(GURU_DROPDOWN_GROUPS, {
+    canAccessErapor,
+  });
 
   const roleMeta = getRoleMeta(user.role);
   const homeHref = getPortalForRole(user.role);
@@ -587,7 +642,7 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
       onFocus={() => {
         if (hiddenRef.current) {
           hiddenRef.current = false;
-          setIsNavbarHidden(false);
+          setHiddenAtPath(null);
         }
       }}
       className={cn(
@@ -655,7 +710,7 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
                   Beranda
                 </Link>
 
-                {ADMIN_DROPDOWN_GROUPS.map(renderDropdownGroup)}
+                {visibleAdminGroups.map(renderDropdownGroup)}
               </>
             ) : isPortalGuru ? (
               <>
@@ -672,7 +727,7 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
                   Beranda
                 </Link>
 
-                {GURU_DROPDOWN_GROUPS.map(renderDropdownGroup)}
+                {visibleGuruGroups.map(renderDropdownGroup)}
 
                 <Link
                   href="/guru/leaderboard"
@@ -733,7 +788,7 @@ export function Topbar({ user, onMenuClick }: TopbarProps) {
                 profileMenuOpenRef.current = open;
                 if (open && hiddenRef.current) {
                   hiddenRef.current = false;
-                  setIsNavbarHidden(false);
+                  setHiddenAtPath(null);
                 }
               }}
             >

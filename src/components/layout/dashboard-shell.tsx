@@ -9,7 +9,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { authClient, isSigningOut } from "@/lib/auth-client";
 import type { UserRole } from "@/lib/mock-data";
-import { getPortalForRole } from "@/lib/rbac";
+import { getPortalForRole, type AppRole } from "@/lib/rbac";
 
 interface DashboardShellProps {
   children: React.ReactNode;
@@ -18,10 +18,34 @@ interface DashboardShellProps {
 
 export function DashboardShell({ children, role }: DashboardShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [extraRoles, setExtraRoles] = useState<AppRole[]>([]);
+  const [canAccessErapor, setCanAccessErapor] = useState<boolean | undefined>(
+    undefined
+  );
   const router = useRouter();
   const redirectingRef = useRef(false);
 
   const { data: session, isPending } = authClient.useSession();
+
+  useEffect(() => {
+    if (!session?.user?.id) return;
+    let cancelled = false;
+    fetch("/api/user/roles")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        if (Array.isArray(data.additionalRoles)) {
+          setExtraRoles(data.additionalRoles);
+        }
+        if (typeof data.eraporAccess?.canAccessManagement === "boolean") {
+          setCanAccessErapor(data.eraporAccess.canAccessManagement);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.user?.id]);
 
   useEffect(() => {
     if (isPending || isSigningOut() || redirectingRef.current) return;
@@ -85,7 +109,12 @@ export function DashboardShell({ children, role }: DashboardShellProps) {
     <TooltipProvider>
       <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800">
         {/* Sticky Dark Enterprise Top Navigation Bar */}
-        <Topbar user={user} onMenuClick={() => setMobileOpen(true)} />
+        <Topbar
+          user={user}
+          onMenuClick={() => setMobileOpen(true)}
+          extraRoles={extraRoles}
+          canAccessErapor={canAccessErapor}
+        />
 
         {/* Mobile Dark Navigation Drawer (< lg) */}
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -94,7 +123,11 @@ export function DashboardShell({ children, role }: DashboardShellProps) {
             className="w-[280px] p-0 bg-[#0F172A] border-slate-800 text-white"
           >
             <SheetTitle className="sr-only">Menu Navigasi SIMESA SMK Penerbangan Dirgantara</SheetTitle>
-            <Sidebar role={user.role} onToggle={() => setMobileOpen(false)} />
+            <Sidebar
+              role={user.role}
+              onToggle={() => setMobileOpen(false)}
+              canAccessErapor={canAccessErapor}
+            />
           </SheetContent>
         </Sheet>
 

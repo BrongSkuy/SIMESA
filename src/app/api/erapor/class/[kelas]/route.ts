@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
-import { getPortalForRole } from "@/lib/rbac";
 import { getClassReportSummary } from "@/lib/erapor";
+import { resolveEraporAccessForUser } from "@/lib/erapor-auth";
+import { canAccessEraporClass } from "@/lib/erapor-utils";
 
 export const dynamic = "force-dynamic";
 
@@ -16,12 +17,6 @@ export async function GET(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
-  const portal = getPortalForRole(appRole || "");
-  if (portal !== "/admin" && portal !== "/guru") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
-
   const { kelas } = await params;
   const decodedKelas = decodeURIComponent(kelas).trim();
 
@@ -29,6 +24,18 @@ export async function GET(
     return NextResponse.json(
       { error: "Parameter kelas wajib diisi" },
       { status: 400 }
+    );
+  }
+
+  const eraporAccess = await resolveEraporAccessForUser(session.user.id);
+  if (!canAccessEraporClass(eraporAccess, decodedKelas)) {
+    return NextResponse.json(
+      {
+        error: eraporAccess.canAccessManagement
+          ? `Akses ditolak: Anda hanya berwenang mengakses E-Rapor kelas binaan Anda`
+          : "Akses ditolak: Halaman E-Rapor hanya tersedia untuk Wali Kelas, Kepala Sekolah, dan Administrator",
+      },
+      { status: 403 }
     );
   }
 

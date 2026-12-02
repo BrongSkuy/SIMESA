@@ -10,14 +10,12 @@ import {
 import { and, eq, inArray } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
-import { getPortalForRole } from "@/lib/rbac";
+import { resolveEraporAccessForUser } from "@/lib/erapor-auth";
+import { canAccessEraporClass } from "@/lib/erapor-utils";
 import { DEFAULT_PERIODE } from "@/lib/utils";
 import { logActivity } from "@/lib/audit-server";
-import type { EraporStatus } from "@/lib/erapor-utils";
 
 export const dynamic = "force-dynamic";
-
-const ALLOWED_STATUSES: EraporStatus[] = ["Draf", "Disahkan", "Diterbitkan"];
 
 // POST /api/erapor/publish-class — Ubah status penerbitan rapor satu kelas sekaligus
 export async function POST(request: NextRequest) {
@@ -30,15 +28,30 @@ export async function POST(request: NextRequest) {
   const appRole = (session.user as Record<string, unknown>)?.appRole as
     | string
     | undefined;
-  const portal = getPortalForRole(appRole || "");
-  if (portal !== "/admin" && portal !== "/guru") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const eraporAccess = await resolveEraporAccessForUser(session.user.id);
+  if (!eraporAccess.canEditAndPublish) {
+    return NextResponse.json(
+      {
+        error:
+          "Akses ditolak: Hanya Wali Kelas binaan dan Administrator yang berwenang menerbitkan atau mengubah status rapor kelas",
+      },
+      { status: 403 }
+    );
   }
 
   try {
     const parsed = await parseJsonBody(request, eraporPublishClassSchema);
     if (!parsed.success) return parsed.response;
     const { kelas, targetStatus } = parsed.data;
+
+    if (!canAccessEraporClass(eraporAccess, kelas)) {
+      return NextResponse.json(
+        {
+          error: `Akses ditolak: Anda hanya berwenang menerbitkan rapor untuk kelas binaan Anda`,
+        },
+        { status: 403 }
+      );
+    }
     let periode = parsed.data.periode || "";
 
     if (!periode) {
