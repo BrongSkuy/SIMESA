@@ -870,26 +870,6 @@ export function Topbar({
                   <p className="text-[11px] font-mono text-slate-500 truncate">
                     {user.username ? `@${user.username}` : user.email}
                   </p>
-                  {extraRoles.length > 0 && (
-                    <div className="pt-1 flex flex-wrap gap-1">
-                      {extraRoles.map((r) => {
-                        const cfg = ROLE_CONFIGS[r];
-                        return (
-                          <span
-                            key={r}
-                            className={cn(
-                              "inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-medium border",
-                              cfg
-                                ? cfg.badgeColor
-                                : "bg-amber-50 text-amber-700 border-amber-200"
-                            )}
-                          >
-                            +{cfg ? cfg.label : r}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  )}
                 </div>
 
                 <DropdownMenuSeparator className="bg-slate-100 my-1" />

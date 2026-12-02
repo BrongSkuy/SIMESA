@@ -99,7 +99,7 @@ export default function GuruDashboard() {
         title="Ringkasan Pengajaran Guru"
         badge="Portal Guru"
         icon={LayoutDashboard}
-        description={`Selamat bertugas, ${teacherName}. Kelola presensi harian dan penilaian kelas Anda.`}
+        description={`Selamat bertugas, ${teacherName.replace(/\.+$/, "")}. Kelola presensi harian dan penilaian kelas Anda.`}
         roleContent={
           <RoleBadgesStrip
             primaryRole={primaryRole}
