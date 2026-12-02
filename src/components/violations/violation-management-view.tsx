@@ -14,6 +14,13 @@ import {
   TableCell,
 } from "@/components/ui/table";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Search,
   Plus,
   Printer,
@@ -368,6 +375,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
     label: string;
   } | null>(null);
   const [deletingLetter, setDeletingLetter] = useState(false);
+  const [updatingSpStatusId, setUpdatingSpStatusId] = useState<string | null>(null);
 
   // Request sequence guard untuk mencegah race condition saat ganti filter kelas cepat
   const loadReqIdRef = useRef(0);
@@ -955,6 +963,35 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
   const handleOpenHomeVisitShortcut = (studentId?: string) => {
     setHomeVisitDefaultStudentId(studentId);
     setHomeVisitModalOpen(true);
+  };
+
+  const handleUpdateWarningLetterStatus = async (
+    letterId: string,
+    statusPanggilan: "Menunggu Panggilan" | "Hadir" | "Tidak Hadir"
+  ) => {
+    if (updatingSpStatusId === letterId) return;
+    setUpdatingSpStatusId(letterId);
+    try {
+      const res = await fetch("/api/violations/warning-letters", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: letterId, statusPanggilan }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Gagal memperbarui status panggilan SP");
+      }
+      toast.success(`Status panggilan diperbarui menjadi ${statusPanggilan}`);
+      await loadData();
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Gagal memperbarui status panggilan SP"
+      );
+    } finally {
+      setUpdatingSpStatusId(null);
+    }
   };
 
   const executeDeleteArchiveLetter = async () => {
@@ -2312,16 +2349,73 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                               <TableCell className="text-xs text-slate-600">
                                 {item.diterbitkanOleh}
                               </TableCell>
-                              <TableCell className="text-xs max-w-[200px]">
+                              <TableCell className="text-xs max-w-[230px]">
                                 {isSp ? (
-                                  <div className="space-y-0.5">
-                                    <span className="text-[11px] font-semibold text-rose-700 font-mono block">
-                                      {item.row.totalPoinSaatSp} Poin
-                                    </span>
-                                    <span className="text-[11px] text-slate-500 block truncate">
-                                      {item.row.meta?.jenisPelanggaran ||
-                                        item.row.statusPanggilan}
-                                    </span>
+                                  <div className="space-y-1.5">
+                                    <div className="space-y-0.5">
+                                      <span className="text-[11px] font-semibold text-rose-700 font-mono block">
+                                        {item.row.totalPoinSaatSp} Poin
+                                      </span>
+                                      {item.row.meta?.jenisPelanggaran && (
+                                        <span className="text-[11px] text-slate-500 block truncate">
+                                          {item.row.meta.jenisPelanggaran}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <Select
+                                      value={
+                                        item.row.statusPanggilan === "Hadir" ||
+                                        item.row.statusPanggilan === "Tidak Hadir"
+                                          ? item.row.statusPanggilan
+                                          : "Menunggu Panggilan"
+                                      }
+                                      disabled={updatingSpStatusId === item.id}
+                                      onValueChange={(val) => {
+                                        if (
+                                          val === "Menunggu Panggilan" ||
+                                          val === "Hadir" ||
+                                          val === "Tidak Hadir"
+                                        ) {
+                                          handleUpdateWarningLetterStatus(item.id, val);
+                                        }
+                                      }}
+                                    >
+                                      <SelectTrigger
+                                        className={cn(
+                                          "h-7 w-[165px] text-[11px] font-semibold cursor-pointer px-2",
+                                          item.row.statusPanggilan === "Hadir"
+                                            ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                                            : item.row.statusPanggilan === "Tidak Hadir"
+                                            ? "bg-rose-50 text-rose-800 border-rose-200"
+                                            : "bg-amber-50 text-amber-800 border-amber-200"
+                                        )}
+                                      >
+                                        <SelectValue>
+                                          {(val) =>
+                                            typeof val === "string" && val
+                                              ? val
+                                              : "Menunggu Panggilan"
+                                          }
+                                        </SelectValue>
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        <SelectItem
+                                          value="Menunggu Panggilan"
+                                          className="text-xs"
+                                        >
+                                          Menunggu Panggilan
+                                        </SelectItem>
+                                        <SelectItem value="Hadir" className="text-xs">
+                                          Hadir
+                                        </SelectItem>
+                                        <SelectItem
+                                          value="Tidak Hadir"
+                                          className="text-xs"
+                                        >
+                                          Tidak Hadir
+                                        </SelectItem>
+                                      </SelectContent>
+                                    </Select>
                                   </div>
                                 ) : (
                                   <div className="space-y-0.5">

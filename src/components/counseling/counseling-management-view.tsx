@@ -37,6 +37,7 @@ import {
   Calendar,
   Clock,
   UserCheck,
+  XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
@@ -190,6 +191,8 @@ export function CounselingManagementView() {
   const [printModalOpen, setPrintModalOpen] = useState(false);
   const [selectedDispensation, setSelectedDispensation] = useState<DispensationLetterItem | null>(null);
   const [confirmDeleteSessionId, setConfirmDeleteSessionId] = useState<string | null>(null);
+  const [confirmDeleteMonitoring, setConfirmDeleteMonitoring] = useState<StudentMonitoringLogItem | null>(null);
+  const [confirmDeleteDispensation, setConfirmDeleteDispensation] = useState<DispensationLetterItem | null>(null);
 
   // Home Visit modal controls
   const [homeVisitModalOpen, setHomeVisitModalOpen] = useState(false);
@@ -458,6 +461,56 @@ export function CounselingManagementView() {
     } catch (err) {
       console.error("Error updating dispensation status:", err);
       toast.error("Gagal memperbarui status dispensasi");
+    } finally {
+      setBusyActionId(null);
+    }
+  };
+
+  const executeDeleteMonitoring = async () => {
+    const target = confirmDeleteMonitoring;
+    if (!target || busyActionId === target.id) return;
+    setBusyActionId(target.id);
+    try {
+      const res = await fetch(
+        `/api/counseling/monitoring?id=${encodeURIComponent(target.id)}`,
+        { method: "DELETE" }
+      );
+      if (res.ok) {
+        toast.success("Catatan pantauan siswa berhasil dihapus");
+        setConfirmDeleteMonitoring(null);
+        await fetchData();
+      } else {
+        const d = await res.json().catch(() => ({}));
+        toast.error(d.error || "Gagal menghapus catatan pantauan");
+      }
+    } catch (err) {
+      console.error("Error deleting monitoring log:", err);
+      toast.error("Gagal menghapus catatan pantauan");
+    } finally {
+      setBusyActionId(null);
+    }
+  };
+
+  const executeDeleteDispensation = async () => {
+    const target = confirmDeleteDispensation;
+    if (!target || busyActionId === target.id) return;
+    setBusyActionId(target.id);
+    try {
+      const res = await fetch(
+        `/api/counseling/dispensation?id=${encodeURIComponent(target.id)}`,
+        { method: "DELETE" }
+      );
+      if (res.ok) {
+        toast.success("Surat dispensasi berhasil dihapus");
+        setConfirmDeleteDispensation(null);
+        await fetchData();
+      } else {
+        const d = await res.json().catch(() => ({}));
+        toast.error(d.error || "Gagal menghapus surat dispensasi");
+      }
+    } catch (err) {
+      console.error("Error deleting dispensation:", err);
+      toast.error("Gagal menghapus surat dispensasi");
     } finally {
       setBusyActionId(null);
     }
@@ -974,19 +1027,20 @@ export function CounselingManagementView() {
                         <TableHead className="text-xs font-semibold">Aspek</TableHead>
                         <TableHead className="text-xs font-semibold">Catatan Perkembangan</TableHead>
                         <TableHead className="text-xs font-semibold">Rekomendasi</TableHead>
+                        <TableHead className="text-right text-xs font-semibold pr-4 w-[80px]">Aksi</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {loading ? (
                         <TableRow>
-                          <TableCell colSpan={5} className="h-28 text-center text-xs text-slate-500">
+                          <TableCell colSpan={6} className="h-28 text-center text-xs text-slate-500">
                             <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-teal-700" />
                             Memuat catatan pantauan...
                           </TableCell>
                         </TableRow>
                       ) : filteredLogs.length === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={5} className="h-28 text-center text-xs text-slate-500">
+                          <TableCell colSpan={6} className="h-28 text-center text-xs text-slate-500">
                             <AlertCircle className="w-5 h-5 mx-auto mb-1.5 opacity-40 text-teal-600" />
                             Belum ada catatan pantauan.
                           </TableCell>
@@ -1018,6 +1072,19 @@ export function CounselingManagementView() {
                             </TableCell>
                             <TableCell className="text-xs text-slate-500 italic max-w-xs whitespace-normal break-words leading-relaxed align-top">
                               {log.rekomendasi || "-"}
+                            </TableCell>
+                            <TableCell className="text-right pr-4 whitespace-nowrap align-top">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={busyActionId === log.id}
+                                onClick={() => setConfirmDeleteMonitoring(log)}
+                                className="h-7 px-2 text-xs text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                title="Hapus Catatan Pantauan"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </Button>
                             </TableCell>
                           </TableRow>
                         ))
@@ -1085,7 +1152,7 @@ export function CounselingManagementView() {
                         <TableHead className="text-xs font-semibold">Waktu Izin</TableHead>
                         <TableHead className="text-xs font-semibold">Keperluan</TableHead>
                         <TableHead className="text-xs font-semibold">Status</TableHead>
-                        <TableHead className="text-right text-xs font-semibold pr-4 w-[180px]">Aksi</TableHead>
+                        <TableHead className="text-right text-xs font-semibold pr-4 w-[270px]">Aksi</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -1149,34 +1216,63 @@ export function CounselingManagementView() {
                                 {disp.statusDispensasi}
                               </Badge>
                             </TableCell>
-                            <TableCell className="text-right pr-4 space-x-1 whitespace-nowrap align-top">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handlePrintDispensation(disp)}
-                                className="h-7 px-2.5 text-xs gap-1 bg-blue-50/70 text-[#1F4E78] border-blue-200 hover:bg-blue-600 hover:text-white hover:border-blue-600 transition-colors cursor-pointer"
-                                title="Cetak Surat Izin"
-                              >
-                                <Printer className="w-3.5 h-3.5" />
-                                Cetak
-                              </Button>
-                              {disp.statusDispensasi === "Aktif" && (
+                            <TableCell className="text-right pr-4 whitespace-nowrap align-top">
+                              <div className="inline-flex items-center gap-1">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handlePrintDispensation(disp)}
+                                  className="h-7 px-2.5 text-xs gap-1 bg-blue-50/70 text-[#1F4E78] border-blue-200 hover:bg-blue-600 hover:text-white hover:border-blue-600 transition-colors cursor-pointer"
+                                  title="Cetak Surat Izin"
+                                >
+                                  <Printer className="w-3.5 h-3.5" />
+                                  Cetak
+                                </Button>
+                                {disp.statusDispensasi === "Aktif" && (
+                                  <>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      disabled={busyActionId === disp.id}
+                                      onClick={() =>
+                                        handleUpdateDispensationStatus(disp.id, "Selesai")
+                                      }
+                                      className="h-7 px-2 text-xs text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 transition-colors cursor-pointer"
+                                      title="Tandai Selesai"
+                                    >
+                                      <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
+                                      Tuntas
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      disabled={busyActionId === disp.id}
+                                      onClick={() =>
+                                        handleUpdateDispensationStatus(disp.id, "Dibatalkan")
+                                      }
+                                      className="h-7 px-2 text-xs text-amber-700 hover:bg-amber-50 hover:text-amber-800 transition-colors cursor-pointer"
+                                      title="Batalkan Dispensasi"
+                                    >
+                                      <XCircle className="w-3.5 h-3.5 mr-1" />
+                                      Batalkan
+                                    </Button>
+                                  </>
+                                )}
                                 <Button
                                   type="button"
                                   variant="ghost"
                                   size="sm"
                                   disabled={busyActionId === disp.id}
-                                  onClick={() =>
-                                    handleUpdateDispensationStatus(disp.id, "Selesai")
-                                  }
-                                  className="h-7 px-2 text-xs text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 transition-colors cursor-pointer"
-                                  title="Tandai Selesai"
+                                  onClick={() => setConfirmDeleteDispensation(disp)}
+                                  className="h-7 px-2 text-xs text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                  title="Hapus Surat Dispensasi"
                                 >
-                                  <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
-                                  Tuntas
+                                  <Trash2 className="w-3.5 h-3.5" />
                                 </Button>
-                              )}
+                              </div>
                             </TableCell>
                           </TableRow>
                         ))
@@ -1437,6 +1533,46 @@ export function CounselingManagementView() {
           busyActionId === confirmDeleteHomeVisitId
         }
         onConfirm={executeDeleteHomeVisit}
+      />
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteMonitoring)}
+        onOpenChange={(open) => {
+          if (!open) setConfirmDeleteMonitoring(null);
+        }}
+        title="Hapus Catatan Pantauan Siswa?"
+        description={
+          confirmDeleteMonitoring
+            ? `Catatan pantauan aspek "${confirmDeleteMonitoring.aspekPengamatan}" untuk ${confirmDeleteMonitoring.studentName} akan dihapus permanen.`
+            : "Catatan pantauan siswa ini akan dihapus permanen."
+        }
+        confirmLabel="Ya, Hapus Catatan"
+        variant="destructive"
+        loading={
+          Boolean(confirmDeleteMonitoring) &&
+          busyActionId === confirmDeleteMonitoring?.id
+        }
+        onConfirm={executeDeleteMonitoring}
+      />
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteDispensation)}
+        onOpenChange={(open) => {
+          if (!open) setConfirmDeleteDispensation(null);
+        }}
+        title="Hapus Surat Dispensasi?"
+        description={
+          confirmDeleteDispensation
+            ? `Surat dispensasi ${confirmDeleteDispensation.nomorSurat} milik ${confirmDeleteDispensation.studentName} akan dihapus permanen dari arsip BK.`
+            : "Surat dispensasi ini akan dihapus permanen dari arsip BK."
+        }
+        confirmLabel="Ya, Hapus Surat"
+        variant="destructive"
+        loading={
+          Boolean(confirmDeleteDispensation) &&
+          busyActionId === confirmDeleteDispensation?.id
+        }
+        onConfirm={executeDeleteDispensation}
       />
     </div>
   );

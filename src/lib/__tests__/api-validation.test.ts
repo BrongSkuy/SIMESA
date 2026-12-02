@@ -25,6 +25,7 @@ import {
   violationTypePostSchema,
   violationThresholdsPostSchema,
   warningLetterPostSchema,
+  warningLetterPatchSchema,
   statementLetterPostSchema,
   homeVisitCreateSchema,
   homeVisitPatchSchema,
@@ -383,6 +384,37 @@ describe("API Zod Validation Helper & Schemas", () => {
       ).toBe(false);
       expect(
         warningLetterPostSchema.safeParse({ studentId: "stu-1", tingkatSp: 0 }).success
+      ).toBe(false);
+
+      expect(
+        warningLetterPatchSchema.safeParse({
+          id: "wl-1",
+          statusPanggilan: "Hadir",
+        }).success
+      ).toBe(true);
+      expect(
+        warningLetterPatchSchema.safeParse({
+          id: "wl-1",
+          statusPanggilan: "Tidak Hadir",
+        }).success
+      ).toBe(true);
+      expect(
+        warningLetterPatchSchema.safeParse({
+          id: "wl-1",
+          statusPanggilan: "Menunggu Panggilan",
+        }).success
+      ).toBe(true);
+      expect(
+        warningLetterPatchSchema.safeParse({
+          id: "wl-1",
+          statusPanggilan: "Batal",
+        }).success
+      ).toBe(false);
+      expect(
+        warningLetterPatchSchema.safeParse({
+          id: "",
+          statusPanggilan: "Hadir",
+        }).success
       ).toBe(false);
 
       expect(

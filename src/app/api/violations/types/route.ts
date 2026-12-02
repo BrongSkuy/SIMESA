@@ -102,6 +102,22 @@ export async function POST(req: NextRequest) {
         .where(eq(violationTypes.id, id))
         .returning();
 
+      await logActivity({
+        userId: session.user.id,
+        userName: session.user.name || "Pengelola Kesiswaan",
+        userRole: appRole || "admin",
+        action: "UPDATE",
+        module: "BUKU_POIN",
+        targetId: updated.id,
+        targetName: `${updated.kode} - ${updated.namaPelanggaran}`,
+        description: `Memperbarui aturan pelanggaran ${updated.kode} (${updated.namaPelanggaran}, +${updated.poinDefault} Poin)`,
+        details: {
+          kode: updated.kode,
+          kategori: updated.kategori,
+          poinDefault: updated.poinDefault,
+        },
+      });
+
       return NextResponse.json({
         success: true,
         message: "Jenis pelanggaran berhasil diperbarui",
@@ -139,6 +155,22 @@ export async function POST(req: NextRequest) {
         isActive: true,
       })
       .returning();
+
+    await logActivity({
+      userId: session.user.id,
+      userName: session.user.name || "Pengelola Kesiswaan",
+      userRole: appRole || "admin",
+      action: "CREATE",
+      module: "BUKU_POIN",
+      targetId: inserted.id,
+      targetName: `${inserted.kode} - ${inserted.namaPelanggaran}`,
+      description: `Menambahkan aturan pelanggaran baru ${inserted.kode} (${inserted.namaPelanggaran}, +${inserted.poinDefault} Poin)`,
+      details: {
+        kode: inserted.kode,
+        kategori: inserted.kategori,
+        poinDefault: inserted.poinDefault,
+      },
+    });
 
     return NextResponse.json({
       success: true,

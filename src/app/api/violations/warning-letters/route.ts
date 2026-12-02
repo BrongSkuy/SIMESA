@@ -18,7 +18,11 @@ import {
 import { logActivity } from "@/lib/audit-server";
 import { getPortalForRole } from "@/lib/rbac";
 import { getLocalIsoDate } from "@/lib/counseling";
-import { parseJsonBody, warningLetterPostSchema } from "@/lib/api-validation";
+import {
+  parseJsonBody,
+  warningLetterPostSchema,
+  warningLetterPatchSchema,
+} from "@/lib/api-validation";
 
 // GET /api/violations/warning-letters — Ambil riwayat surat peringatan
 export async function GET(req: NextRequest) {
@@ -252,6 +256,81 @@ export async function POST(req: NextRequest) {
     console.error("Error issuing warning letter:", error);
     return NextResponse.json(
       { error: "Gagal menerbitkan surat peringatan" },
+      { status: 500 }
+    );
+  }
+}
+
+// PATCH /api/violations/warning-letters — Perbarui status panggilan orang tua pada SP
+export async function PATCH(req: NextRequest) {
+  try {
+    const session = await auth.api.getSession({ headers: await headers() });
+    if (!session) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const appRole = (session.user as Record<string, unknown>)?.appRole as string | undefined;
+    const portal = getPortalForRole(appRole || "");
+    if (portal !== "/admin" && portal !== "/guru") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    const parsed = await parseJsonBody(req, warningLetterPatchSchema);
+    if (!parsed.success) return parsed.response;
+    const { id, statusPanggilan } = parsed.data;
+
+    const [existing] = await db
+      .select({
+        id: warningLetters.id,
+        studentId: warningLetters.studentId,
+        nomorSurat: warningLetters.nomorSurat,
+        tingkatSp: warningLetters.tingkatSp,
+        statusPanggilan: warningLetters.statusPanggilan,
+        namaSiswa: students.namaLengkap,
+      })
+      .from(warningLetters)
+      .leftJoin(students, eq(warningLetters.studentId, students.id))
+      .where(eq(warningLetters.id, id))
+      .limit(1);
+
+    if (!existing) {
+      return NextResponse.json(
+        { error: "Data surat peringatan tidak ditemukan" },
+        { status: 404 }
+      );
+    }
+
+    const [updated] = await db
+      .update(warningLetters)
+      .set({ statusPanggilan })
+      .where(eq(warningLetters.id, id))
+      .returning();
+
+    await logActivity({
+      userId: session.user.id,
+      userName: session.user.name || "Guru BK",
+      userRole: appRole || "guru_bk",
+      action: "UPDATE",
+      module: "BUKU_POIN",
+      targetId: existing.studentId,
+      targetName: existing.namaSiswa || "Siswa",
+      description: `Memperbarui status panggilan SP ${existing.tingkatSp} (${existing.nomorSurat}) milik siswa ${existing.namaSiswa || "Siswa"} menjadi ${statusPanggilan}`,
+      details: {
+        letterId: existing.id,
+        nomorSurat: existing.nomorSurat,
+        previousStatus: existing.statusPanggilan,
+        newStatus: statusPanggilan,
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `Status panggilan diperbarui menjadi ${statusPanggilan}`,
+      letter: updated,
+    });
+  } catch (error) {
+    console.error("Error updating warning letter status:", error);
+    return NextResponse.json(
+      { error: "Gagal memperbarui status panggilan surat peringatan" },
       { status: 500 }
     );
   }
