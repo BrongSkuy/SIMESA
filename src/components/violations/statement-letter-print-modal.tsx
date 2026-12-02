@@ -345,9 +345,9 @@ export function StatementLetterPrintModal({
         </DialogHeader>
 
         {/* Pratinjau Lembar A4 */}
-        <div className="p-4 sm:p-6 max-h-[82vh] overflow-y-auto flex justify-center bg-slate-200/70">
+        <div className="p-4 sm:p-6 max-h-[82vh] overflow-y-auto bg-slate-200/70">
           <div
-            className="w-full max-w-[210mm] bg-white text-black px-8 sm:px-14 py-8 sm:py-10 shadow-xl rounded-sm border border-slate-300 text-[14px] sm:text-[15px]"
+            className="mx-auto w-full max-w-[210mm] bg-white text-black px-8 sm:px-14 py-8 sm:py-10 shadow-xl rounded-sm border border-slate-300 text-[14px] sm:text-[15px]"
             style={{
               fontFamily: "'Times New Roman', Times, serif",
               lineHeight: 1.45,

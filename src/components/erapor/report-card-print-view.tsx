@@ -554,14 +554,14 @@ export function ReportCardPrintView({
       <div
         className={
           inModal
-            ? "p-4 sm:p-6 max-h-[82vh] overflow-y-auto flex justify-center bg-slate-200/70"
+            ? "p-4 sm:p-6 max-h-[82vh] overflow-y-auto bg-slate-200/70"
             : ""
         }
       >
       <div
         className={
           inModal
-            ? "w-full max-w-[210mm] bg-white text-zinc-900 border border-slate-300 shadow-xl print:shadow-none print:border-none p-8 md:p-12 rounded-sm font-sans text-sm leading-normal"
+            ? "mx-auto w-full max-w-[210mm] bg-white text-zinc-900 border border-slate-300 shadow-xl print:shadow-none print:border-none p-8 md:p-12 rounded-sm font-sans text-sm leading-normal"
             : "bg-white text-zinc-900 border border-zinc-200 shadow-lg print:shadow-none print:border-none p-8 md:p-12 rounded-lg font-sans text-sm leading-normal"
         }
       >
