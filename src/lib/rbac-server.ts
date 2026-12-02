@@ -11,12 +11,19 @@ import {
   type ModuleAccessFlags,
 } from "@/lib/rbac";
 
+export interface AdditionalRoleDetail {
+  role: AppRole;
+  kelas?: string;
+  ekskul?: string;
+}
+
 /**
  * Mengambil daftar peran lengkap milik seorang user dari database (Server-only)
  */
 export async function getUserFullRoles(userId: string): Promise<{
   primaryRole: AppRole;
   additionalRoles: AppRole[];
+  additionalRoleDetails: AdditionalRoleDetail[];
   allRoles: AppRole[];
 }> {
   const [userRecord] = await db
@@ -28,18 +35,27 @@ export async function getUserFullRoles(userId: string): Promise<{
   const primaryRole = (userRecord?.appRole?.toUpperCase() as AppRole) || "SISWA";
 
   const additionalRows = await db
-    .select({ role: userRoles.role })
+    .select({ role: userRoles.role, metadata: userRoles.metadata })
     .from(userRoles)
     .where(eq(userRoles.userId, userId));
 
-  const additionalRoles = additionalRows.map(
-    (row) => row.role.toUpperCase() as AppRole
+  const additionalRoleDetails: AdditionalRoleDetail[] = additionalRows.map(
+    (row) => {
+      const meta = parseRoleMetadata(row.metadata);
+      return {
+        role: row.role.toUpperCase() as AppRole,
+        ...(meta.kelas ? { kelas: meta.kelas } : {}),
+        ...(meta.ekskul ? { ekskul: meta.ekskul } : {}),
+      };
+    }
   );
+
+  const additionalRoles = additionalRoleDetails.map((r) => r.role);
 
   const allRolesSet = new Set<AppRole>([primaryRole, ...additionalRoles]);
   const allRoles = Array.from(allRolesSet);
 
-  return { primaryRole, additionalRoles, allRoles };
+  return { primaryRole, additionalRoles, additionalRoleDetails, allRoles };
 }
 
 export interface RequestAuthContext {

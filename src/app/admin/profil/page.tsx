@@ -8,7 +8,6 @@ import {
   Loader2,
   Eye,
   EyeOff,
-  ShieldCheck,
   Camera,
   Trash2,
   CheckCircle2,
@@ -16,6 +15,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
+import { useModuleAccess } from "@/components/layout/module-access-context";
+import { RoleBadgesStrip } from "@/components/shared/role-badges-strip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -87,6 +88,12 @@ function translateAuthError(message: string): string {
 export default function AdminProfilPage() {
   const router = useRouter();
   const { data: session, refetch } = authClient.useSession();
+  const {
+    primaryRole: ctxPrimaryRole,
+    additionalRoles,
+    additionalRoleDetails,
+    homeroomClasses,
+  } = useModuleAccess();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Profile data state with null/undefined sentinels
@@ -288,8 +295,12 @@ export default function AdminProfilPage() {
     ((session?.user as Record<string, unknown>)?.username as string) ||
     session?.user?.email ||
     "-";
-  const appRole =
-    ((session?.user as Record<string, unknown>)?.appRole as string) || "ADMIN";
+  const appRole = (
+    ((session?.user as Record<string, unknown>)?.appRole as string) ||
+    ctxPrimaryRole ||
+    "ADMIN"
+  ).toUpperCase() as AppRole;
+  const primaryRoleLabel = ROLE_CONFIGS[appRole]?.label || appRole;
 
   const strength = calculateStrength(newPassword);
 
@@ -297,12 +308,16 @@ export default function AdminProfilPage() {
     <ModulePageShell
       theme="obsidian"
       eyebrow="Akun Saya | Portal Admin"
-      title="Profil & Keamanan Administrator"
-      description="Kelola identitas, foto profil, dan perbarui kata sandi otentikasi administrator."
+      title="Profil & Keamanan Akun"
+      description="Kelola identitas, foto profil, dan perbarui kata sandi otentikasi akun Anda."
       stats={[
         {
           label: "Peran Aktif",
-          value: ROLE_CONFIGS[appRole as AppRole]?.label || appRole,
+          value: primaryRoleLabel,
+          sublabel:
+            additionalRoles.length > 0
+              ? `+${additionalRoles.length} tugas tambahan`
+              : ROLE_CONFIGS[appRole]?.category || "Manajemen",
         },
         { label: "Username", value: username },
         { label: "Status Akun", value: "Aktif", tone: "emerald" },
@@ -474,13 +489,17 @@ export default function AdminProfilPage() {
                 </p>
               </div>
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Peran Akses
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                  Peran &amp; Tugas Aktif
                 </p>
-                <span className="inline-flex items-center gap-1.5 mt-1 px-2.5 py-1 rounded-md text-xs font-medium bg-blue-50 text-[#1e3a8a] border border-blue-200">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  {ROLE_CONFIGS[appRole as AppRole]?.label || appRole}
-                </span>
+                <RoleBadgesStrip
+                  primaryRole={appRole}
+                  additionalRoles={additionalRoles}
+                  additionalRoleDetails={additionalRoleDetails}
+                  homeroomClasses={homeroomClasses}
+                  variant="light"
+                  showDescriptions
+                />
               </div>
             </div>
           </div>

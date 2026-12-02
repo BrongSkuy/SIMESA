@@ -36,6 +36,7 @@ import {
 import { cn } from "@/lib/utils";
 import { StatCard } from "@/components/shared/stat-card";
 import { PageHeader } from "@/components/shared/page-header";
+import { RoleBadgesStrip } from "@/components/shared/role-badges-strip";
 import { useModuleAccess } from "@/components/layout/module-access-context";
 import { ROLE_CONFIGS } from "@/lib/rbac";
 import {
@@ -145,7 +146,14 @@ const CustomPresensiTooltip = ({ active, payload, label }: CustomTooltipProps) =
 };
 
 export default function AdminDashboard() {
-  const { access, primaryRole, loading: accessLoading } = useModuleAccess();
+  const {
+    access,
+    primaryRole,
+    additionalRoles,
+    additionalRoleDetails,
+    homeroomClasses,
+    loading: accessLoading,
+  } = useModuleAccess();
   const [stats, setStats] = useState<DashboardStats>({
     totalSiswa: 0,
     totalGuru: 0,
@@ -402,6 +410,15 @@ export default function AdminDashboard() {
             roleCfg?.description ||
             "Ruang kerja layanan sekolah SMK Penerbangan Dirgantara."
           }
+          roleContent={
+            <RoleBadgesStrip
+              primaryRole={primaryRole}
+              additionalRoles={additionalRoles}
+              additionalRoleDetails={additionalRoleDetails}
+              homeroomClasses={homeroomClasses}
+              variant="dark"
+            />
+          }
         />
         <div className="rounded-2xl border border-slate-200/80 bg-white p-8 shadow-xs max-w-2xl space-y-4">
           <div className="inline-flex items-center gap-2 rounded-full bg-slate-100 border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700">
@@ -434,13 +451,26 @@ export default function AdminDashboard() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Beranda Administrator"
+        title={
+          access.isExecutiveReadOnly
+            ? "Beranda Kepala Sekolah"
+            : "Beranda Administrator"
+        }
         description="Ringkasan kehadiran siswa dan hasil evaluasi SPK metode SAW"
         badge={
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.07] border border-white/10 px-3 py-1 text-xs font-medium text-blue-200">
             <Calendar className="w-3.5 h-3.5 text-blue-300" />
             {stats.periodeRangeLabel || "Semester Aktif"}
           </span>
+        }
+        roleContent={
+          <RoleBadgesStrip
+            primaryRole={primaryRole}
+            additionalRoles={additionalRoles}
+            additionalRoleDetails={additionalRoleDetails}
+            homeroomClasses={homeroomClasses}
+            variant="dark"
+          />
         }
         bottomContent={
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

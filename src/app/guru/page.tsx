@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { StatCard } from "@/components/shared/stat-card";
 import { PageHeader } from "@/components/shared/page-header";
+import { RoleBadgesStrip } from "@/components/shared/role-badges-strip";
 import { useModuleAccess } from "@/components/layout/module-access-context";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
@@ -41,7 +42,13 @@ interface DashboardData {
 }
 
 export default function GuruDashboard() {
-  const { access } = useModuleAccess();
+  const {
+    access,
+    primaryRole,
+    additionalRoles,
+    additionalRoleDetails,
+    homeroomClasses,
+  } = useModuleAccess();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -93,6 +100,15 @@ export default function GuruDashboard() {
         badge="Portal Guru"
         icon={LayoutDashboard}
         description={`Selamat bertugas, ${teacherName}. Kelola presensi harian dan penilaian kelas Anda.`}
+        roleContent={
+          <RoleBadgesStrip
+            primaryRole={primaryRole}
+            additionalRoles={additionalRoles}
+            additionalRoleDetails={additionalRoleDetails}
+            homeroomClasses={homeroomClasses}
+            variant="dark"
+          />
+        }
         bottomContent={
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <StatCard
@@ -128,23 +144,48 @@ export default function GuruDashboard() {
           </div>
         }
       >
-        <Link href="/guru/nilai">
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5 cursor-pointer"
-          >
-            <PenLine className="h-3.5 w-3.5" /> Input Nilai
-          </Button>
-        </Link>
-        <Link href="/guru/absensi">
-          <Button
-            size="sm"
-            className="gap-1.5 bg-blue-600 hover:bg-blue-500 text-white border border-blue-400/25 cursor-pointer"
-          >
-            <ClipboardCheck className="h-3.5 w-3.5" /> Buka Presensi
-          </Button>
-        </Link>
+        {access.canViewGrades && (
+          <Link href="/guru/nilai">
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 cursor-pointer"
+            >
+              <PenLine className="h-3.5 w-3.5" /> Input Nilai
+            </Button>
+          </Link>
+        )}
+        {access.canViewAttendance && (
+          <Link href="/guru/absensi">
+            <Button
+              size="sm"
+              className="gap-1.5 bg-blue-600 hover:bg-blue-500 text-white border border-blue-400/25 cursor-pointer"
+            >
+              <ClipboardCheck className="h-3.5 w-3.5" /> Buka Presensi
+            </Button>
+          </Link>
+        )}
+        {!access.canViewGrades && access.canViewCounseling && (
+          <Link href="/guru/konseling">
+            <Button
+              size="sm"
+              className="gap-1.5 bg-teal-600 hover:bg-teal-500 text-white border border-teal-400/25 cursor-pointer"
+            >
+              <HeartHandshake className="h-3.5 w-3.5" /> Buka Konseling BK
+            </Button>
+          </Link>
+        )}
+        {!access.canViewAttendance && access.canViewViolations && (
+          <Link href="/guru/pelanggaran">
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 cursor-pointer"
+            >
+              <ShieldAlert className="h-3.5 w-3.5" /> Buku Poin
+            </Button>
+          </Link>
+        )}
       </PageHeader>
 
       {error && (

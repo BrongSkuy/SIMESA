@@ -7,6 +7,7 @@ interface PageHeaderProps {
   description?: string;
   icon?: LucideIcon;
   badge?: React.ReactNode;
+  roleContent?: React.ReactNode; // optional subtle role badges strip
   children?: React.ReactNode; // action buttons
   bottomContent?: React.ReactNode; // optional KPI grid inside hero banner
   className?: string;
@@ -16,6 +17,7 @@ export function PageHeader({
   title,
   description,
   badge,
+  roleContent,
   icon: Icon,
   children,
   bottomContent,
@@ -52,6 +54,8 @@ export function PageHeader({
             </p>
           )}
         </div>
+
+        {roleContent && <div className="pt-0.5">{roleContent}</div>}
 
         {children && (
           <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1 [&_.bg-white]:bg-white/[0.07] [&_.text-slate-700]:text-slate-200 [&_.border-slate-200]:border-white/15 [&_.hover\:bg-slate-50:hover]:bg-white/[0.13] [&_.hover\:text-slate-900:hover]:text-white [&_.text-slate-500]:text-slate-300 [&_button[data-variant=outline]]:bg-white/[0.07] [&_button[data-variant=outline]]:border-white/15 [&_button[data-variant=outline]]:text-slate-200 [&_button[data-variant=outline]:hover]:bg-white/[0.13] [&_button[data-variant=outline]:hover]:text-white [&_[data-slot=select-icon]]:text-white [&_[data-slot=select-icon]]:bg-transparent transition-colors">

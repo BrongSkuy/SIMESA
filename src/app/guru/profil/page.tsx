@@ -8,7 +8,6 @@ import {
   Loader2,
   Eye,
   EyeOff,
-  GraduationCap,
   Camera,
   Trash2,
   CheckCircle2,
@@ -16,6 +15,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
+import { useModuleAccess } from "@/components/layout/module-access-context";
+import { RoleBadgesStrip } from "@/components/shared/role-badges-strip";
+import { ROLE_CONFIGS, type AppRole } from "@/lib/rbac";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -86,6 +88,12 @@ function translateAuthError(message: string): string {
 export default function ProfilGuruPage() {
   const router = useRouter();
   const { data: session, refetch } = authClient.useSession();
+  const {
+    primaryRole: ctxPrimaryRole,
+    additionalRoles,
+    additionalRoleDetails,
+    homeroomClasses,
+  } = useModuleAccess();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Use null/undefined sentinels so clearing input never snaps back to session value
@@ -287,8 +295,19 @@ export default function ProfilGuruPage() {
 
   const username =
     ((session?.user as Record<string, unknown>)?.username as string) || "-";
-  const appRole =
-    ((session?.user as Record<string, unknown>)?.appRole as string) || "GURU";
+  const appRole = (
+    ((session?.user as Record<string, unknown>)?.appRole as string) ||
+    ctxPrimaryRole ||
+    "GURU"
+  ).toUpperCase() as AppRole;
+  const primaryRoleLabel = ROLE_CONFIGS[appRole]?.label || appRole;
+  const effectiveExtraCount =
+    additionalRoles.length +
+    (appRole !== "WALI_KELAS" &&
+    homeroomClasses.length > 0 &&
+    !additionalRoles.includes("WALI_KELAS")
+      ? 1
+      : 0);
 
   const strength = calculateStrength(newPassword);
   const isNameUnchanged =
@@ -301,7 +320,14 @@ export default function ProfilGuruPage() {
       title="Profil & Keamanan Akun Guru"
       description="Kelola identitas, foto profil pengajar, dan perbarui kata sandi akun Anda."
       stats={[
-        { label: "Peran Aktif", value: appRole },
+        {
+          label: "Peran Aktif",
+          value: primaryRoleLabel,
+          sublabel:
+            effectiveExtraCount > 0
+              ? `+${effectiveExtraCount} tugas tambahan`
+              : "Peran utama",
+        },
         { label: "Portal", value: "Dewan Guru", tone: "blue" },
         { label: "Status Akun", value: "Aktif", tone: "emerald" },
       ]}
@@ -351,7 +377,7 @@ export default function ProfilGuruPage() {
                   {displayName || sessionName || "Guru Pengajar"}
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Tenaga Pendidik / Guru
+                  Tenaga Pendidik · {primaryRoleLabel}
                 </p>
 
                 <div className="flex items-center gap-2 mt-2">
@@ -482,13 +508,17 @@ export default function ProfilGuruPage() {
                 </p>
               </div>
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Peran Akses
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                  Peran &amp; Tugas Aktif
                 </p>
-                <span className="inline-flex items-center gap-1.5 mt-1 px-2.5 py-1 rounded-md text-xs font-medium bg-blue-50 text-[#1e3a8a] border border-blue-200">
-                  <GraduationCap className="h-3.5 w-3.5" />
-                  {appRole}
-                </span>
+                <RoleBadgesStrip
+                  primaryRole={appRole}
+                  additionalRoles={additionalRoles}
+                  additionalRoleDetails={additionalRoleDetails}
+                  homeroomClasses={homeroomClasses}
+                  variant="light"
+                  showDescriptions
+                />
               </div>
             </div>
           </div>

@@ -7,7 +7,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft, Loader2, ShieldAlert } from "lucide-react";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar, type TopbarUser } from "@/components/layout/topbar";
-import { ModuleAccessProvider } from "@/components/layout/module-access-context";
+import {
+  ModuleAccessProvider,
+  type RoleAssignmentDetail,
+} from "@/components/layout/module-access-context";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -31,6 +34,10 @@ interface DashboardShellProps {
 export function DashboardShell({ children, role }: DashboardShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [extraRoles, setExtraRoles] = useState<AppRole[]>([]);
+  const [extraRoleDetails, setExtraRoleDetails] = useState<
+    RoleAssignmentDetail[]
+  >([]);
+  const [homeroomClasses, setHomeroomClasses] = useState<string[]>([]);
   const [canAccessErapor, setCanAccessErapor] = useState<boolean | undefined>(
     undefined
   );
@@ -54,6 +61,12 @@ export function DashboardShell({ children, role }: DashboardShellProps) {
         if (data) {
           if (Array.isArray(data.additionalRoles)) {
             setExtraRoles(data.additionalRoles);
+          }
+          if (Array.isArray(data.additionalRoleDetails)) {
+            setExtraRoleDetails(data.additionalRoleDetails);
+          }
+          if (Array.isArray(data.homeroomClasses)) {
+            setHomeroomClasses(data.homeroomClasses);
           }
           if (typeof data.eraporAccess?.canAccessManagement === "boolean") {
             setCanAccessErapor(data.eraporAccess.canAccessManagement);
@@ -158,6 +171,8 @@ export function DashboardShell({ children, role }: DashboardShellProps) {
       value={{
         primaryRole: primaryAppRole,
         additionalRoles: extraRoles,
+        additionalRoleDetails: extraRoleDetails,
+        homeroomClasses,
         allRoles,
         access: resolvedModuleAccess,
         loading: !rolesLoaded,

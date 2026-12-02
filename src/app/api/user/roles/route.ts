@@ -16,11 +16,28 @@ export async function GET() {
   }
 
   const userId = session.user.id;
-  const [{ primaryRole, additionalRoles, allRoles }, eraporAccess] =
-    await Promise.all([
-      getUserFullRoles(userId),
-      resolveEraporAccessForUser(userId),
-    ]);
+  const [
+    { primaryRole, additionalRoles, additionalRoleDetails, allRoles },
+    eraporAccess,
+  ] = await Promise.all([
+    getUserFullRoles(userId),
+    resolveEraporAccessForUser(userId),
+  ]);
+
+  const homeroomClasses =
+    eraporAccess.scope === "homeroom" ? eraporAccess.allowedClasses : [];
+
+  // Enrich WALI_KELAS detail with kelas binaan from classes.waliKelas if metadata omitted it
+  const enrichedAdditionalRoleDetails = additionalRoleDetails.map((detail) => {
+    if (
+      detail.role === "WALI_KELAS" &&
+      !detail.kelas &&
+      homeroomClasses.length > 0
+    ) {
+      return { ...detail, kelas: homeroomClasses.join(", ") };
+    }
+    return detail;
+  });
 
   const rolesInfo = allRoles.map((role) => ({
     role,
@@ -36,6 +53,8 @@ export async function GET() {
   return NextResponse.json({
     primaryRole,
     additionalRoles,
+    additionalRoleDetails: enrichedAdditionalRoleDetails,
+    homeroomClasses,
     allRoles,
     rolesInfo,
     eraporAccess,
