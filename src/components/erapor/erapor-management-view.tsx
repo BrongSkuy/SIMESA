@@ -1113,25 +1113,24 @@ export function EraporManagementView({
                           <div className="flex items-center justify-end gap-1.5">
                             {canEditAndPublish && (
                               <Button
-                                variant="ghost"
+                                variant="outline"
                                 size="xs"
                                 onClick={() => handleOpenNoteModal(s)}
-                                className="h-7 px-2 text-xs gap-1"
+                                className="h-7 px-2.5 text-xs gap-1 border-blue-200 bg-blue-50/80 text-[#1e3a8a] hover:bg-[#1e3a8a] hover:text-white hover:border-[#1e3a8a] transition-colors cursor-pointer"
                                 title="Input Catatan Wali Kelas dan Ekstrakurikuler"
                               >
-                                <Edit3 className="w-3.5 h-3.5 text-blue-500 " />
+                                <Edit3 className="w-3.5 h-3.5" />
                                 Catatan
                               </Button>
                             )}
                             <Button
-                              variant="outline"
                               size="xs"
                               onClick={() => handlePreviewReport(s.studentId)}
                               disabled={loadingPrint}
-                              className="h-7 px-2 text-xs gap-1"
+                              className="h-7 px-2.5 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-600 shadow-2xs transition-colors cursor-pointer"
                               title="Pratinjau dan Cetak Rapor"
                             >
-                              <Printer className="w-3.5 h-3.5 text-slate-500 " />
+                              <Printer className="w-3.5 h-3.5" />
                               Rapor
                             </Button>
                           </div>

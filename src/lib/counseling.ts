@@ -230,6 +230,47 @@ export function generateDispensationDocNumber(sequenceNumber: number, dateObj: D
 }
 
 /**
+ * Menentukan apakah sesi konseling bersifat pribadi atau rahasia sehingga
+ * identitas nama dan NIS siswa perlu disamarkan secara default di daftar dan log.
+ */
+export function isPrivateCounselingSession(session: {
+  tingkatKerahasiaan?: string | null;
+  kategori?: string | null;
+}): boolean {
+  return (
+    session.tingkatKerahasiaan === "Rahasia" ||
+    session.kategori === "Pribadi dan Sosial"
+  );
+}
+
+/**
+ * Menyamarkan nama lengkap siswa untuk menjaga asas kerahasiaan sesi pribadi BK.
+ * Contoh: "Rizki Ramadhan" -> "R**** R*******"
+ */
+export function maskStudentName(name: string | null | undefined): string {
+  const cleaned = String(name || "").trim();
+  if (!cleaned) return "Siswa Dirahasiakan";
+  return cleaned
+    .split(/\s+/)
+    .map((word) => {
+      if (word.length <= 1) return "*";
+      return `${word[0]}${"*".repeat(word.length - 1)}`;
+    })
+    .join(" ");
+}
+
+/**
+ * Menyamarkan nomor induk siswa (NIS) untuk sesi pribadi atau rahasia.
+ * Contoh: "2024003" -> "****003"
+ */
+export function maskStudentNis(nis: string | null | undefined): string {
+  const cleaned = String(nis || "").trim();
+  if (!cleaned) return "****";
+  if (cleaned.length <= 3) return "*".repeat(cleaned.length);
+  return `${"*".repeat(cleaned.length - 3)}${cleaned.slice(-3)}`;
+}
+
+/**
  * Helper untuk menghitung jam selesai default dari jam mulai (format HH:mm).
  * Contoh: addMinutesToTime("10:00", 45) -> "10:45"
  */

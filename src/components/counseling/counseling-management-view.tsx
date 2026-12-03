@@ -39,6 +39,8 @@ import {
   Clock,
   UserCheck,
   XCircle,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
@@ -54,6 +56,9 @@ import {
   formatRentangWaktu,
   resolveFilterSelectLabel,
   getHomeVisitStatusBadge,
+  isPrivateCounselingSession,
+  maskStudentName,
+  maskStudentNis,
   MONITORING_ASPECTS,
 } from "@/lib/counseling";
 import {
@@ -175,6 +180,7 @@ export function CounselingManagementView() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sessionQuickFilter, setSessionQuickFilter] = useState<"all" | "dipantau" | "selesai" | "rahasia">("all");
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
+  const [revealedSessionId, setRevealedSessionId] = useState<string | null>(null);
 
   // Filters for Tab 2, Tab 3, dan Tab 4
   const [searchMonitoring, setSearchMonitoring] = useState("");
@@ -272,7 +278,7 @@ export function CounselingManagementView() {
       if (sessionQuickFilter === "selesai" && s.statusKasus !== "Selesai") {
         return false;
       }
-      if (sessionQuickFilter === "rahasia" && s.tingkatKerahasiaan !== "Rahasia") {
+      if (sessionQuickFilter === "rahasia" && !isPrivateCounselingSession(s)) {
         return false;
       }
       if (q) {
@@ -569,8 +575,8 @@ export function CounselingManagementView() {
 
   return (
     <div className="space-y-0 pb-10">
-      {/* 1. HEADER TENANG & KOMPAK (Deep Forest-Teal + 1 CTA Kontekstual + 1 Strip Metrik Penuh) */}
-      <section className="relative overflow-hidden -mt-6 -mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 pt-5 pb-13 sm:pb-15 bg-[#071b20] border-b border-white/10 text-white">
+      {/* 1. HEADER TENANG & SERAGAM (Deep Forest-Teal + Ruang Napas Konsisten + 1 CTA Kontekstual) */}
+      <section className="relative overflow-hidden -mt-6 -mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 pt-7 pb-18 sm:pb-20 bg-[#071b20] border-b border-white/10 text-white">
         {headerBgLoaded && (
           <Image
             src="/bg-konseling-bk.jpg"
@@ -586,13 +592,16 @@ export function CounselingManagementView() {
         <div className="absolute inset-0 bg-gradient-to-r from-[#071b20] via-[#0a242b]/88 to-[#0e323c]/50 pointer-events-none" />
         <div className="absolute inset-0 bg-gradient-to-b from-[#071b20]/40 via-transparent to-[#071b20]/92 pointer-events-none" />
 
-        <div className="relative z-10 max-w-7xl mx-auto space-y-4">
+        <div className="relative z-10 max-w-7xl mx-auto space-y-5">
           {/* Baris Atas: Judul Ringkas & 1 CTA Kontekstual sesuai Tab Aktif */}
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-3.5">
-            <div className="space-y-1">
-              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="space-y-1.5">
+              <h1 className="text-2xl sm:text-[26px] font-extrabold tracking-tight text-white">
                 Bimbingan Konseling
               </h1>
+              <p className="text-xs sm:text-sm text-teal-100/75 max-w-2xl leading-relaxed">
+                Layanan pendampingan siswa, kerahasiaan bimbingan, dan administrasi BK sekolah.
+              </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -769,14 +778,23 @@ export function CounselingManagementView() {
                   ) : (
                     filteredSessions.map((item) => {
                       const isSelected = activeSession?.id === item.id;
-                      const isSecret = item.tingkatKerahasiaan === "Rahasia";
+                      const isPrivate = isPrivateCounselingSession(item);
+                      const isMasked = isPrivate && revealedSessionId !== item.id;
+                      const displayedName = isMasked
+                        ? maskStudentName(item.studentName)
+                        : item.studentName;
                       const st = getStatusDotMeta(item.statusKasus);
 
                       return (
                         <button
                           key={item.id}
                           type="button"
-                          onClick={() => setSelectedSessionId(item.id)}
+                          onClick={() => {
+                            if (selectedSessionId !== item.id) {
+                              setRevealedSessionId(null);
+                            }
+                            setSelectedSessionId(item.id);
+                          }}
                           className={cn(
                             "w-full text-left px-3.5 py-3 rounded-xl border transition-all duration-150 cursor-pointer flex items-center justify-between gap-3",
                             isSelected
@@ -786,8 +804,18 @@ export function CounselingManagementView() {
                         >
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                                {item.studentName}
+                              <p
+                                className={cn(
+                                  "text-xs sm:text-sm font-bold text-slate-900 truncate",
+                                  isMasked && "font-mono tracking-wide text-slate-800"
+                                )}
+                                title={
+                                  isMasked
+                                    ? "Nama disamarkan (sesi pribadi atau rahasia)"
+                                    : item.studentName
+                                }
+                              >
+                                {displayedName}
                               </p>
                               <span className="text-[11px] font-medium text-slate-600 shrink-0">
                                 {item.studentKelas}
@@ -799,9 +827,9 @@ export function CounselingManagementView() {
                           </div>
 
                           <div className="flex items-center gap-2 shrink-0">
-                            {isSecret && (
+                            {isPrivate && (
                               <span
-                                title="Catatan Rahasia BK"
+                                title="Identitas disamarkan (sesi pribadi atau rahasia)"
                                 className="text-indigo-700"
                               >
                                 <Lock className="w-3.5 h-3.5" />
@@ -836,15 +864,66 @@ export function CounselingManagementView() {
                       Catatan lengkap sesi konseling akan tampil di sini.
                     </p>
                   </div>
-                ) : (
+                ) : (() => {
+                  const isActivePrivate = isPrivateCounselingSession(activeSession);
+                  const isActiveMasked =
+                    isActivePrivate && revealedSessionId !== activeSession.id;
+                  const activeDisplayName = isActiveMasked
+                    ? maskStudentName(activeSession.studentName)
+                    : activeSession.studentName;
+                  const activeDisplayNis = isActiveMasked
+                    ? maskStudentNis(activeSession.studentNis)
+                    : activeSession.studentNis;
+
+                  return (
                   <div className="flex-1 rounded-2xl bg-white border border-[#e0ede8] hover:border-[#c8e0d8] transition-colors p-5 sm:p-6 flex flex-col justify-between gap-6">
                     <div className="space-y-5">
-                      {/* Header Identitas: Nama + Meta Kontras Tinggi + Kategori */}
+                      {/* Header Identitas: Nama (Disamarkan bila Pribadi/Rahasia) + Meta Kontras Tinggi + Kategori */}
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                         <div className="space-y-2">
-                          <h2 className="text-xl font-extrabold tracking-tight text-slate-900">
-                            {activeSession.studentName}
-                          </h2>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h2
+                              className={cn(
+                                "text-xl font-extrabold tracking-tight text-slate-900",
+                                isActiveMasked && "font-mono tracking-wide"
+                              )}
+                            >
+                              {activeDisplayName}
+                            </h2>
+                            {isActivePrivate && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setRevealedSessionId((prev) =>
+                                    prev === activeSession.id ? null : activeSession.id
+                                  )
+                                }
+                                className={cn(
+                                  "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer",
+                                  isActiveMasked
+                                    ? "bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-700 hover:text-white hover:border-indigo-700"
+                                    : "bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200 hover:text-slate-900"
+                                )}
+                                title={
+                                  isActiveMasked
+                                    ? "Tampilkan nama asli siswa sementara"
+                                    : "Samarkan kembali nama siswa"
+                                }
+                              >
+                                {isActiveMasked ? (
+                                  <>
+                                    <Eye className="w-3.5 h-3.5" />
+                                    Tampilkan Nama
+                                  </>
+                                ) : (
+                                  <>
+                                    <EyeOff className="w-3.5 h-3.5" />
+                                    Samarkan
+                                  </>
+                                )}
+                              </button>
+                            )}
+                          </div>
                           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-700">
                             <span className="inline-flex items-center gap-1.5">
                               <GraduationCap className="w-3.5 h-3.5 text-teal-700 shrink-0" />
@@ -992,12 +1071,12 @@ export function CounselingManagementView() {
                       </div>
                     </div>
 
-                    {/* Footer Lembar: Info Sekunder Kiri + 2 Aksi Non-Duplikat Kanan */}
+                    {/* Footer Lembar: Info Sekunder Kiri + Aksi Terdiferensiasi Jelas Kanan */}
                     <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
                         <span>Layanan: {activeSession.jenisLayanan}</span>
-                        <span>|</span>
-                        <span className="font-mono">NIS {activeSession.studentNis}</span>
+                        <span className="text-slate-300">|</span>
+                        <span className="font-mono">NIS {activeDisplayNis}</span>
                       </div>
 
                       {canManageCounseling && (
@@ -1005,9 +1084,8 @@ export function CounselingManagementView() {
                           <Button
                             type="button"
                             size="sm"
-                            variant="outline"
                             onClick={() => openEditSessionModal(activeSession)}
-                            className="h-8.5 px-3 text-xs font-semibold bg-white border-teal-200 text-teal-800 hover:bg-teal-50 rounded-lg gap-1.5 transition-colors cursor-pointer"
+                            className="h-8.5 px-3.5 text-xs font-semibold bg-teal-700 hover:bg-teal-800 text-white border border-teal-700 rounded-lg gap-1.5 shadow-2xs transition-colors cursor-pointer"
                             title="Edit Catatan Sesi"
                           >
                             <Pencil className="w-3.5 h-3.5" />
@@ -1018,7 +1096,7 @@ export function CounselingManagementView() {
                             size="sm"
                             variant="outline"
                             onClick={() => openCreateHomeVisitModal(activeSession.studentId)}
-                            className="h-8.5 px-3 text-xs font-semibold bg-white border-teal-200 text-teal-800 hover:bg-teal-700 hover:text-white hover:border-teal-700 rounded-lg gap-1.5 transition-colors cursor-pointer"
+                            className="h-8.5 px-3 text-xs font-semibold bg-teal-50/90 border-teal-300 text-teal-900 hover:bg-teal-700 hover:text-white hover:border-teal-700 rounded-lg gap-1.5 transition-colors cursor-pointer"
                           >
                             <Home className="w-3.5 h-3.5" />
                             Kunjungan Rumah
@@ -1028,15 +1106,16 @@ export function CounselingManagementView() {
                             size="sm"
                             variant="outline"
                             onClick={() => openModal("dispensation", activeSession.studentId)}
-                            className="h-8.5 px-3.5 text-xs font-semibold bg-white border-slate-300 text-slate-800 hover:bg-[#0c2d34] hover:text-white hover:border-[#0c2d34] rounded-lg transition-colors cursor-pointer"
+                            className="h-8.5 px-3 text-xs font-semibold bg-blue-50/80 border-blue-200 text-[#1F4E78] hover:bg-[#1F4E78] hover:text-white hover:border-[#1F4E78] rounded-lg gap-1.5 transition-colors cursor-pointer"
                           >
+                            <FileText className="w-3.5 h-3.5" />
                             Buat Dispensasi
                           </Button>
                           <button
                             type="button"
                             disabled={busyActionId === activeSession.id}
                             onClick={() => handleDeleteSession(activeSession.id)}
-                            className="h-8.5 w-8.5 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 disabled:opacity-50 transition-colors cursor-pointer"
+                            className="h-8.5 w-8.5 inline-flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50/80 text-rose-600 hover:text-white hover:bg-rose-600 hover:border-rose-600 disabled:opacity-50 transition-colors cursor-pointer"
                             title="Hapus Sesi"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1045,7 +1124,8 @@ export function CounselingManagementView() {
                       )}
                     </div>
                   </div>
-                )}
+                  );
+                })()}
               </div>
             </div>
           )}
@@ -1167,14 +1247,14 @@ export function CounselingManagementView() {
                             </TableCell>
                             <TableCell className="text-right pr-4 whitespace-nowrap align-top">
                               {canManageCounseling && (
-                                <div className="inline-flex items-center gap-1">
+                                <div className="inline-flex items-center gap-1.5">
                                   <Button
                                     type="button"
-                                    variant="ghost"
+                                    variant="outline"
                                     size="sm"
                                     disabled={busyActionId === log.id}
                                     onClick={() => openEditMonitoringModal(log)}
-                                    className="h-7 px-2 text-xs text-teal-700 hover:bg-teal-50 hover:text-teal-800 gap-1 transition-colors cursor-pointer"
+                                    className="h-7 px-2.5 text-xs border-teal-200 bg-teal-50/80 text-teal-800 hover:bg-teal-700 hover:text-white hover:border-teal-700 gap-1 transition-colors cursor-pointer"
                                     title="Edit Catatan Pantauan"
                                   >
                                     <Pencil className="w-3 h-3" />
@@ -1182,11 +1262,11 @@ export function CounselingManagementView() {
                                   </Button>
                                   <Button
                                     type="button"
-                                    variant="ghost"
+                                    variant="outline"
                                     size="sm"
                                     disabled={busyActionId === log.id}
                                     onClick={() => setConfirmDeleteMonitoring(log)}
-                                    className="h-7 px-2 text-xs text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                    className="h-7 px-2 text-xs border-rose-200 bg-rose-50/80 text-rose-600 hover:bg-rose-600 hover:text-white hover:border-rose-600 transition-colors cursor-pointer"
                                     title="Hapus Catatan Pantauan"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
@@ -1331,13 +1411,13 @@ export function CounselingManagementView() {
                                   <>
                                     <Button
                                       type="button"
-                                      variant="ghost"
+                                      variant="outline"
                                       size="sm"
                                       disabled={busyActionId === disp.id}
                                       onClick={() =>
                                         handleUpdateDispensationStatus(disp.id, "Selesai")
                                       }
-                                      className="h-7 px-2 text-xs text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 transition-colors cursor-pointer"
+                                      className="h-7 px-2.5 text-xs border-emerald-200 bg-emerald-50/80 text-emerald-800 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 transition-colors cursor-pointer"
                                       title="Tandai Selesai"
                                     >
                                       <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
@@ -1345,13 +1425,13 @@ export function CounselingManagementView() {
                                     </Button>
                                     <Button
                                       type="button"
-                                      variant="ghost"
+                                      variant="outline"
                                       size="sm"
                                       disabled={busyActionId === disp.id}
                                       onClick={() =>
                                         handleUpdateDispensationStatus(disp.id, "Dibatalkan")
                                       }
-                                      className="h-7 px-2 text-xs text-amber-700 hover:bg-amber-50 hover:text-amber-800 transition-colors cursor-pointer"
+                                      className="h-7 px-2.5 text-xs border-amber-200 bg-amber-50/80 text-amber-800 hover:bg-amber-600 hover:text-white hover:border-amber-600 transition-colors cursor-pointer"
                                       title="Batalkan Dispensasi"
                                     >
                                       <XCircle className="w-3.5 h-3.5 mr-1" />
@@ -1362,11 +1442,11 @@ export function CounselingManagementView() {
                                 {canManageCounseling && (
                                   <Button
                                     type="button"
-                                    variant="ghost"
+                                    variant="outline"
                                     size="sm"
                                     disabled={busyActionId === disp.id}
                                     onClick={() => setConfirmDeleteDispensation(disp)}
-                                    className="h-7 px-2 text-xs text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                    className="h-7 px-2 text-xs border-rose-200 bg-rose-50/80 text-rose-600 hover:bg-rose-600 hover:text-white hover:border-rose-600 transition-colors cursor-pointer"
                                     title="Hapus Surat Dispensasi"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
@@ -1504,14 +1584,14 @@ export function CounselingManagementView() {
                                 </Badge>
                               </TableCell>
                               <TableCell className="text-right pr-4 whitespace-nowrap align-top">
-                                <div className="inline-flex items-center gap-1">
+                                <div className="inline-flex items-center gap-1.5">
                                   {canManageCounseling && (
                                     <Button
                                       type="button"
-                                      variant="ghost"
+                                      variant="outline"
                                       size="sm"
                                       onClick={() => openEditHomeVisitModal(visit)}
-                                      className="h-7 px-2 text-xs text-teal-700 hover:bg-teal-50 hover:text-teal-800 gap-1 transition-colors cursor-pointer"
+                                      className="h-7 px-2.5 text-xs border-teal-200 bg-teal-50/80 text-teal-800 hover:bg-teal-700 hover:text-white hover:border-teal-700 gap-1 transition-colors cursor-pointer"
                                       title={isCompleted ? "Edit Laporan" : "Isi Hasil Kunjungan"}
                                     >
                                       <Pencil className="w-3 h-3" />
@@ -1532,11 +1612,11 @@ export function CounselingManagementView() {
                                   {canManageCounseling && (
                                     <Button
                                       type="button"
-                                      variant="ghost"
+                                      variant="outline"
                                       size="sm"
                                       disabled={busyActionId === visit.id}
                                       onClick={() => setConfirmDeleteHomeVisitId(visit.id)}
-                                      className="h-7 px-2 text-xs text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                      className="h-7 px-2 text-xs border-rose-200 bg-rose-50/80 text-rose-600 hover:bg-rose-600 hover:text-white hover:border-rose-600 transition-colors cursor-pointer"
                                       title="Hapus Laporan"
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />

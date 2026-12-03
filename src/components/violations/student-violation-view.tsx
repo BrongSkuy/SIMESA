@@ -114,7 +114,7 @@ export function StudentViolationView() {
   return (
     <div className="space-y-6">
       {/* Header Banner Bertema Deep Navy */}
-      <section className="relative overflow-hidden -mt-6 -mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 pt-5 pb-6 bg-gradient-to-b from-[#091424] via-[#0d1e38] to-[#0a1526] border-b border-white/10 text-white shadow-xs">
+      <section className="relative overflow-hidden -mt-6 -mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 pt-7 pb-8 bg-gradient-to-b from-[#091424] via-[#0d1e38] to-[#0a1526] border-b border-white/10 text-white shadow-xs">
         {headerBgLoaded && (
           <Image
             src="/bg-buku-poin.jpg"
@@ -130,9 +130,9 @@ export function StudentViolationView() {
         <div className="absolute inset-0 bg-gradient-to-b from-[#091424]/75 via-[#0d1e38]/75 to-[#0a1526]/92 pointer-events-none" />
 
         <div className="relative z-10 max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1">
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white flex items-center gap-2">
-              <BookOpen className="w-5 h-5 text-amber-300 shrink-0" />
+          <div className="space-y-1.5">
+            <h1 className="text-2xl sm:text-[26px] font-extrabold tracking-tight text-white flex items-center gap-2.5">
+              <BookOpen className="w-5 h-5 sm:w-6 sm:h-6 text-amber-300 shrink-0" />
               <span>Buku Saku Kedisiplinan Siswa</span>
             </h1>
             <p className="text-xs sm:text-sm text-blue-200/80 max-w-xl">

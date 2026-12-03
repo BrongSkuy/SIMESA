@@ -7,6 +7,10 @@ import {
   getCounselingSessions,
   createCounselingSession,
 } from "@/lib/counseling-server";
+import {
+  isPrivateCounselingSession,
+  maskStudentName,
+} from "@/lib/counseling";
 import { logActivity } from "@/lib/audit-server";
 import {
   parseJsonBody,
@@ -142,6 +146,16 @@ export async function POST(req: NextRequest) {
       reqHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ||
       reqHeaders.get("x-real-ip") ||
       "127.0.0.1";
+    const resolvedConfidentiality = isCounselor
+      ? tingkatKerahasiaan || "Umum"
+      : "Umum";
+    const rawStudentName = targetStudent?.namaLengkap || "Siswa";
+    const auditStudentName = isPrivateCounselingSession({
+      tingkatKerahasiaan: resolvedConfidentiality,
+      kategori,
+    })
+      ? maskStudentName(rawStudentName)
+      : rawStudentName;
 
     await logActivity({
       userId: session.user.id,
@@ -150,8 +164,8 @@ export async function POST(req: NextRequest) {
       action: "CREATE",
       module: "KONSELING_BK",
       targetId: resolvedStudentId,
-      targetName: targetStudent?.namaLengkap || "Siswa",
-      description: `Mencatat sesi konseling ${isCounselor ? jenisLayanan : "Konseling Perorangan"} (${kategori}) untuk siswa ${targetStudent?.namaLengkap || "Siswa"}`,
+      targetName: auditStudentName,
+      description: `Mencatat sesi konseling ${isCounselor ? jenisLayanan : "Konseling Perorangan"} (${kategori}) untuk siswa ${auditStudentName}`,
       details: {
         sessionId: result.session?.id,
         kategori,

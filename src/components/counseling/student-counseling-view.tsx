@@ -164,8 +164,8 @@ export function StudentCounselingView() {
 
   return (
     <div className="space-y-6 pb-8">
-      {/* 1. HEADER BANNER PORTAL SISWA (Deep Navy-Teal Kompak) */}
-      <section className="relative overflow-hidden -mt-6 -mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 pt-5 pb-6 bg-[#081a24] border-b border-teal-400/15 text-white shadow-xs">
+      {/* 1. HEADER BANNER PORTAL SISWA (Deep Navy-Teal Seragam) */}
+      <section className="relative overflow-hidden -mt-6 -mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 pt-7 pb-8 bg-[#081a24] border-b border-teal-400/15 text-white shadow-xs">
         {headerBgLoaded && (
           <Image
             src="/bg-konseling-bk.jpg"
@@ -182,9 +182,9 @@ export function StudentCounselingView() {
         <div className="absolute inset-0 bg-gradient-to-b from-[#081a24]/50 via-transparent to-[#091c26]/92 pointer-events-none" />
 
         <div className="relative z-10 max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1">
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white flex items-center gap-2">
-              <HeartHandshake className="w-5 h-5 text-teal-300 shrink-0" />
+          <div className="space-y-1.5">
+            <h1 className="text-2xl sm:text-[26px] font-extrabold tracking-tight text-white flex items-center gap-2.5">
+              <HeartHandshake className="w-5 h-5 sm:w-6 sm:h-6 text-teal-300 shrink-0" />
               <span>Bimbingan Konseling dan Layanan Siswa</span>
             </h1>
             <p className="text-xs sm:text-sm text-teal-100/80 max-w-xl">

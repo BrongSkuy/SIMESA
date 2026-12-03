@@ -26,17 +26,17 @@ export function PageHeader({
   return (
     <section
       className={cn(
-        "relative overflow-hidden -mt-6 -mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 pt-5 bg-gradient-to-b from-[#0F172A] to-[#111C33] border-b border-slate-800 text-white",
-        bottomContent ? "pb-6" : "pb-5",
+        "relative overflow-hidden -mt-6 -mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 pt-7 bg-gradient-to-b from-[#0F172A] to-[#111C33] border-b border-slate-800 text-white",
+        bottomContent ? "pb-8" : "pb-7",
         className
       )}
     >
       <HeaderBackdrop />
-      <div className="relative z-10 max-w-7xl mx-auto space-y-4">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-3.5">
+      <div className="relative z-10 max-w-7xl mx-auto space-y-5">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-1.5 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl sm:text-[26px] font-extrabold tracking-tight text-white flex items-center gap-2.5">
                 {Icon && <Icon className="w-5 h-5 sm:w-6 sm:h-6 text-blue-400 shrink-0" />}
                 <span>{title}</span>
               </h1>

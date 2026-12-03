@@ -13,13 +13,13 @@ const buttonVariants = cva(
         default: "bg-[#1e3a8a] text-white shadow-xs hover:bg-[#172554]",
         dark: "bg-[#0f172a] text-white border-slate-800 shadow-xs hover:bg-[#1e3a8a]",
         outline:
-          "border-slate-200 bg-white text-slate-700 shadow-xs hover:bg-slate-50 hover:text-slate-900 aria-expanded:bg-slate-50 aria-expanded:text-slate-900",
+          "border-slate-300 bg-white text-slate-800 shadow-2xs hover:bg-slate-100 hover:border-slate-400 hover:text-slate-950 aria-expanded:bg-slate-100 aria-expanded:text-slate-950",
         secondary:
-          "bg-slate-100 text-slate-800 border-slate-200 hover:bg-slate-200/70 aria-expanded:bg-slate-200/70",
+          "bg-slate-100 text-slate-800 border-slate-300/80 hover:bg-slate-200/80 hover:text-slate-950 aria-expanded:bg-slate-200/80",
         ghost:
-          "text-slate-600 hover:bg-slate-100 hover:text-slate-900 aria-expanded:bg-slate-100 aria-expanded:text-slate-900",
+          "text-slate-700 hover:bg-slate-100 hover:text-slate-950 aria-expanded:bg-slate-100 aria-expanded:text-slate-950",
         destructive:
-          "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 focus-visible:border-rose-400 focus-visible:ring-rose-200",
+          "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-600 hover:text-white hover:border-rose-600 focus-visible:border-rose-400 focus-visible:ring-rose-200",
         link: "text-[#1e3a8a] underline-offset-4 hover:underline hover:text-[#172554]",
       },
       size: {

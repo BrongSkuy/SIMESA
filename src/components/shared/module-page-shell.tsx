@@ -170,10 +170,10 @@ export function ModulePageShell({
 
   return (
     <div className={cn("space-y-0 pb-10", containerClassName)}>
-      {/* 1. ASYMMETRIC DARK ATMOSPHERIC HERO HEADER */}
+      {/* 1. ASYMMETRIC DARK ATMOSPHERIC HERO HEADER (Standar Tinggi & Ruang Napas Seragam) */}
       <section
         className={cn(
-          "relative overflow-hidden -mt-6 -mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 pt-5 pb-13 sm:pb-15 border-b border-white/10 text-white print:hidden",
+          "relative overflow-hidden -mt-6 -mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 pt-7 pb-18 sm:pb-20 border-b border-white/10 text-white print:hidden",
           t.sectionBg
         )}
       >
@@ -202,24 +202,26 @@ export function ModulePageShell({
           )}
         />
 
-        <div className="relative z-10 max-w-7xl mx-auto space-y-4">
+        <div className="relative z-10 max-w-7xl mx-auto space-y-5">
           {/* Baris Atas: Judul Kiri & Tombol Aksi Kanan */}
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-3.5">
-            <div className="space-y-1">
-              {eyebrow && (
-                <span
-                  className={cn(
-                    "inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-widest border",
-                    t.eyebrow
-                  )}
-                >
-                  {eyebrow}
-                </span>
-              )}
-              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white flex items-center gap-2">
-                {Icon && <Icon className={cn("w-5 h-5 sm:w-6 sm:h-6 shrink-0", t.icon)} />}
-                <span>{title}</span>
-              </h1>
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-2xl sm:text-[26px] font-extrabold tracking-tight text-white flex items-center gap-2.5">
+                  {Icon && <Icon className={cn("w-5 h-5 sm:w-6 sm:h-6 shrink-0", t.icon)} />}
+                  <span>{title}</span>
+                </h1>
+                {eyebrow && (
+                  <span
+                    className={cn(
+                      "hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border",
+                      t.eyebrow
+                    )}
+                  >
+                    {eyebrow}
+                  </span>
+                )}
+              </div>
               {description && (
                 <p
                   className={cn(

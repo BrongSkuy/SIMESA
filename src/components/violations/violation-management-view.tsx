@@ -1211,8 +1211,8 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
 
   return (
     <div className="space-y-0 pb-10">
-      {/* 1. COMPACT ASYMMETRIC HERO HEADER (Deep Navy + 1 Strip Metrik Penuh) */}
-      <section className="relative overflow-hidden -mt-6 -mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 pt-5 pb-13 sm:pb-15 bg-[#091424] border-b border-white/10 text-white">
+      {/* 1. COMPACT ASYMMETRIC HERO HEADER (Standar Tinggi & Ruang Napas Seragam) */}
+      <section className="relative overflow-hidden -mt-6 -mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 pt-7 pb-18 sm:pb-20 bg-[#091424] border-b border-white/10 text-white">
         {headerBgLoaded && (
           <Image
             src="/bg-buku-poin.jpg"
@@ -1228,14 +1228,14 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
         <div className="absolute inset-0 bg-gradient-to-r from-[#091424] via-[#0b192e]/88 to-[#0d1e38]/50 pointer-events-none" />
         <div className="absolute inset-0 bg-gradient-to-b from-[#091424]/40 via-transparent to-[#091424]/92 pointer-events-none" />
 
-        <div className="relative z-10 max-w-7xl mx-auto space-y-4">
+        <div className="relative z-10 max-w-7xl mx-auto space-y-5">
           {/* Baris Atas Split Kiri (Judul) & Kanan (1 CTA Utama) */}
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-3.5">
-            <div className="space-y-1">
-              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="space-y-1.5">
+              <h1 className="text-2xl sm:text-[26px] font-extrabold tracking-tight text-white">
                 Buku Poin dan Kedisiplinan Siswa
               </h1>
-              <p className="text-xs sm:text-sm text-blue-100/75 max-w-xl">
+              <p className="text-xs sm:text-sm text-blue-100/75 max-w-2xl leading-relaxed">
                 Rekapitulasi poin tata tertib, status pembinaan, dan arsip surat peringatan.
               </p>
             </div>
@@ -1627,16 +1627,16 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                             size="sm"
                             variant="outline"
                             onClick={() => handleOpenQuickModal(activeStudent.studentId)}
-                            className="h-8 px-3 text-xs font-semibold bg-white border-[#d8a756] text-slate-900 hover:bg-[#fef2d3] hover:border-[#c6913d] gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                            className="h-8 px-3 text-xs font-semibold bg-amber-50/90 border-amber-300 text-amber-950 hover:bg-amber-400 hover:text-slate-950 hover:border-amber-500 gap-1.5 shadow-2xs transition-colors cursor-pointer"
                           >
-                            <Plus className="w-3.5 h-3.5 text-amber-700" />
+                            <Plus className="w-3.5 h-3.5 text-amber-800" />
                             Tambah Catatan
                           </Button>
 
                           <DropdownMenu>
                             <DropdownMenuTrigger
                               type="button"
-                              className="inline-flex items-center justify-center h-8 px-3.5 rounded-md border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:bg-[#0d1e38] hover:text-white hover:border-[#0d1e38] gap-1.5 transition-colors cursor-pointer shadow-2xs"
+                              className="inline-flex items-center justify-center h-8 px-3.5 rounded-md border border-[#0d1e38] bg-[#0d1e38] text-xs font-semibold text-white hover:bg-[#162f54] hover:border-[#162f54] gap-1.5 transition-colors cursor-pointer shadow-2xs"
                             >
                               <FileText className="w-3.5 h-3.5" />
                               <span>Terbitkan Surat</span>
@@ -1862,7 +1862,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                                     onClick={() =>
                                       handleUpdateViolationStatus(v.id, "Tercatat")
                                     }
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-amber-50 hover:text-amber-800 hover:border-amber-200 disabled:opacity-50 transition-colors cursor-pointer"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-amber-50 hover:text-amber-800 hover:border-amber-300 disabled:opacity-50 transition-colors cursor-pointer"
                                     title="Selesai dibina (klik untuk aktifkan kembali poin)"
                                   >
                                     <CheckCircle2 className="w-3 h-3" />
@@ -1875,7 +1875,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                                     onClick={() =>
                                       handleUpdateViolationStatus(v.id, "Selesai Dibina")
                                     }
-                                    className="px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 disabled:opacity-50 transition-colors cursor-pointer"
+                                    className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-50/70 border border-emerald-300 text-emerald-800 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 disabled:opacity-50 transition-colors cursor-pointer"
                                     title="Tandai Selesai Dibina dan kurangi poin aktif"
                                   >
                                     Selesai
@@ -1886,7 +1886,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                                   type="button"
                                   disabled={busyViolationId === v.id}
                                   onClick={() => handleDeleteViolation(v.id)}
-                                  className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-50 transition-colors cursor-pointer"
+                                  className="p-1.5 rounded-md border border-rose-200 bg-rose-50/80 text-rose-600 hover:text-white hover:bg-rose-600 hover:border-rose-600 disabled:opacity-50 transition-colors cursor-pointer"
                                   title="Hapus Catatan"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -2444,7 +2444,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                                   </Button>
                                   <Button
                                     size="sm"
-                                    variant="ghost"
+                                    variant="outline"
                                     onClick={() =>
                                       setConfirmDeleteLetter({
                                         kind: item.kind,
@@ -2452,7 +2452,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                                         label: `${badgeText} milik ${item.namaSiswa}`,
                                       })
                                     }
-                                    className="h-7 px-2 text-xs text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                    className="h-7 px-2 text-xs border-rose-200 bg-rose-50/80 text-rose-600 hover:bg-rose-600 hover:text-white hover:border-rose-600 transition-colors cursor-pointer"
                                     title="Hapus Arsip Surat"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
@@ -2605,24 +2605,24 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                           </TableCell>
                           <TableCell className="text-right pr-4 whitespace-nowrap">
                             {canManageViolationTypes ? (
-                              <div className="inline-flex items-center gap-1">
+                              <div className="inline-flex items-center gap-1.5">
                                 <Button
                                   size="sm"
-                                  variant="ghost"
+                                  variant="outline"
                                   onClick={() => {
                                     setEditingRule(t);
                                     setRulePoinInput(String(t.poinDefault));
                                     setRuleModalOpen(true);
                                   }}
-                                  className="h-7 px-2 text-xs text-blue-600 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer"
+                                  className="h-7 px-2.5 text-xs border-blue-200 bg-blue-50/80 text-[#1F4E78] hover:bg-[#1F4E78] hover:text-white hover:border-[#1F4E78] transition-colors cursor-pointer"
                                 >
                                   Edit
                                 </Button>
                                 <Button
                                   size="sm"
-                                  variant="ghost"
+                                  variant="outline"
                                   onClick={() => setConfirmDeleteRule(t)}
-                                  className="h-7 px-2 text-xs text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                  className="h-7 px-2 text-xs border-rose-200 bg-rose-50/80 text-rose-600 hover:bg-rose-600 hover:text-white hover:border-rose-600 transition-colors cursor-pointer"
                                   title="Hapus Aturan Pelanggaran"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
