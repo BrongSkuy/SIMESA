@@ -411,7 +411,11 @@ export function EraporPublishClassModal({
             <Button
               size="sm"
               onClick={() => onPublishClass("Diterbitkan")}
-              disabled={publishingClass || stats.siapTerbit === 0}
+              disabled={
+                publishingClass ||
+                stats.siapTerbit === 0 ||
+                stats.diterbitkan >= stats.siapTerbit
+              }
               className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
             >
               {publishingClass ? (
@@ -419,7 +423,9 @@ export function EraporPublishClassModal({
               ) : (
                 <Send className="w-3.5 h-3.5" />
               )}
-              Terbitkan Sekarang
+              {stats.siapTerbit > 0 && stats.diterbitkan >= stats.siapTerbit
+                ? "Semua Sudah Terbit"
+                : "Terbitkan Sekarang"}
             </Button>
           </div>
         </DialogFooter>

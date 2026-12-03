@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import {
   FileSpreadsheet,
@@ -320,22 +320,36 @@ export function EraporManagementView({
     }
   };
 
+  const summaryAbortRef = useRef<AbortController | null>(null);
+  const summaryReqSeqRef = useRef(0);
+
   // 2. Muat ringkasan rapor kelas setiap kali selectedKelas berubah
   const loadClassSummary = async (kelasName: string) => {
     if (!kelasName) return;
+    summaryAbortRef.current?.abort();
+    const controller = new AbortController();
+    summaryAbortRef.current = controller;
+    const reqId = ++summaryReqSeqRef.current;
+
     setLoadingSummary(true);
     try {
       const res = await fetch(
-        `/api/erapor/class/${encodeURIComponent(kelasName)}`
+        `/api/erapor/class/${encodeURIComponent(kelasName)}`,
+        { signal: controller.signal }
       );
       const data = await res.json();
+      if (reqId !== summaryReqSeqRef.current) return;
       if (!res.ok)
         throw new Error(data.error || "Gagal memuat rekap rapor kelas");
       setSummaryData(data);
     } catch (err: unknown) {
+      if (err instanceof Error && err.name === "AbortError") return;
+      if (reqId !== summaryReqSeqRef.current) return;
       toast.error(err instanceof Error ? err.message : "Terjadi kesalahan");
     } finally {
-      setLoadingSummary(false);
+      if (reqId === summaryReqSeqRef.current) {
+        setLoadingSummary(false);
+      }
     }
   };
 
@@ -343,6 +357,9 @@ export function EraporManagementView({
     if (selectedKelas) {
       loadClassSummary(selectedKelas);
     }
+    return () => {
+      summaryAbortRef.current?.abort();
+    };
   }, [selectedKelas]);
 
   const hasActiveFilter =
@@ -583,8 +600,12 @@ export function EraporManagementView({
       const params = new URLSearchParams({ studentId: student.studentId });
       if (summaryData?.periode) params.set("periode", summaryData.periode);
       const res = await fetch(`/api/erapor/notes?${params.toString()}`);
-      const json = await res.json();
-      if (json.data) {
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        toast.error(json?.error || "Gagal memuat catatan siswa");
+        return;
+      }
+      if (json?.data) {
         setNoteForm({
           catatanWaliKelas: json.data.catatanWaliKelas || "",
           ekskulNama: json.data.ekskulNama || "",
@@ -593,10 +614,10 @@ export function EraporManagementView({
           statusRapor: json.data.statusRapor || student.statusRapor || "Draf",
         });
       }
+      setNoteModalOpen(true);
     } catch {
       toast.error("Gagal memuat catatan siswa");
     }
-    setNoteModalOpen(true);
   };
 
   // Handler Simpan Catatan Wali Kelas

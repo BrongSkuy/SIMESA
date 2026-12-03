@@ -222,7 +222,10 @@ export default function SiswaEraporPage() {
           value: `${data.rekapNilai.jumlahTuntas} dari ${data.rekapNilai.jumlahMapel}`,
           sublabel: `KKM ${activeKkm}`,
           tone:
-            data.rekapNilai.jumlahBelumTuntas === 0 ? "emerald" : "amber",
+            data.rekapNilai.jumlahMapel > 0 &&
+            data.rekapNilai.jumlahTuntas === data.rekapNilai.jumlahMapel
+              ? "emerald"
+              : "amber",
         },
         {
           label: "Presensi Semester",
