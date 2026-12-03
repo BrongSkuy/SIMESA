@@ -432,7 +432,7 @@ export default function AdminDashboard() {
           <p className="text-xs leading-relaxed text-slate-600">
             Akun Anda memiliki kewenangan khusus pada unit layanan (
             <strong>{roleCfg?.label || primaryRole}</strong>). Modul akademik,
-            data master siswa/guru, konfigurasi SPK, dan manajemen akun hanya
+            data master siswa dan guru, konfigurasi SPK, dan manajemen akun hanya
             dapat diakses oleh Administrator dan jajaran manajemen sekolah.
           </p>
           <div className="pt-2">

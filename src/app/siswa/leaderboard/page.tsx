@@ -212,33 +212,33 @@ export default function SiswaLeaderboardPage() {
   return (
     <ModulePageShell
       theme="royal"
-      eyebrow="SPK SAW | Portal Siswa"
       title="Peringkat Siswa Berprestasi"
       description="Daftar resmi siswa berprestasi berdasarkan rekap penilaian semester aktif."
-      stats={[
-        { label: "Periode Aktif", value: activePeriodeName },
-        {
-          label: "Status Rilis",
-          value:
-            isPublished === false
-              ? "Belum Dirilis"
-              : isPublished
-                ? "Terpublikasi"
-                : "Memuat...",
-          tone: isPublished ? "emerald" : "amber",
-        },
-        ...(isPublished ? [{ label: "Total Peserta", value: data.length }] : []),
-        ...(myRankEntry
-          ? [
+      stats={
+        isPublished === false
+          ? undefined
+          : [
+              { label: "Periode Aktif", value: activePeriodeName },
               {
-                label: "Peringkat Kamu",
-                value: `#${myRankEntry.rank}`,
-                sublabel: `${myRankEntry.persentase}%`,
-                tone: "amber" as const,
+                label: "Status Rilis",
+                value: isPublished ? "Terpublikasi" : "Memuat...",
+                tone: isPublished ? "emerald" : "amber",
               },
+              ...(isPublished
+                ? [{ label: "Total Peserta", value: data.length }]
+                : []),
+              ...(myRankEntry
+                ? [
+                    {
+                      label: "Peringkat Kamu",
+                      value: `#${myRankEntry.rank}`,
+                      sublabel: `${myRankEntry.persentase}%`,
+                      tone: "amber" as const,
+                    },
+                  ]
+                : []),
             ]
-          : []),
-      ]}
+      }
       tabs={
         isPublished
           ? [

@@ -1056,10 +1056,10 @@ export default function GuruNilaiPage() {
                     <table className="w-full min-w-max border-collapse text-left">
                       <thead>
                         <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                          <th className="px-4 py-3 font-semibold w-12 min-w-[48px] sticky left-0 bg-slate-50 z-20">
+                          <th className="px-4 py-3 font-semibold w-12 min-w-[48px] md:sticky md:left-0 bg-slate-50 z-20">
                             No
                           </th>
-                          <th className="px-4 py-3 font-semibold w-24 min-w-[96px] sticky left-12 bg-slate-50 z-20">
+                          <th className="px-4 py-3 font-semibold w-24 min-w-[96px] md:sticky md:left-12 bg-slate-50 z-20">
                             NIS
                           </th>
                           <th className="px-4 py-3 font-semibold min-w-[200px] whitespace-nowrap">
@@ -1110,10 +1110,10 @@ export default function GuruNilaiPage() {
                                 key={siswa.studentId}
                                 className="group/row transition-all duration-200 hover:bg-slate-50/90 "
                               >
-                                <td className="px-4 py-2.5 w-12 min-w-[48px] text-slate-500 font-mono sticky left-0 z-10 bg-white transition-colors">
+                                <td className="px-4 py-2.5 w-12 min-w-[48px] text-slate-500 font-mono md:sticky md:left-0 z-10 bg-white transition-colors">
                                   {i + 1}
                                 </td>
-                                <td className="px-4 py-2.5 w-24 min-w-[96px] font-mono text-slate-600 sticky left-12 z-10 bg-white transition-colors">
+                                <td className="px-4 py-2.5 w-24 min-w-[96px] font-mono text-slate-600 md:sticky md:left-12 z-10 bg-white transition-colors">
                                   {siswa.nis}
                                 </td>
                                 <td className="px-4 py-2.5 font-semibold text-slate-800 transition-colors">

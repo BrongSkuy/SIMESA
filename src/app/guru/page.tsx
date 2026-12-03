@@ -92,60 +92,85 @@ export default function GuruDashboard() {
   }
 
   const classes = data?.classes || [];
+  const taughtSubjects = Array.from(
+    new Set(
+      classes
+        .flatMap((c) => c.subjects || [])
+        .map((s) => s.trim())
+        .filter((s) => Boolean(s) && s !== "Semua Mapel (Admin)")
+    )
+  );
+  const isPureCounselor =
+    !access.canViewAttendance &&
+    !access.canViewGrades &&
+    access.canViewCounseling;
+  const isTeachingOrHomeroom =
+    access.canViewAttendance || access.canViewGrades || classes.length > 0;
+  const cleanTeacherName = teacherName.replace(/\.+$/, "");
+
+  const headerTitle = isPureCounselor
+    ? "Ringkasan Layanan BK"
+    : !isTeachingOrHomeroom
+      ? "Ringkasan Tugas Sekolah"
+      : "Ringkasan Pengajaran Guru";
+
+  const headerDescription = isPureCounselor
+    ? `Selamat bertugas, ${cleanTeacherName}. Kelola layanan bimbingan konseling, pantauan karakter, dan buku poin siswa.`
+    : !isTeachingOrHomeroom
+      ? `Selamat bertugas, ${cleanTeacherName}. Pantau aktivitas dan layanan kesiswaan sesuai peran Anda.`
+      : `Selamat bertugas, ${cleanTeacherName}. Kelola presensi harian dan penilaian kelas Anda.`;
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Ringkasan Pengajaran Guru"
-        badge="Portal Guru"
+        title={headerTitle}
         icon={LayoutDashboard}
-        description={`Selamat bertugas, ${teacherName.replace(/\.+$/, "")}. Kelola presensi harian dan penilaian kelas Anda.`}
+        description={headerDescription}
         roleContent={
-          additionalRoles.length > 0 ||
-          additionalRoleDetails.length > 0 ||
-          homeroomClasses.length > 0 ? (
-            <RoleBadgesStrip
-              primaryRole={primaryRole}
-              additionalRoles={additionalRoles}
-              additionalRoleDetails={additionalRoleDetails}
-              homeroomClasses={homeroomClasses}
-              variant="dark"
-            />
-          ) : undefined
+          <RoleBadgesStrip
+            primaryRole={primaryRole}
+            additionalRoles={additionalRoles}
+            additionalRoleDetails={additionalRoleDetails}
+            homeroomClasses={homeroomClasses}
+            teachingSubjects={taughtSubjects}
+            variant="dark"
+          />
         }
         bottomContent={
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <StatCard
-              variant="dark"
-              className="rounded-xl border border-white/10"
-              title="Kelas Diampu"
-              value={data?.totalKelasDiampu ?? 0}
-              icon={Users}
-              color="blue"
-              footerLeft="Kelas aktif mengajar & perwalian"
-              footerRight="Terjadwal"
-            />
-            <StatCard
-              variant="dark"
-              className="rounded-xl border border-white/10"
-              title="Presensi Hari Ini"
-              value={`${data?.sudahDiabsenHariIni ?? 0} / ${data?.totalKelasDiampu ?? 0}`}
-              icon={ClipboardCheck}
-              color="amber"
-              footerLeft="Seluruh mapel kelas tercatat"
-              footerRight="Harian"
-            />
-            <StatCard
-              variant="dark"
-              className="rounded-xl border border-white/10"
-              title="Rata-rata Kehadiran"
-              value={data?.rataRataKehadiran ?? "-"}
-              icon={CheckCircle2}
-              color="emerald"
-              footerLeft="Akumulasi mapel yang diampu"
-              footerRight="Optimal"
-            />
-          </div>
+          isTeachingOrHomeroom ? (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <StatCard
+                variant="dark"
+                className="rounded-xl border border-white/10"
+                title="Kelas Diampu"
+                value={data?.totalKelasDiampu ?? 0}
+                icon={Users}
+                color="blue"
+                footerLeft="Kelas aktif mengajar & perwalian"
+                footerRight="Terjadwal"
+              />
+              <StatCard
+                variant="dark"
+                className="rounded-xl border border-white/10"
+                title="Presensi Hari Ini"
+                value={`${data?.sudahDiabsenHariIni ?? 0} dari ${data?.totalKelasDiampu ?? 0}`}
+                icon={ClipboardCheck}
+                color="amber"
+                footerLeft="Seluruh mapel kelas tercatat"
+                footerRight="Harian"
+              />
+              <StatCard
+                variant="dark"
+                className="rounded-xl border border-white/10"
+                title="Rata-rata Kehadiran"
+                value={data?.rataRataKehadiran ?? "-"}
+                icon={CheckCircle2}
+                color="emerald"
+                footerLeft="Akumulasi mapel yang diampu"
+                footerRight="Optimal"
+              />
+            </div>
+          ) : undefined
         }
       >
         {access.canViewGrades && (
@@ -211,9 +236,63 @@ export default function GuruDashboard() {
         </div>
       )}
 
-      {/* Main Content Split: Assigned Classes + Quick Actions */}
+      {/* Main Content Split: Assigned Classes (atau Ruang Kerja Non-Mapel) + Quick Actions */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 pt-2">
         <div className="lg:col-span-2 lg:border-r lg:border-slate-200 lg:pr-8 space-y-4">
+          {!isTeachingOrHomeroom ? (
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-4">
+              <div className="space-y-1">
+                <h3 className="text-base font-bold text-slate-900">
+                  {isPureCounselor
+                    ? "Ruang Kerja Bimbingan Konseling"
+                    : "Ruang Kerja Layanan Kesiswaan"}
+                </h3>
+                <p className="text-xs text-slate-600 leading-relaxed max-w-xl">
+                  {isPureCounselor
+                    ? "Fokus tugas Anda berada pada layanan konseling siswa, pantauan karakter, surat dispensasi, serta pembinaan buku poin kedisiplinan."
+                    : "Gunakan menu layanan di bawah ini untuk menjalankan tugas sesuai peran aktif yang diberikan oleh sekolah."}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                {access.canViewCounseling && (
+                  <Link href="/guru/konseling">
+                    <Button
+                      size="sm"
+                      className="gap-1.5 bg-teal-600 hover:bg-teal-500 text-white cursor-pointer"
+                    >
+                      <HeartHandshake className="h-3.5 w-3.5" />
+                      Buka Konseling BK
+                    </Button>
+                  </Link>
+                )}
+                {access.canViewViolations && (
+                  <Link href="/guru/pelanggaran">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-1.5 cursor-pointer"
+                    >
+                      <ShieldAlert className="h-3.5 w-3.5 text-rose-600" />
+                      Buka Buku Poin
+                    </Button>
+                  </Link>
+                )}
+                {access.canViewLeaderboard && (
+                  <Link href="/guru/leaderboard">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-1.5 cursor-pointer"
+                    >
+                      <Trophy className="h-3.5 w-3.5 text-amber-600" />
+                      Lihat Peringkat Siswa
+                    </Button>
+                  </Link>
+                )}
+              </div>
+            </div>
+          ) : (
+          <>
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-sm font-semibold text-slate-900">
@@ -273,7 +352,7 @@ export default function GuruDashboard() {
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 mb-3 transition-colors">
-                        Tingkat {kelas.tingkat} · Wali Kelas:{" "}
+                        Tingkat {kelas.tingkat} | Wali Kelas:{" "}
                         <span className="font-medium text-slate-700 transition-colors">
                           {kelas.waliKelas || "-"}
                         </span>
@@ -344,6 +423,8 @@ export default function GuruDashboard() {
                 );
               })}
             </div>
+          )}
+          </>
           )}
         </div>
 

@@ -27,14 +27,17 @@ export async function GET() {
   const homeroomClasses =
     eraporAccess.scope === "homeroom" ? eraporAccess.allowedClasses : [];
 
-  // Enrich WALI_KELAS detail with kelas binaan from classes.waliKelas if metadata omitted it
+  // Enrich WALI_KELAS detail by merging metadata kelas + actual classes.waliKelas
   const enrichedAdditionalRoleDetails = additionalRoleDetails.map((detail) => {
-    if (
-      detail.role === "WALI_KELAS" &&
-      !detail.kelas &&
-      homeroomClasses.length > 0
-    ) {
-      return { ...detail, kelas: homeroomClasses.join(", ") };
+    if (detail.role === "WALI_KELAS") {
+      const fromMeta = (detail.kelas || "")
+        .split(",")
+        .map((k) => k.trim())
+        .filter(Boolean);
+      const merged = Array.from(new Set([...homeroomClasses, ...fromMeta]));
+      if (merged.length > 0) {
+        return { ...detail, kelas: merged.join(", ") };
+      }
     }
     return detail;
   });

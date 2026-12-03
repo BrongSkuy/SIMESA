@@ -193,50 +193,41 @@ export default function AdminSpkPage() {
       sheetClassName="p-5 sm:p-6 space-y-6"
     >
 
-      {/* Total Weight Validation Banner */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all duration-300 hover:border-slate-300/90 hover:shadow-sm group">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start sm:items-center gap-3.5">
+      {/* Total Weight Validation Progress Strip */}
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start sm:items-center gap-3">
             <div
-              className={`p-2.5 rounded-xl border shrink-0 transition-colors ${
+              className={`p-2 rounded-xl border shrink-0 transition-colors ${
                 isValid
                   ? "bg-emerald-50 border-emerald-200 text-emerald-700"
                   : "bg-amber-50 border-amber-200 text-amber-700"
               }`}
             >
               {isValid ? (
-                <CheckCircle2 className="h-5 w-5" />
+                <CheckCircle2 className="h-4.5 w-4.5" />
               ) : (
-                <AlertTriangle className="h-5 w-5" />
+                <AlertTriangle className="h-4.5 w-4.5" />
               )}
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-bold text-slate-900 tabular-nums transition-colors">
-                  Total Akumulasi Bobot: {totalBobot}%
+                <h3 className="text-sm font-bold text-slate-900 tabular-nums">
+                  Distribusi Bobot Saat Ini: {totalBobot}%
                 </h3>
-                <span
-                  className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold border transition-colors ${
-                    isValid
-                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                      : "bg-amber-50 text-amber-700 border-amber-200"
-                  }`}
-                >
-                  {isValid ? "Valid (100%)" : "Belum Seimbang"}
-                </span>
                 {hasChanges && !saved && (
-                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 transition-colors">
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
                     <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                     Belum Disimpan
                   </span>
                 )}
                 {saved && !hasChanges && (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 transition-colors">
-                    ✓ Tersimpan
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                    Tersimpan
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-500 mt-1 transition-colors">
+              <p className="text-xs text-slate-500 mt-0.5">
                 {isValid
                   ? "Distribusi bobot kriteria sudah tepat 100% dan siap digunakan pada mesin perhitungan SAW."
                   : totalBobot < 100
@@ -245,20 +236,12 @@ export default function AdminSpkPage() {
               </p>
             </div>
           </div>
-          <div className="text-right shrink-0 hidden sm:block">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 transition-colors">
-              Jumlah Kriteria
-            </p>
-            <p className="text-xl font-bold text-slate-900 tabular-nums mt-0.5 transition-colors">
-              {criteria.length} Parameter
-            </p>
-          </div>
         </div>
 
-        <div className="mt-4 w-full bg-slate-100 h-2 rounded-xs overflow-hidden border border-slate-200 transition-colors">
+        <div className="w-full bg-slate-100 h-2 rounded-xs overflow-hidden border border-slate-200">
           <div
             className={`h-full rounded-xs transition-all duration-300 ${
-              isValid ? "bg-emerald-600 " : "bg-amber-500"
+              isValid ? "bg-emerald-600" : "bg-amber-500"
             }`}
             style={{ width: `${Math.min(100, Math.max(0, totalBobot))}%` }}
           />
@@ -353,7 +336,7 @@ export default function AdminSpkPage() {
             <strong className="text-slate-800 font-semibold transition-colors">
               Manual
             </strong>{" "}
-            bersumber dari penilaian guru mata pelajaran / wali kelas.
+            bersumber dari penilaian guru mata pelajaran atau wali kelas.
           </p>
         </div>
       </div>

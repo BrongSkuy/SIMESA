@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
+import { useModuleAccess } from "@/components/layout/module-access-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { compressImage } from "@/lib/image-compress";
@@ -85,6 +86,8 @@ function getInitials(name: string): string {
 }
 
 export default function AdminSiswaPage() {
+  const { access } = useModuleAccess();
+  const canEdit = access.canEditMasterData;
   const [search, setSearch] = useState("");
   const [filterKelas, setFilterKelas] = useState("all");
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -623,35 +626,45 @@ export default function AdminSiswaPage() {
       sheetClassName="p-5 sm:p-6 space-y-5"
       actions={
         <>
-          <Button variant="outline" size="sm" onClick={handleDownloadTemplate}>
-            <Download className="h-3.5 w-3.5" />
-            Template
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => importRef.current?.click()}
-            disabled={importing}
-          >
-            {importing ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Upload className="h-3.5 w-3.5" />
-            )}
-            Import Excel
-          </Button>
+          {canEdit && (
+            <>
+              <Button variant="outline" size="sm" onClick={handleDownloadTemplate}>
+                <Download className="h-3.5 w-3.5" />
+                Template
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => importRef.current?.click()}
+                disabled={importing}
+              >
+                {importing ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Upload className="h-3.5 w-3.5" />
+                )}
+                Import Excel
+              </Button>
+              <input
+                ref={importRef}
+                type="file"
+                accept=".xlsx,.xls"
+                className="hidden"
+                onChange={handleImport}
+              />
+            </>
+          )}
           <Button variant="outline" size="sm" onClick={handleExportData}>
             <Download className="h-3.5 w-3.5" />
             Export Data
           </Button>
-          <input
-            ref={importRef}
-            type="file"
-            accept=".xlsx,.xls"
-            className="hidden"
-            onChange={handleImport}
-          />
+          {!canEdit && (
+            <span className="inline-flex items-center gap-1.5 bg-white/[0.08] border border-white/15 rounded-xl px-3.5 py-2 text-xs font-medium text-blue-100/90 backdrop-blur-xs">
+              Mode Pemantauan
+            </span>
+          )}
 
+          {canEdit && (
           <Dialog
             open={dialogOpen}
             onOpenChange={(open) => {
@@ -661,7 +674,10 @@ export default function AdminSiswaPage() {
           >
             <DialogTrigger
               render={
-                <Button size="sm">
+                <Button
+                  size="sm"
+                  className="bg-blue-600 hover:bg-blue-500 text-white border border-blue-400/25 shadow-xs"
+                >
                   <Plus className="h-3.5 w-3.5" />
                   Tambah Siswa
                 </Button>
@@ -820,6 +836,7 @@ export default function AdminSiswaPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+        )}
 
         {/* Dialog Edit Siswa */}
         <Dialog
@@ -1059,14 +1076,14 @@ export default function AdminSiswaPage() {
                 <TableHead>Angkatan</TableHead>
                 <TableHead>Jenis Kelamin</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead className="text-right pr-5">Aksi</TableHead>
+                {canEdit && <TableHead className="text-right pr-5">Aksi</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {paginatedStudents.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={7}
+                    colSpan={canEdit ? 7 : 6}
                     className="py-10 text-center text-xs text-slate-500"
                   >
                     {search || filterKelas !== "all"
@@ -1146,6 +1163,7 @@ export default function AdminSiswaPage() {
                         {siswa.status === "aktif" ? "Aktif" : "Nonaktif"}
                       </span>
                     </TableCell>
+                    {canEdit && (
                     <TableCell className="text-right pr-5">
                       <div className="flex items-center justify-end gap-1.5">
                         <button
@@ -1166,6 +1184,7 @@ export default function AdminSiswaPage() {
                         </button>
                       </div>
                     </TableCell>
+                    )}
                   </TableRow>
                 ))
               )}
@@ -1254,6 +1273,7 @@ export default function AdminSiswaPage() {
                 </div>
 
                 {/* Mobile Action Buttons */}
+                {canEdit && (
                 <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
                   <Button
                     variant="outline"
@@ -1274,6 +1294,7 @@ export default function AdminSiswaPage() {
                     Hapus
                   </Button>
                 </div>
+                )}
               </div>
             ))
           )}

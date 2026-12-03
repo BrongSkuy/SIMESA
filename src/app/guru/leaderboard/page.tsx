@@ -294,51 +294,53 @@ export default function GuruLeaderboardPage() {
       }
       activeTab={activeTab}
       onTabChange={handleTabChange}
-      stats={[
-        {
-          label: "Periode Aktif",
-          value: activePeriodeName || "Aktif",
-          sublabel: "Semester berjalan",
-        },
-        {
-          label: "Status Publikasi",
-          value:
-            isPublished === true
-              ? "Terpublikasi"
-              : isPublished === false
-                ? "Menunggu Rilis"
-                : "Memuat...",
-          sublabel: isPublished ? "Peringkat resmi" : "Validasi admin",
-          tone: isPublished ? "emerald" : "amber",
-        },
-        {
-          label: "Siswa Terperingkat",
-          value: loading ? "..." : data.length,
-          sublabel: activeTab === "umum" ? "Semua kelas" : `Kelas ${activeTab}`,
-          tone: "blue",
-        },
-      ]}
+      stats={
+        isPublished === false
+          ? undefined
+          : [
+              {
+                label: "Periode Aktif",
+                value: activePeriodeName || "Aktif",
+                sublabel: "Semester berjalan",
+              },
+              {
+                label: "Status Publikasi",
+                value: isPublished === true ? "Terpublikasi" : "Memuat...",
+                sublabel: isPublished ? "Peringkat resmi" : "Validasi admin",
+                tone: isPublished ? "emerald" : "amber",
+              },
+              {
+                label: "Siswa Terperingkat",
+                value: loading ? "..." : data.length,
+                sublabel:
+                  activeTab === "umum" ? "Semua kelas" : `Kelas ${activeTab}`,
+                tone: "blue",
+              },
+            ]
+      }
       actions={
-        <>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5 hide-on-print"
-            onClick={handleExport}
-            disabled={data.length === 0 || isPublished !== true}
-          >
-            <Download className="h-3.5 w-3.5" /> Ekspor Excel
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5 hide-on-print"
-            onClick={handleExportPDF}
-            disabled={data.length === 0 || isPublished !== true}
-          >
-            <Printer className="h-3.5 w-3.5" /> Cetak PDF
-          </Button>
-        </>
+        isPublished === true ? (
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 hide-on-print"
+              onClick={handleExport}
+              disabled={data.length === 0}
+            >
+              <Download className="h-3.5 w-3.5" /> Ekspor Excel
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 hide-on-print"
+              onClick={handleExportPDF}
+              disabled={data.length === 0}
+            >
+              <Printer className="h-3.5 w-3.5" /> Cetak PDF
+            </Button>
+          </>
+        ) : undefined
       }
       sheetClassName="p-5 sm:p-6 space-y-6"
     >

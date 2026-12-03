@@ -961,10 +961,10 @@ export function EraporManagementView({
               {hasActiveFilter && (
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="outline"
                   size="sm"
                   onClick={resetAllFilters}
-                  className="h-8 px-2.5 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 gap-1 cursor-pointer"
+                  className="h-8 px-2.5 text-xs bg-rose-50/70 border-rose-200 text-rose-700 hover:bg-rose-600 hover:text-white hover:border-rose-600 gap-1 cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" />
                   Reset

@@ -279,7 +279,7 @@ export default function ProfilSiswaPage() {
     "-";
   const userEmail = session?.user?.email || `${username}@siswa.simesa.sch.id`;
   const kelasLabel = studentMeta?.kelas
-    ? `Kelas ${studentMeta.kelas}${studentMeta.angkatan ? ` · Angkatan ${studentMeta.angkatan}` : ""}`
+    ? `Kelas ${studentMeta.kelas}${studentMeta.angkatan ? ` | Angkatan ${studentMeta.angkatan}` : ""}`
     : "Peserta Didik Aktif";
   const appRole =
     ((session?.user as Record<string, unknown>)?.appRole as string) || "SISWA";
@@ -293,7 +293,7 @@ export default function ProfilSiswaPage() {
       title="Profil & Keamanan Akun Siswa"
       description="Kelola foto profil akun peserta didik dan perbarui kata sandi login Anda."
       stats={[
-        { label: "NIS / Username", value: username },
+        { label: "NIS atau Username", value: username },
         { label: "Kelas", value: studentMeta?.kelas || "Aktif", tone: "blue" },
         { label: "Status Akun", value: "Aktif", tone: "emerald" },
       ]}
@@ -361,9 +361,9 @@ export default function ProfilSiswaPage() {
                   {photoPreview && (
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
-                      className="h-7 px-2 text-rose-600 hover:text-rose-700 hover:bg-rose-50 text-xs"
+                      className="h-7 px-2 bg-rose-50/70 border-rose-200 text-rose-600 hover:bg-rose-600 hover:text-white hover:border-rose-600 text-xs cursor-pointer"
                       onClick={() => setRemovePhotoOpen(true)}
                       disabled={uploadingPhoto}
                       title="Hapus Foto Profil"
@@ -434,7 +434,7 @@ export default function ProfilSiswaPage() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    NIS / Username Login
+                    NIS atau Username Login
                   </p>
                   <p className="font-mono text-sm font-bold text-slate-900 mt-0.5 truncate">
                     {username}

@@ -156,7 +156,7 @@ export default function SiswaDashboard() {
       <PageHeader
         title="Ringkasan Akademik Siswa"
         badge={`Kelas ${profile.kelas}`}
-        description={`Selamat datang, ${profile.namaLengkap} (NIS ${profile.nis}) · Pantau presensi dan capaian evaluasi semester Anda`}
+        description={`Selamat datang, ${profile.namaLengkap} (NIS ${profile.nis}) | Pantau presensi dan capaian evaluasi semester Anda`}
         icon={LayoutDashboard}
         bottomContent={
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -191,7 +191,7 @@ export default function SiswaDashboard() {
               }
               icon={Medal}
               color="amber"
-              footerLeft={`${stats?.totalIzin ?? 0} Izin · ${stats?.totalSakit ?? 0} Sakit · ${stats?.totalAlfa ?? 0} Alfa`}
+              footerLeft={`${stats?.totalIzin ?? 0} Izin | ${stats?.totalSakit ?? 0} Sakit | ${stats?.totalAlfa ?? 0} Alfa`}
               footerRight="Rincian"
             />
           </div>

@@ -567,10 +567,10 @@ export default function GuruRekapPage() {
                       />
                       {selectedTanggal && (
                         <Button
-                          variant="ghost"
+                          variant="outline"
                           size="xs"
                           onClick={() => setSelectedTanggal("")}
-                          className=" transition-colors"
+                          className="cursor-pointer transition-colors"
                         >
                           Reset
                         </Button>

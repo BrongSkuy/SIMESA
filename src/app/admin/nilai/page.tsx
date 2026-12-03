@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
+import { useModuleAccess } from "@/components/layout/module-access-context";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { SessionSetup } from "@/components/shared/session-setup";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -75,6 +76,8 @@ function formatBobotPct(bobot: number): number {
 }
 
 export default function AdminNilaiPage() {
+  const { access } = useModuleAccess();
+  const canManage = access.canManageGrades;
   const [classes, setClasses] = useState<KelasRow[]>([]);
   const [subjects, setSubjects] = useState<MapelRow[]>([]);
   const [criteria, setCriteria] = useState<CriteriaRow[]>([]);
@@ -677,14 +680,16 @@ export default function AdminNilaiPage() {
       actions={
         showGrid ? (
           <>
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              onClick={handleDownloadTemplate}
-            >
-              <Download className="h-3.5 w-3.5" /> Template
-            </Button>
+            {canManage && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={handleDownloadTemplate}
+              >
+                <Download className="h-3.5 w-3.5" /> Template
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
@@ -693,28 +698,40 @@ export default function AdminNilaiPage() {
             >
               <Save className="h-3.5 w-3.5" /> Ekspor Excel
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              disabled={importing || categories.length === 0}
-              onClick={() => importRef.current?.click()}
-            >
-              {importing ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Upload className="h-3.5 w-3.5" />
-              )}
-              Impor Excel
-            </Button>
-            <input
-              ref={importRef}
-              type="file"
-              accept=".xlsx,.xls"
-              className="hidden"
-              onChange={handleImportExcel}
-            />
+            {canManage ? (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5"
+                  disabled={importing || categories.length === 0}
+                  onClick={() => importRef.current?.click()}
+                >
+                  {importing ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="h-3.5 w-3.5" />
+                  )}
+                  Impor Excel
+                </Button>
+                <input
+                  ref={importRef}
+                  type="file"
+                  accept=".xlsx,.xls"
+                  className="hidden"
+                  onChange={handleImportExcel}
+                />
+              </>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 bg-white/[0.08] border border-white/15 rounded-xl px-3.5 py-2 text-xs font-medium text-blue-100/90 backdrop-blur-xs">
+                Mode Pemantauan
+              </span>
+            )}
           </>
+        ) : !canManage ? (
+          <span className="inline-flex items-center gap-1.5 bg-white/[0.08] border border-white/15 rounded-xl px-3.5 py-2 text-xs font-medium text-blue-100/90 backdrop-blur-xs">
+            Mode Pemantauan
+          </span>
         ) : undefined
       }
       sheetClassName="p-5 sm:p-6 space-y-6"
@@ -835,7 +852,7 @@ export default function AdminNilaiPage() {
         <>
           {/* Session Toolbar */}
           <div className="py-3 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-            {isAkademik ? (
+            {isAkademik && canManage ? (
               <div className="flex flex-col sm:flex-row gap-2.5 items-start sm:items-center w-full sm:w-auto">
                 <div className="flex items-center gap-2 w-full sm:w-auto">
                   <Select
@@ -892,6 +909,7 @@ export default function AdminNilaiPage() {
               </div>
             )}
 
+            {canManage && (
             <div className="flex flex-wrap items-center gap-2">
               <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
                 <AlertDialogTrigger
@@ -937,6 +955,7 @@ export default function AdminNilaiPage() {
                 </AlertDialogContent>
               </AlertDialog>
             </div>
+            )}
           </div>
 
           <div className="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
@@ -954,10 +973,10 @@ export default function AdminNilaiPage() {
                 <table className="w-full min-w-max border-collapse text-left">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                      <th className="px-4 py-3 font-semibold w-12 sticky left-0 bg-slate-50 z-10">
+                      <th className="px-4 py-3 font-semibold w-12 md:sticky md:left-0 bg-slate-50 z-10">
                         No
                       </th>
-                      <th className="px-4 py-3 font-semibold w-24 sticky left-12 bg-slate-50 z-10">
+                      <th className="px-4 py-3 font-semibold w-24 md:sticky md:left-12 bg-slate-50 z-10">
                         NIS
                       </th>
                       <th className="px-4 py-3 font-semibold min-w-[200px] whitespace-nowrap">
@@ -970,7 +989,7 @@ export default function AdminNilaiPage() {
                         >
                           <div className="flex items-center justify-center gap-1 group">
                             <span>{cat}</span>
-                            {isAkademik && (
+                            {isAkademik && canManage && (
                               <button
                                 type="button"
                                 onClick={() => handleRemoveCategory(cat)}
@@ -1008,10 +1027,10 @@ export default function AdminNilaiPage() {
                             key={siswa.studentId}
                             className="group/row transition-colors duration-200 hover:bg-slate-50/90"
                           >
-                            <td className="px-4 py-2.5 text-slate-500 font-mono sticky left-0 bg-white transition-colors">
+                            <td className="px-4 py-2.5 text-slate-500 font-mono md:sticky md:left-0 bg-white transition-colors">
                               {i + 1}
                             </td>
-                            <td className="px-4 py-2.5 font-mono text-slate-600 sticky left-12 bg-white transition-colors">
+                            <td className="px-4 py-2.5 font-mono text-slate-600 md:sticky md:left-12 bg-white transition-colors">
                               {siswa.nis}
                             </td>
                             <td className="px-4 py-2.5 font-semibold text-slate-800 transition-colors">
@@ -1025,6 +1044,7 @@ export default function AdminNilaiPage() {
                                     type="number"
                                     min={0}
                                     max={100}
+                                    disabled={!canManage}
                                     value={
                                       details[siswa.studentId]?.[cat] !==
                                       undefined
@@ -1071,6 +1091,7 @@ export default function AdminNilaiPage() {
             </div>
           </div>
 
+          {canManage && (
           <div className="flex justify-end">
             <Button
               size="lg"
@@ -1086,6 +1107,7 @@ export default function AdminNilaiPage() {
               Simpan Record Nilai
             </Button>
           </div>
+          )}
         </>
       )}
     </ModulePageShell>
