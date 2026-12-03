@@ -11,7 +11,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { resolveEraporAccessForUser } from "@/lib/erapor-auth";
-import { canAccessEraporClass } from "@/lib/erapor-utils";
+import { canAccessEraporClass, hasValidMapelScore } from "@/lib/erapor-utils";
 import { DEFAULT_PERIODE } from "@/lib/utils";
 import { logActivity } from "@/lib/audit-server";
 
@@ -91,7 +91,12 @@ export async function POST(request: NextRequest) {
         )
         .all(),
       db
-        .select({ studentId: spkScores.studentId, mapel: spkScores.mapel })
+        .select({
+          studentId: spkScores.studentId,
+          mapel: spkScores.mapel,
+          nilai: spkScores.nilai,
+          details: spkScores.details,
+        })
         .from(spkScores)
         .where(
           and(
@@ -104,7 +109,7 @@ export async function POST(request: NextRequest) {
 
     const studentsWithScores = new Set<string>();
     classScores.forEach((sc) => {
-      if (sc.mapel && sc.mapel !== "Umum") {
+      if (hasValidMapelScore(sc)) {
         studentsWithScores.add(sc.studentId);
       }
     });

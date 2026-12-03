@@ -6,7 +6,7 @@ import { and, eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { resolveEraporAccessForUser } from "@/lib/erapor-auth";
-import { canAccessEraporClass } from "@/lib/erapor-utils";
+import { canAccessEraporClass, hasValidMapelScore } from "@/lib/erapor-utils";
 import { DEFAULT_PERIODE } from "@/lib/utils";
 import { logActivity } from "@/lib/audit-server";
 
@@ -118,7 +118,11 @@ export async function POST(request: NextRequest) {
     const statusRapor = (body.statusRapor || "Draf") as "Draf" | "Disahkan" | "Diterbitkan";
 
     const [existingStudent] = await db
-      .select({ id: students.id, kelas: students.kelas })
+      .select({
+        id: students.id,
+        kelas: students.kelas,
+        namaLengkap: students.namaLengkap,
+      })
       .from(students)
       .where(eq(students.id, studentId));
     if (!existingStudent) {
@@ -147,10 +151,14 @@ export async function POST(request: NextRequest) {
         : DEFAULT_PERIODE;
     }
 
-    // Validasi: jangan izinkan menerbitkan rapor bila belum ada nilai mapel sama sekali
+    // Validasi: jangan izinkan menerbitkan rapor bila belum ada nilai mapel yang valid
     if (statusRapor === "Diterbitkan") {
       const studentScores = await db
-        .select({ mapel: spkScores.mapel })
+        .select({
+          mapel: spkScores.mapel,
+          nilai: spkScores.nilai,
+          details: spkScores.details,
+        })
         .from(spkScores)
         .where(
           and(
@@ -160,9 +168,7 @@ export async function POST(request: NextRequest) {
         )
         .all();
 
-      const hasMapelScore = studentScores.some(
-        (s) => s.mapel && s.mapel !== "Umum"
-      );
+      const hasMapelScore = studentScores.some((s) => hasValidMapelScore(s));
       if (!hasMapelScore) {
         return NextResponse.json(
           {
@@ -216,12 +222,6 @@ export async function POST(request: NextRequest) {
     }
 
     // Catat ke riwayat aktivitas (audit trail)
-    const [targetStudent] = await db
-      .select({ namaLengkap: students.namaLengkap })
-      .from(students)
-      .where(eq(students.id, studentId))
-      .limit(1);
-
     const reqHeaders = await headers();
     const ipAddress =
       reqHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ||
@@ -239,8 +239,8 @@ export async function POST(request: NextRequest) {
       action: "UPDATE",
       module: "E_RAPOR",
       targetId: studentId,
-      targetName: targetStudent?.namaLengkap || "Siswa",
-      description: `Menyimpan catatan wali kelas dan status rapor (${statusRapor}) untuk siswa ${targetStudent?.namaLengkap || "Siswa"} (Periode ${periode})`,
+      targetName: existingStudent.namaLengkap || "Siswa",
+      description: `Menyimpan catatan wali kelas dan status rapor (${statusRapor}) untuk siswa ${existingStudent.namaLengkap || "Siswa"} (Periode ${periode})`,
       details: {
         periode,
         statusRapor,

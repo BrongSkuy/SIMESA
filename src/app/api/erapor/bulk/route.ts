@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { getBulkStudentReportCards } from "@/lib/erapor";
 import { resolveEraporAccessForUser } from "@/lib/erapor-auth";
+import { canAccessEraporClass } from "@/lib/erapor-utils";
 
 export const dynamic = "force-dynamic";
 
@@ -35,12 +36,9 @@ export async function GET(request: NextRequest) {
 
   try {
     const allClasses = await db.select({ namaKelas: classes.namaKelas }).from(classes).all();
-    const validClassNames =
-      eraporAccess.scope === "homeroom"
-        ? allClasses
-            .map((c) => c.namaKelas)
-            .filter((k) => eraporAccess.allowedClasses.includes(k))
-        : allClasses.map((c) => c.namaKelas);
+    const validClassNames = allClasses
+      .map((c) => c.namaKelas)
+      .filter((k) => canAccessEraporClass(eraporAccess, k));
 
     let targetKelasList: string[];
     if (!rawKelas || rawKelas === "all") {

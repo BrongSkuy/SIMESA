@@ -10,6 +10,8 @@ import {
   getStudentEraporGateInfo,
   computeEraporAccessFromRoles,
   canAccessEraporClass,
+  hasValidMapelScore,
+  computeKetuntasanStatus,
 } from "../erapor-utils";
 
 describe("E-Rapor Akademik & Penilaian Bagi Rata Unit Tests", () => {
@@ -266,5 +268,23 @@ describe("E-Rapor & KKM Utility Helpers (Input Leading Zero, 3-Color Zone, Dedup
     expect(siswa.canEditAndPublish).toBe(false);
     expect(siswa.scope).toBe("self");
     expect(canAccessEraporClass(siswa, "X-A")).toBe(false);
+  });
+
+  it("hasValidMapelScore rejects empty JSON details '{}' and non-subject rows", () => {
+    expect(hasValidMapelScore({ mapel: null, details: null, nilai: 90 })).toBe(false);
+    expect(hasValidMapelScore({ mapel: "Umum", details: null, nilai: 90 })).toBe(false);
+    expect(hasValidMapelScore({ mapel: "Matematika", details: "{}", nilai: 0 })).toBe(false);
+    expect(hasValidMapelScore({ mapel: "Matematika", details: '{"Tugas":""}', nilai: 0 })).toBe(false);
+    expect(hasValidMapelScore({ mapel: "Matematika", details: '{"Tugas":85,"UTS":88}', nilai: 86.5 })).toBe(true);
+    expect(hasValidMapelScore({ mapel: "Matematika", details: null, nilai: 80 })).toBe(true);
+  });
+
+  it("computeKetuntasanStatus marks partial subject scores as Belum Lengkap instead of Semua Tuntas", () => {
+    expect(computeKetuntasanStatus(0, 4, 0)).toBe("Belum Lengkap");
+    expect(computeKetuntasanStatus(1, 4, 0)).toBe("Belum Lengkap");
+    expect(computeKetuntasanStatus(3, 4, 0)).toBe("Belum Lengkap");
+    expect(computeKetuntasanStatus(1, 4, 1)).toBe("Perlu Perbaikan");
+    expect(computeKetuntasanStatus(4, 4, 1)).toBe("Perlu Perbaikan");
+    expect(computeKetuntasanStatus(4, 4, 0)).toBe("Semua Tuntas");
   });
 });

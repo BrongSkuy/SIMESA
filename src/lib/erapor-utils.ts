@@ -339,3 +339,59 @@ export function canAccessEraporClass(
   }
   return false;
 }
+
+/**
+ * Mengecek apakah sebuah record nilai mata pelajaran benar-benar berisi nilai angka valid
+ * (bukan objek details kosong "{}" atau nilai tidak valid).
+ */
+export function hasValidMapelScore(row: {
+  mapel?: string | null;
+  details?: string | null;
+  nilai?: number | null;
+}): boolean {
+  if (!row.mapel || row.mapel.trim() === "" || row.mapel === "Umum") {
+    return false;
+  }
+  if (row.details) {
+    try {
+      const det = JSON.parse(row.details);
+      if (det && typeof det === "object") {
+        const vals = Object.values(det)
+          .filter((v) => v !== "" && v !== null && v !== undefined)
+          .map(Number)
+          .filter(Number.isFinite);
+        return vals.length > 0;
+      }
+    } catch {
+      // Fallback ke nilai numerik bila details bukan JSON valid
+    }
+  }
+  return (
+    row.nilai !== null &&
+    row.nilai !== undefined &&
+    Number.isFinite(Number(row.nilai))
+  );
+}
+
+/**
+ * Menghitung status ketuntasan rapor siswa secara akurat:
+ * - "Belum Lengkap" jika belum ada nilai sama sekali, atau baru sebagian mapel yang terisi (dan tidak ada nilai < KKM).
+ * - "Perlu Perbaikan" jika ada minimal 1 mapel bernilai di bawah KKM.
+ * - "Semua Tuntas" hanya jika seluruh mapel kelas sudah terisi dan semuanya >= KKM.
+ */
+export function computeKetuntasanStatus(
+  scoredSubjectCount: number,
+  totalMapel: number,
+  belowKkmCount: number
+): "Semua Tuntas" | "Perlu Perbaikan" | "Belum Lengkap" {
+  if (scoredSubjectCount <= 0) {
+    return "Belum Lengkap";
+  }
+  if (belowKkmCount > 0) {
+    return "Perlu Perbaikan";
+  }
+  if (totalMapel > 0 && scoredSubjectCount < totalMapel) {
+    return "Belum Lengkap";
+  }
+  return "Semua Tuntas";
+}

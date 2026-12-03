@@ -12,7 +12,11 @@ import {
 } from "@/db/schema";
 import { eq, and, inArray } from "drizzle-orm";
 import { DEFAULT_PERIODE } from "@/lib/utils";
-import { DEFAULT_KKM_FALLBACK, DEFAULT_KKM_KEY } from "@/lib/erapor-utils";
+import {
+  DEFAULT_KKM_FALLBACK,
+  DEFAULT_KKM_KEY,
+  computeKetuntasanStatus,
+} from "@/lib/erapor-utils";
 import { SCHOOL_IDENTITY } from "@/lib/school-letterhead";
 
 export const DEFAULT_KKM = DEFAULT_KKM_FALLBACK;
@@ -677,13 +681,11 @@ export async function getClassReportSummary(
         ? Number((totalScoreSum / scoredSubjectCount).toFixed(2))
         : null;
 
-    let statusKetuntasan: "Semua Tuntas" | "Perlu Perbaikan" | "Belum Lengkap" =
-      "Semua Tuntas";
-    if (scoredSubjectCount === 0) {
-      statusKetuntasan = "Belum Lengkap";
-    } else if (belowKkmCount > 0) {
-      statusKetuntasan = "Perlu Perbaikan";
-    }
+    const statusKetuntasan = computeKetuntasanStatus(
+      scoredSubjectCount,
+      totalMapel,
+      belowKkmCount
+    );
 
     let sakit = 0;
     let izin = 0;
@@ -894,13 +896,11 @@ export async function getMultiClassReportSummary(
         ? Number((totalScoreSum / scoredSubjectCount).toFixed(2))
         : null;
 
-    let statusKetuntasan: "Semua Tuntas" | "Perlu Perbaikan" | "Belum Lengkap" =
-      "Semua Tuntas";
-    if (scoredSubjectCount === 0) {
-      statusKetuntasan = "Belum Lengkap";
-    } else if (belowKkmCount > 0) {
-      statusKetuntasan = "Perlu Perbaikan";
-    }
+    const statusKetuntasan = computeKetuntasanStatus(
+      scoredSubjectCount,
+      totalMapel,
+      belowKkmCount
+    );
 
     let sakit = 0;
     let izin = 0;
@@ -1330,8 +1330,9 @@ export async function getBulkStudentReportCards(params: {
     if (ketuntasan === "Semua Tuntas") {
       reports = reports.filter(
         (r) =>
+          r.rekapNilai.jumlahMapel > 0 &&
           r.rekapNilai.jumlahBelumTuntas === 0 &&
-          r.subjects.some((s) => s.nilaiAkhir !== null)
+          r.rekapNilai.jumlahTuntas === r.rekapNilai.jumlahMapel
       );
     } else if (ketuntasan === "Perlu Perbaikan") {
       reports = reports.filter((r) => r.rekapNilai.jumlahBelumTuntas > 0);

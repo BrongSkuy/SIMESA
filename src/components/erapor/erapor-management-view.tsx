@@ -371,13 +371,17 @@ export function EraporManagementView({
       const matchQuery =
         !q ||
         s.namaLengkap.toLowerCase().includes(q) ||
-        s.nis.toLowerCase().includes(q);
+        s.nis.toLowerCase().includes(q) ||
+        (s.kelas || "").toLowerCase().includes(q);
 
       const matchKetuntasan =
         ketuntasanFilter === "all" || s.statusKetuntasan === ketuntasanFilter;
 
       const matchStatusRapor =
-        statusRaporFilter === "all" || s.statusRapor === statusRaporFilter;
+        statusRaporFilter === "all" ||
+        (statusRaporFilter === "disahkan_diterbitkan"
+          ? s.statusRapor === "Disahkan" || s.statusRapor === "Diterbitkan"
+          : s.statusRapor === statusRaporFilter);
 
       const matchCatatan =
         catatanFilter === "all" ||
@@ -769,13 +773,13 @@ export function EraporManagementView({
         {
           label: "Rapor Disahkan",
           value: `${stats.disahkan}/${stats.total}`,
-          sublabel: `${stats.adaCatatan} siswa bercatatan`,
+          sublabel: `${stats.diterbitkan} terbit • ${stats.adaCatatan} bercatatan`,
           tone: "blue",
           onClick: () => {
-            setStatusRaporFilter("Disahkan");
+            setStatusRaporFilter("disahkan_diterbitkan");
             setKetuntasanFilter("all");
           },
-          active: statusRaporFilter === "Disahkan",
+          active: statusRaporFilter === "disahkan_diterbitkan",
         },
       ]}
       actions={
@@ -1051,7 +1055,11 @@ export function EraporManagementView({
               <div className="relative w-full sm:flex-1 sm:min-w-[200px] sm:max-w-xs">
                 <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <Input
-                  placeholder="Cari nama siswa atau NIS..."
+                  placeholder={
+                    isAllClassesMode
+                      ? "Cari nama, NIS, atau kelas..."
+                      : "Cari nama siswa atau NIS..."
+                  }
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-8 h-8 text-xs bg-white border-slate-200"
@@ -1092,15 +1100,21 @@ export function EraporManagementView({
                   if (val) setStatusRaporFilter(val);
                 }}
               >
-                <SelectTrigger className="w-full sm:w-40 h-8 text-xs cursor-pointer">
+                <SelectTrigger className="w-full sm:w-44 h-8 text-xs cursor-pointer">
                   <SelectValue placeholder="Status Rapor">
-                    {(val) =>
-                      !val || val === "all" ? "Semua Status Rapor" : val
-                    }
+                    {(val) => {
+                      if (!val || val === "all") return "Semua Status Rapor";
+                      if (val === "disahkan_diterbitkan")
+                        return "Disahkan & Diterbitkan";
+                      return val;
+                    }}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Semua Status Rapor</SelectItem>
+                  <SelectItem value="disahkan_diterbitkan">
+                    Disahkan &amp; Diterbitkan
+                  </SelectItem>
                   <SelectItem value="Draf">Draf</SelectItem>
                   <SelectItem value="Disahkan">Disahkan</SelectItem>
                   <SelectItem value="Diterbitkan">Diterbitkan</SelectItem>
@@ -1331,10 +1345,11 @@ export function EraporManagementView({
                         <TableCell className="text-center whitespace-nowrap">
                           <span
                             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium border transition-colors ${
-                              s.statusRapor === "Disahkan" ||
                               s.statusRapor === "Diterbitkan"
-                                ? "bg-blue-50 text-[#1e3a8a] border-blue-200"
-                                : "bg-slate-100 text-slate-700 border-slate-200"
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : s.statusRapor === "Disahkan"
+                                  ? "bg-blue-50 text-[#1e3a8a] border-blue-200"
+                                  : "bg-slate-100 text-slate-700 border-slate-200"
                             }`}
                           >
                             {s.statusRapor}
