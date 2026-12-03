@@ -382,9 +382,9 @@ export const counselingSessionPatchSchema = z.object({
   jenisLayanan: z.enum(COUNSELING_SERVICES).optional(),
   tingkatKerahasiaan: z.enum(CONFIDENTIALITY_LEVELS).optional(),
   pokokMasalah: z.string().trim().min(1).max(2000).optional(),
-  pendekatanKonseling: optionalTrimmed(2000),
-  hasilKonseling: optionalTrimmed(2000),
-  tindakLanjut: optionalTrimmed(2000),
+  pendekatanKonseling: z.string().trim().max(2000).nullish(),
+  hasilKonseling: z.string().trim().max(2000).nullish(),
+  tindakLanjut: z.string().trim().max(2000).nullish(),
   statusKasus: z.enum(CASE_STATUSES).optional(),
 });
 
@@ -403,6 +403,21 @@ export const monitoringCreateSchema = z.object({
   ),
   rekomendasi: optionalTrimmed(2000),
   recordedByCustom: optionalTrimmed(120),
+});
+
+export const monitoringPatchSchema = z.object({
+  id: nonEmptyTrimmed("ID catatan pantauan wajib diisi", 100),
+  tanggal: z.string().trim().min(1).max(30).optional(),
+  aspekPengamatan: z
+    .enum(MONITORING_ASPECTS, {
+      error: "Aspek pengamatan tidak valid",
+    })
+    .optional(),
+  catatanPerkembangan: nonEmptyTrimmed(
+    "Catatan perkembangan perilaku siswa wajib diisi",
+    2000
+  ).optional(),
+  rekomendasi: z.string().trim().max(2000).nullish(),
 });
 
 export const dispensationCreateSchema = z.object({

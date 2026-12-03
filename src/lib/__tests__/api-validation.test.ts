@@ -20,6 +20,7 @@ import {
   counselingSessionCreateSchema,
   dispensationPatchSchema,
   monitoringCreateSchema,
+  monitoringPatchSchema,
   violationCreateSchema,
   violationPatchSchema,
   violationTypePostSchema,
@@ -280,6 +281,29 @@ describe("API Zod Validation Helper & Schemas", () => {
           studentId: "stu-1",
           aspekPengamatan: "Aspek Sembarang",
           catatanPerkembangan: "Tes",
+        }).success
+      ).toBe(false);
+
+      expect(
+        monitoringPatchSchema.safeParse({
+          id: "mon-1",
+          aspekPengamatan: "Motivasi Belajar",
+          catatanPerkembangan: "Perkembangan belajar sangat membaik",
+          rekomendasi: "",
+        }).success
+      ).toBe(true);
+
+      expect(
+        monitoringPatchSchema.safeParse({
+          id: "",
+          aspekPengamatan: "Motivasi Belajar",
+        }).success
+      ).toBe(false);
+
+      expect(
+        monitoringPatchSchema.safeParse({
+          id: "mon-1",
+          aspekPengamatan: "Tidak Valid",
         }).success
       ).toBe(false);
 

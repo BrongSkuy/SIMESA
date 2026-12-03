@@ -32,11 +32,14 @@ import {
   MONITORING_ASPECTS,
   DISPENSATION_REASONS,
   getKerahasiaanOptionLabel,
+  addMinutesToTime,
   CounselingCategory,
   CounselingService,
   ConfidentialityLevel,
   MonitoringAspect,
   DispensationReason,
+  CounselingSessionItem,
+  StudentMonitoringLogItem,
 } from "@/lib/counseling";
 
 function getLocalIsoDate(): string {
@@ -60,6 +63,8 @@ interface QuickCounselingModalProps {
   mode: "counseling" | "monitoring" | "dispensation";
   studentsList: StudentOption[];
   defaultStudentId?: string;
+  editingSession?: CounselingSessionItem | null;
+  editingMonitoring?: StudentMonitoringLogItem | null;
   onSuccess: () => void;
 }
 
@@ -69,8 +74,14 @@ export function QuickCounselingModal({
   mode,
   studentsList,
   defaultStudentId,
+  editingSession,
+  editingMonitoring,
   onSuccess,
 }: QuickCounselingModalProps) {
+  const isEditingSession = mode === "counseling" && Boolean(editingSession?.id);
+  const isEditingMonitoring =
+    mode === "monitoring" && Boolean(editingMonitoring?.id);
+  const isEditing = isEditingSession || isEditingMonitoring;
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -97,26 +108,60 @@ export function QuickCounselingModal({
   const [keperluan, setKeperluan] = useState<DispensationReason>("Bimbingan Konseling");
   const [keteranganDispensasi, setKeteranganDispensasi] = useState("");
 
-  // Reset form when opened or mode changed
+  // Reset or prefill form when opened or mode changed
   useEffect(() => {
     if (open) {
       setErrorMessage(null);
-      setTanggal(getLocalIsoDate());
-      setSelectedStudentId(defaultStudentId || "");
-      if (mode === "counseling") {
-        setPokokMasalah("");
-        setPendekatanKonseling("");
-        setHasilKonseling("");
-        setTindakLanjut("");
+      if (mode === "counseling" && editingSession) {
+        const start = editingSession.waktuMulai || "09:00";
+        const validEnd = /^\d{1,2}:\d{2}$/.test(editingSession.waktuSelesai || "")
+          ? editingSession.waktuSelesai
+          : addMinutesToTime(start, 45);
+        setSelectedStudentId(editingSession.studentId);
+        setTanggal(editingSession.tanggal || getLocalIsoDate());
+        setWaktuMulai(start);
+        setWaktuSelesai(validEnd);
+        setKategori(editingSession.kategori || "Akademik dan Belajar");
+        setJenisLayanan(editingSession.jenisLayanan || "Konseling Perorangan");
+        setTingkatKerahasiaan(editingSession.tingkatKerahasiaan || "Umum");
+        setPokokMasalah(editingSession.pokokMasalah || "");
+        setPendekatanKonseling(editingSession.pendekatanKonseling || "");
+        setHasilKonseling(editingSession.hasilKonseling || "");
+        setTindakLanjut(editingSession.tindakLanjut || "");
         setCreateDispensation(false);
-      } else if (mode === "monitoring") {
-        setCatatanPerkembangan("");
-        setRekomendasi("");
-      } else if (mode === "dispensation") {
-        setKeteranganDispensasi("");
+      } else if (mode === "monitoring" && editingMonitoring) {
+        setSelectedStudentId(editingMonitoring.studentId);
+        setTanggal(editingMonitoring.tanggal || getLocalIsoDate());
+        setAspekPengamatan(
+          editingMonitoring.aspekPengamatan || "Kedisiplinan dan Sikap"
+        );
+        setCatatanPerkembangan(editingMonitoring.catatanPerkembangan || "");
+        setRekomendasi(editingMonitoring.rekomendasi || "");
+      } else {
+        setTanggal(getLocalIsoDate());
+        setSelectedStudentId(defaultStudentId || "");
+        setWaktuMulai("09:00");
+        setWaktuSelesai("09:45");
+        if (mode === "counseling") {
+          setKategori("Akademik dan Belajar");
+          setJenisLayanan("Konseling Perorangan");
+          setTingkatKerahasiaan("Umum");
+          setPokokMasalah("");
+          setPendekatanKonseling("");
+          setHasilKonseling("");
+          setTindakLanjut("");
+          setCreateDispensation(false);
+        } else if (mode === "monitoring") {
+          setAspekPengamatan("Kedisiplinan dan Sikap");
+          setCatatanPerkembangan("");
+          setRekomendasi("");
+        } else if (mode === "dispensation") {
+          setKeperluan("Bimbingan Konseling");
+          setKeteranganDispensasi("");
+        }
       }
     }
-  }, [open, mode, defaultStudentId]);
+  }, [open, mode, defaultStudentId, editingSession, editingMonitoring]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -136,34 +181,64 @@ export function QuickCounselingModal({
           return;
         }
 
-        const res = await fetch("/api/counseling/sessions", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            studentId: selectedStudentId,
-            tanggal,
-            waktuMulai,
-            waktuSelesai,
-            kategori,
-            jenisLayanan,
-            tingkatKerahasiaan,
-            pokokMasalah,
-            pendekatanKonseling,
-            hasilKonseling,
-            tindakLanjut,
-            createDispensation,
-          }),
-        });
+        if (isEditingSession && editingSession) {
+          const res = await fetch(
+            `/api/counseling/sessions/${encodeURIComponent(editingSession.id)}`,
+            {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                tanggal,
+                waktuMulai,
+                waktuSelesai,
+                kategori,
+                jenisLayanan,
+                tingkatKerahasiaan,
+                pokokMasalah,
+                pendekatanKonseling,
+                hasilKonseling,
+                tindakLanjut,
+              }),
+            }
+          );
 
-        if (!res.ok) {
-          const errData = await res.json();
-          throw new Error(errData.error || "Gagal mencatat sesi konseling");
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(
+              errData.error || "Gagal memperbarui catatan sesi konseling"
+            );
+          }
+          toast.success("Catatan sesi bimbingan konseling berhasil diperbarui");
+        } else {
+          const res = await fetch("/api/counseling/sessions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              studentId: selectedStudentId,
+              tanggal,
+              waktuMulai,
+              waktuSelesai,
+              kategori,
+              jenisLayanan,
+              tingkatKerahasiaan,
+              pokokMasalah,
+              pendekatanKonseling,
+              hasilKonseling,
+              tindakLanjut,
+              createDispensation,
+            }),
+          });
+
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData.error || "Gagal mencatat sesi konseling");
+          }
+          toast.success(
+            createDispensation
+              ? "Sesi konseling dicatat dan surat dispensasi otomatis diterbitkan"
+              : "Sesi bimbingan konseling berhasil disimpan"
+          );
         }
-        toast.success(
-          createDispensation
-            ? "Sesi konseling dicatat dan surat dispensasi otomatis diterbitkan"
-            : "Sesi bimbingan konseling berhasil disimpan"
-        );
       } else if (mode === "monitoring") {
         if (!catatanPerkembangan.trim()) {
           setErrorMessage("Catatan perkembangan perilaku siswa wajib diisi.");
@@ -171,23 +246,47 @@ export function QuickCounselingModal({
           return;
         }
 
-        const res = await fetch("/api/counseling/monitoring", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            studentId: selectedStudentId,
-            tanggal,
-            aspekPengamatan,
-            catatanPerkembangan,
-            rekomendasi,
-          }),
-        });
+        if (isEditingMonitoring && editingMonitoring) {
+          const res = await fetch("/api/counseling/monitoring", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: editingMonitoring.id,
+              tanggal,
+              aspekPengamatan,
+              catatanPerkembangan,
+              rekomendasi,
+            }),
+          });
 
-        if (!res.ok) {
-          const errData = await res.json();
-          throw new Error(errData.error || "Gagal menyimpan catatan pemantauan");
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(
+              errData.error || "Gagal memperbarui catatan pemantauan"
+            );
+          }
+          toast.success("Catatan pantauan karakter siswa berhasil diperbarui");
+        } else {
+          const res = await fetch("/api/counseling/monitoring", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              studentId: selectedStudentId,
+              tanggal,
+              aspekPengamatan,
+              catatanPerkembangan,
+              rekomendasi,
+            }),
+          });
+
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(
+              errData.error || "Gagal menyimpan catatan pemantauan"
+            );
+          }
+          toast.success("Catatan pantauan karakter siswa berhasil disimpan");
         }
-        toast.success("Catatan pantauan karakter siswa berhasil disimpan");
       } else if (mode === "dispensation") {
         const res = await fetch("/api/counseling/dispensation", {
           method: "POST",
@@ -230,13 +329,17 @@ export function QuickCounselingModal({
             {mode === "counseling" && (
               <>
                 <HeartHandshake className="w-5 h-5 text-teal-600" />
-                Catat Sesi Bimbingan Konseling Baru
+                {isEditingSession
+                  ? "Perbarui Catatan Sesi Bimbingan Konseling"
+                  : "Catat Sesi Bimbingan Konseling Baru"}
               </>
             )}
             {mode === "monitoring" && (
               <>
                 <UserCheck className="w-5 h-5 text-teal-600" />
-                Tambah Catatan Pemantauan Karakter Siswa
+                {isEditingMonitoring
+                  ? "Perbarui Catatan Pemantauan Karakter Siswa"
+                  : "Tambah Catatan Pemantauan Karakter Siswa"}
               </>
             )}
             {mode === "dispensation" && (
@@ -271,6 +374,7 @@ export function QuickCounselingModal({
             </Label>
             <Select
               value={selectedStudentId}
+              disabled={isEditing}
               onValueChange={(val) => {
                 if (val) setSelectedStudentId(val);
               }}
@@ -280,9 +384,14 @@ export function QuickCounselingModal({
                   {(val) => {
                     if (!val) return "Pilih nama siswa atau nomor induk siswa...";
                     const student = studentsList.find((s) => s.id === val);
-                    return student
-                      ? `${student.namaLengkap} | NIS ${student.nis} | Kelas ${student.kelas}`
-                      : "Pilih nama siswa atau nomor induk siswa...";
+                    if (student) {
+                      return `${student.namaLengkap} | NIS ${student.nis} | Kelas ${student.kelas}`;
+                    }
+                    const fallback = editingSession || editingMonitoring;
+                    if (fallback?.studentName) {
+                      return `${fallback.studentName} | NIS ${fallback.studentNis || "-"} | Kelas ${fallback.studentKelas || "-"}`;
+                    }
+                    return "Pilih nama siswa atau nomor induk siswa...";
                   }}
                 </SelectValue>
               </SelectTrigger>
@@ -452,6 +561,19 @@ export function QuickCounselingModal({
                 />
               </div>
 
+              {/* Hasil Konseling */}
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">
+                  Hasil Konseling
+                </Label>
+                <textarea
+                  className="w-full min-h-[60px] p-2.5 text-xs rounded-md border border-input bg-background focus:ring-2 focus:ring-teal-500/40 focus:outline-none"
+                  placeholder="Contoh: Siswa memahami jadwal belajar teratur dan berkomitmen hadir tepat waktu mulai pekan ini..."
+                  value={hasilKonseling}
+                  onChange={(e) => setHasilKonseling(e.target.value)}
+                />
+              </div>
+
               {/* Rencana Tindak Lanjut */}
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold">
@@ -465,25 +587,27 @@ export function QuickCounselingModal({
                 />
               </div>
 
-              {/* Checkbox Dispensasi Otomatis */}
-              <div className="p-3 bg-teal-50/50 border border-teal-200/70 rounded-lg">
-                <label className="flex items-start gap-2.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={createDispensation}
-                    onChange={(e) => setCreateDispensation(e.target.checked)}
-                    className="mt-0.5 rounded accent-teal-600"
-                  />
-                  <div className="text-xs">
-                    <span className="font-semibold text-foreground">
-                      Terbitkan Surat Dispensasi Kelas Otomatis
-                    </span>
-                    <p className="text-muted-foreground mt-0.5">
-                      Centang opsi ini jika sesi konseling dilaksanakan pada jam kegiatan belajar mengajar (KBM) agar siswa tidak tercatat meninggalkan kelas tanpa izin.
-                    </p>
-                  </div>
-                </label>
-              </div>
+              {/* Checkbox Dispensasi Otomatis (hanya saat buat sesi baru) */}
+              {!isEditingSession && (
+                <div className="p-3 bg-teal-50/50 border border-teal-200/70 rounded-lg">
+                  <label className="flex items-start gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={createDispensation}
+                      onChange={(e) => setCreateDispensation(e.target.checked)}
+                      className="mt-0.5 rounded accent-teal-600"
+                    />
+                    <div className="text-xs">
+                      <span className="font-semibold text-foreground">
+                        Terbitkan Surat Dispensasi Kelas Otomatis
+                      </span>
+                      <p className="text-muted-foreground mt-0.5">
+                        Centang opsi ini jika sesi konseling dilaksanakan pada jam kegiatan belajar mengajar (KBM) agar siswa tidak tercatat meninggalkan kelas tanpa izin.
+                      </p>
+                    </div>
+                  </label>
+                </div>
+              )}
             </>
           )}
 
@@ -604,6 +728,8 @@ export function QuickCounselingModal({
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                   Menyimpan...
                 </>
+              ) : isEditing ? (
+                "Perbarui Data"
               ) : (
                 "Simpan Data"
               )}

@@ -235,23 +235,56 @@ export async function createCounselingSession(data: {
 export async function updateCounselingSession(
   id: string,
   data: Partial<{
+    tanggal: string;
+    waktuMulai: string;
+    waktuSelesai: string;
     kategori: CounselingCategory;
     jenisLayanan: CounselingService;
     tingkatKerahasiaan: ConfidentialityLevel;
     pokokMasalah: string;
-    pendekatanKonseling: string;
-    hasilKonseling: string;
-    tindakLanjut: string;
+    pendekatanKonseling: string | null;
+    hasilKonseling: string | null;
+    tindakLanjut: string | null;
     statusKasus: CaseStatus;
   }>
 ) {
+  const payload: Record<string, unknown> = {};
+  if (data.tanggal !== undefined) payload.tanggal = data.tanggal;
+  if (data.waktuMulai !== undefined) payload.waktuMulai = data.waktuMulai;
+  if (data.waktuSelesai !== undefined) payload.waktuSelesai = data.waktuSelesai;
+  if (data.kategori !== undefined) payload.kategori = data.kategori;
+  if (data.jenisLayanan !== undefined) payload.jenisLayanan = data.jenisLayanan;
+  if (data.tingkatKerahasiaan !== undefined) {
+    payload.tingkatKerahasiaan = data.tingkatKerahasiaan;
+  }
+  if (data.pokokMasalah !== undefined) payload.pokokMasalah = data.pokokMasalah;
+  if (data.pendekatanKonseling !== undefined) {
+    payload.pendekatanKonseling = data.pendekatanKonseling?.trim() || null;
+  }
+  if (data.hasilKonseling !== undefined) {
+    payload.hasilKonseling = data.hasilKonseling?.trim() || null;
+  }
+  if (data.tindakLanjut !== undefined) {
+    payload.tindakLanjut = data.tindakLanjut?.trim() || null;
+  }
+  if (data.statusKasus !== undefined) payload.statusKasus = data.statusKasus;
+
+  if (Object.keys(payload).length === 0) {
+    const [current] = await db
+      .select()
+      .from(counselingSessions)
+      .where(eq(counselingSessions.id, id))
+      .limit(1);
+    return current || null;
+  }
+
   const [updated] = await db
     .update(counselingSessions)
-    .set(data)
+    .set(payload)
     .where(eq(counselingSessions.id, id))
     .returning();
 
-  return updated;
+  return updated || null;
 }
 
 /**
@@ -326,6 +359,64 @@ export async function createStudentMonitoringLog(data: {
     .returning();
 
   return created;
+}
+
+/**
+ * Memperbarui catatan log pemantauan perkembangan siswa
+ */
+export async function updateStudentMonitoringLog(
+  id: string,
+  data: Partial<{
+    tanggal: string;
+    aspekPengamatan: MonitoringAspect;
+    catatanPerkembangan: string;
+    rekomendasi: string | null;
+  }>
+) {
+  const [existing] = await db
+    .select({
+      id: studentMonitoringLogs.id,
+      studentId: studentMonitoringLogs.studentId,
+      studentName: students.namaLengkap,
+    })
+    .from(studentMonitoringLogs)
+    .leftJoin(students, eq(studentMonitoringLogs.studentId, students.id))
+    .where(eq(studentMonitoringLogs.id, id))
+    .limit(1);
+
+  if (!existing) return null;
+
+  const payload: Record<string, unknown> = {};
+  if (data.tanggal !== undefined) payload.tanggal = data.tanggal;
+  if (data.aspekPengamatan !== undefined) {
+    payload.aspekPengamatan = data.aspekPengamatan;
+  }
+  if (data.catatanPerkembangan !== undefined) {
+    payload.catatanPerkembangan = data.catatanPerkembangan;
+  }
+  if (data.rekomendasi !== undefined) {
+    payload.rekomendasi = data.rekomendasi?.trim() || null;
+  }
+
+  const [updated] =
+    Object.keys(payload).length > 0
+      ? await db
+          .update(studentMonitoringLogs)
+          .set(payload)
+          .where(eq(studentMonitoringLogs.id, id))
+          .returning()
+      : await db
+          .select()
+          .from(studentMonitoringLogs)
+          .where(eq(studentMonitoringLogs.id, id))
+          .limit(1);
+
+  if (!updated) return null;
+
+  return {
+    ...updated,
+    studentName: existing.studentName || "Siswa",
+  };
 }
 
 /**
