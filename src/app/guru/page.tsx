@@ -101,13 +101,17 @@ export default function GuruDashboard() {
         icon={LayoutDashboard}
         description={`Selamat bertugas, ${teacherName.replace(/\.+$/, "")}. Kelola presensi harian dan penilaian kelas Anda.`}
         roleContent={
-          <RoleBadgesStrip
-            primaryRole={primaryRole}
-            additionalRoles={additionalRoles}
-            additionalRoleDetails={additionalRoleDetails}
-            homeroomClasses={homeroomClasses}
-            variant="dark"
-          />
+          additionalRoles.length > 0 ||
+          additionalRoleDetails.length > 0 ||
+          homeroomClasses.length > 0 ? (
+            <RoleBadgesStrip
+              primaryRole={primaryRole}
+              additionalRoles={additionalRoles}
+              additionalRoleDetails={additionalRoleDetails}
+              homeroomClasses={homeroomClasses}
+              variant="dark"
+            />
+          ) : undefined
         }
         bottomContent={
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -188,6 +192,7 @@ export default function GuruDashboard() {
         )}
       </PageHeader>
 
+      <div className="max-w-7xl mx-auto space-y-6">
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-rose-800">
           <div className="flex items-center gap-2">
@@ -488,6 +493,7 @@ export default function GuruDashboard() {
             </div>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

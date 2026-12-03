@@ -112,7 +112,6 @@ const STAT_VALUE_TONE: Record<NonNullable<ModuleStatItem["tone"]>, string> = {
 export function ModulePageShell({
   title,
   description,
-  eyebrow,
   icon: Icon,
   theme = "navy",
   actions,
@@ -133,11 +132,17 @@ export function ModulePageShell({
   const hasTabs = Boolean(tabs && tabs.length > 0 && onTabChange);
 
   const statColsClass =
-    !stats || stats.length <= 2
-      ? "grid-cols-2 max-w-md"
-      : stats.length === 3
-        ? "grid-cols-1 sm:grid-cols-3 max-w-2xl"
-        : "grid-cols-2 sm:grid-cols-4 max-w-3xl";
+    !stats || stats.length <= 1
+      ? "grid-cols-1"
+      : stats.length === 2
+        ? "grid-cols-2"
+        : stats.length === 3
+          ? "grid-cols-1 sm:grid-cols-3"
+          : stats.length === 4
+            ? "grid-cols-2 sm:grid-cols-4"
+            : stats.length === 5
+              ? "grid-cols-2 sm:grid-cols-5"
+              : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6";
 
   const handleSelectTab = (key: string) => {
     if (!onTabChange) return;
@@ -170,10 +175,10 @@ export function ModulePageShell({
 
   return (
     <div className={cn("space-y-0 pb-10", containerClassName)}>
-      {/* 1. ASYMMETRIC DARK ATMOSPHERIC HERO HEADER */}
+      {/* 1. ASYMMETRIC DARK ATMOSPHERIC HERO HEADER (Standar Tinggi & Ruang Napas Seragam) */}
       <section
         className={cn(
-          "relative overflow-hidden -mt-6 -mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 pt-6 pb-16 sm:pb-20 border-b border-white/10 text-white print:hidden",
+          "relative overflow-hidden -mt-6 -mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 pt-7 pb-18 sm:pb-20 border-b border-white/10 text-white print:hidden",
           t.sectionBg
         )}
       >
@@ -185,7 +190,7 @@ export function ModulePageShell({
             sizes="100vw"
             unoptimized
             priority
-            className="object-cover object-right opacity-30 mix-blend-luminosity filter contrast-125 brightness-95 pointer-events-none select-none"
+            className="object-cover object-right opacity-25 mix-blend-luminosity filter contrast-125 brightness-95 pointer-events-none select-none"
             onError={() => setBgLoaded(false)}
           />
         )}
@@ -206,20 +211,12 @@ export function ModulePageShell({
           {/* Baris Atas: Judul Kiri & Tombol Aksi Kanan */}
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="space-y-1.5">
-              {eyebrow && (
-                <span
-                  className={cn(
-                    "inline-flex items-center px-3 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-widest border",
-                    t.eyebrow
-                  )}
-                >
-                  {eyebrow}
-                </span>
-              )}
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white flex items-center gap-2.5">
-                {Icon && <Icon className={cn("w-6 h-6 shrink-0", t.icon)} />}
-                <span>{title}</span>
-              </h1>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-2xl sm:text-[26px] font-extrabold tracking-tight text-white flex items-center gap-2.5">
+                  {Icon && <Icon className={cn("w-5 h-5 sm:w-6 sm:h-6 shrink-0", t.icon)} />}
+                  <span>{title}</span>
+                </h1>
+              </div>
               {description && (
                 <p
                   className={cn(
@@ -233,17 +230,17 @@ export function ModulePageShell({
             </div>
 
             {actions && (
-              <div className="flex flex-wrap items-center gap-2 shrink-0 [&_button[data-variant=outline]]:bg-white/[0.08] [&_button[data-variant=outline]]:border-white/20 [&_button[data-variant=outline]]:text-white [&_button[data-variant=outline]:hover]:bg-white/15 [&_button[data-variant=outline]:hover]:text-white [&_button[data-variant=outline]_svg]:text-slate-200">
+              <div className="flex flex-wrap items-center gap-2 shrink-0 [&_button[data-variant=outline]]:!bg-white/[0.10] [&_button[data-variant=outline]]:!border-white/25 [&_button[data-variant=outline]]:!text-white [&_button[data-variant=outline]:hover]:!bg-white/20 [&_button[data-variant=outline]:hover]:!border-white/40 [&_button[data-variant=outline]:hover]:!text-white [&_button[data-variant=outline]_svg]:text-slate-100 [&_button[data-variant=ghost]]:!text-slate-200 [&_button[data-variant=ghost]:hover]:!bg-white/12 [&_button[data-variant=ghost]:hover]:!text-white">
                 {actions}
               </div>
             )}
           </div>
 
-          {/* 1 Strip KPI Kaca Ramping */}
+          {/* 1 Strip KPI Kaca Ramping (Lebar Penuh, Seragam di Semua Halaman) */}
           {stats && stats.length > 0 && (
             <div
               className={cn(
-                "rounded-xl overflow-hidden bg-white/[0.08] backdrop-blur-md border border-white/15 grid divide-y sm:divide-y-0 sm:divide-x divide-white/12 shadow-xs",
+                "w-full rounded-xl overflow-hidden bg-white/[0.08] backdrop-blur-md border border-white/15 grid divide-y sm:divide-y-0 sm:divide-x divide-white/12 shadow-xs",
                 statColsClass
               )}
             >
@@ -279,8 +276,8 @@ export function ModulePageShell({
                       type="button"
                       onClick={stat.onClick}
                       className={cn(
-                        "px-4 py-2.5 text-left transition-colors duration-200 cursor-pointer hover:bg-white/[0.09] active:bg-white/[0.13] focus-visible:outline-none focus-visible:bg-white/[0.10]",
-                        stat.active && "bg-white/[0.11]"
+                        "px-4 py-2.5 text-left transition-colors duration-200 cursor-pointer hover:bg-white/[0.15] active:bg-white/[0.18] focus-visible:outline-none focus-visible:bg-white/[0.14]",
+                        stat.active && "bg-white/[0.14]"
                       )}
                     >
                       {content}
@@ -293,8 +290,8 @@ export function ModulePageShell({
                     <div
                       key={`${stat.label}-${idx}`}
                       className={cn(
-                        "flex items-start justify-between gap-2 px-4 py-2.5 text-left transition-colors duration-200 hover:bg-white/[0.09] active:bg-white/[0.13]",
-                        stat.active && "bg-white/[0.11]"
+                        "flex items-start justify-between gap-2 px-4 py-2.5 text-left transition-colors duration-200 hover:bg-white/[0.15] active:bg-white/[0.18]",
+                        stat.active && "bg-white/[0.14]"
                       )}
                     >
                       <button
@@ -313,7 +310,7 @@ export function ModulePageShell({
                   <div
                     key={`${stat.label}-${idx}`}
                     className={cn(
-                      "px-4 py-2.5 text-left transition-colors duration-200 hover:bg-white/[0.07]",
+                      "px-4 py-2.5 text-left transition-colors duration-200 hover:bg-white/[0.10]",
                       stat.action && "flex items-start justify-between gap-2"
                     )}
                   >
@@ -329,13 +326,13 @@ export function ModulePageShell({
         </div>
       </section>
 
-      {/* 2. OVERLAPPING WHITE SHEET + OPTIONAL FOLDER TABS */}
-      <div className="relative z-20 max-w-7xl mx-auto px-0 sm:px-2 lg:px-4 -mt-11 sm:-mt-12 print:mt-0 print:px-0 print:max-w-none">
+      {/* 2. OVERLAPPING WHITE SHEET + OPTIONAL FOLDER TABS (RATA KIRI SESUAI LAW OF PROXIMITY) */}
+      <div className="relative z-20 max-w-7xl mx-auto -mt-10 sm:-mt-11 print:mt-0 print:px-0 print:max-w-none">
         {hasTabs && tabs && (
           <div
             role="tablist"
             aria-label={tabsLabel}
-            className="flex flex-nowrap items-end justify-start sm:justify-end overflow-x-auto snap-x snap-proximity px-3 sm:pr-7 gap-1.5 print:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex flex-nowrap items-end justify-start overflow-x-auto snap-x snap-proximity px-3 sm:px-6 gap-1.5 print:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {tabs.map((tab, idx) => {
               const isActive = activeTab === tab.key;

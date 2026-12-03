@@ -829,7 +829,7 @@ export function Topbar({
               }}
             >
               <DropdownMenuTrigger
-                className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 transition-colors focus:outline-none cursor-pointer max-w-[180px] sm:max-w-[230px] shrink-0"
+                className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.11] border border-white/10 hover:border-white/20 transition-colors focus:outline-none cursor-pointer max-w-[185px] sm:max-w-[280px] xl:max-w-[320px] shrink-0"
               >
                 <div className="flex items-center gap-2 min-w-0 flex-1">
                   <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-md bg-slate-800 text-slate-100 border border-slate-700 flex items-center justify-center font-semibold text-xs shrink-0 overflow-hidden relative">
@@ -847,7 +847,7 @@ export function Topbar({
                     )}
                   </div>
                   <div className="block text-left leading-tight min-w-0 flex-1">
-                    <div className="text-xs font-semibold text-white truncate max-w-[90px] sm:max-w-[130px]">
+                    <div className="text-xs font-semibold text-white truncate max-w-[115px] sm:max-w-[200px] xl:max-w-[240px]">
                       {user.nama}
                     </div>
                     <div className="text-[10px] text-slate-400 font-medium truncate">

@@ -7,6 +7,10 @@ import {
   deleteCounselingSession,
 } from "@/lib/counseling-server";
 import {
+  isPrivateCounselingSession,
+  maskStudentName,
+} from "@/lib/counseling";
+import {
   parseJsonBody,
   counselingSessionPatchSchema,
 } from "@/lib/api-validation";
@@ -76,7 +80,13 @@ export async function PATCH(
     const changedKeys = Object.keys(parsed.data);
     const isStatusOnly =
       changedKeys.length === 1 && changedKeys[0] === "statusKasus";
-    const studentName = existing.studentName || "Siswa";
+    const rawStudentName = existing.studentName || "Siswa";
+    const auditStudentName = isPrivateCounselingSession({
+      tingkatKerahasiaan: updated.tingkatKerahasiaan,
+      kategori: updated.kategori,
+    })
+      ? maskStudentName(rawStudentName)
+      : rawStudentName;
 
     await logActivity({
       userId: session.user.id,
@@ -85,10 +95,10 @@ export async function PATCH(
       action: "UPDATE",
       module: "KONSELING_BK",
       targetId: updated.studentId,
-      targetName: studentName,
+      targetName: auditStudentName,
       description: isStatusOnly
-        ? `Memperbarui status sesi konseling siswa ${studentName} menjadi ${updated.statusKasus}`
-        : `Memperbarui catatan sesi konseling (${updated.kategori}) siswa ${studentName}`,
+        ? `Memperbarui status sesi konseling siswa ${auditStudentName} menjadi ${updated.statusKasus}`
+        : `Memperbarui catatan sesi konseling (${updated.kategori}) siswa ${auditStudentName}`,
       details: {
         sessionId: id,
         statusKasus: updated.statusKasus,
@@ -135,6 +145,14 @@ export async function DELETE(
 
     await deleteCounselingSession(id);
 
+    const rawStudentName = existing.studentName || "Siswa";
+    const auditStudentName = isPrivateCounselingSession({
+      tingkatKerahasiaan: existing.tingkatKerahasiaan,
+      kategori: existing.kategori,
+    })
+      ? maskStudentName(rawStudentName)
+      : rawStudentName;
+
     await logActivity({
       userId: session.user.id,
       userName: session.user.name || "Guru BK",
@@ -142,8 +160,8 @@ export async function DELETE(
       action: "DELETE",
       module: "KONSELING_BK",
       targetId: existing.studentId,
-      targetName: existing.studentName || "Siswa",
-      description: `Menghapus catatan sesi konseling siswa ${existing.studentName || "Siswa"}`,
+      targetName: auditStudentName,
+      description: `Menghapus catatan sesi konseling siswa ${auditStudentName}`,
       details: { sessionId: id },
     });
 

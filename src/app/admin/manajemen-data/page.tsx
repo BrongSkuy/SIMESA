@@ -465,17 +465,17 @@ export default function ManajemenDataPage() {
                                 </Button>
 
                                 <Button
-                                  variant="ghost"
+                                  variant="outline"
                                   size="icon-xs"
                                   onClick={() => handleOpenEditModal(year)}
                                   title="Edit Periode"
-                                  className="text-slate-600 hover:text-blue-600 hover:bg-blue-50"
+                                  className="bg-white border-slate-200 text-slate-700 hover:text-blue-700 hover:bg-blue-50 hover:border-blue-300 cursor-pointer"
                                 >
                                   <Pencil className="h-3.5 w-3.5" />
                                 </Button>
 
                                 <Button
-                                  variant="ghost"
+                                  variant="outline"
                                   size="icon-xs"
                                   onClick={() => setYearToDelete(year)}
                                   disabled={isSoleActive}
@@ -486,8 +486,8 @@ export default function ManajemenDataPage() {
                                   }
                                   className={
                                     isSoleActive
-                                      ? "opacity-30 cursor-not-allowed"
-                                      : "text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+                                      ? "opacity-35 cursor-not-allowed border-slate-200 text-slate-400"
+                                      : "bg-rose-50/70 border-rose-200 text-rose-600 hover:bg-rose-600 hover:text-white hover:border-rose-600 cursor-pointer"
                                   }
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />

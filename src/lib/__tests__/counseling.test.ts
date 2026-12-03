@@ -12,6 +12,9 @@ import {
   generateDispensationDocNumber,
   formatRentangWaktu,
   addMinutesToTime,
+  isPrivateCounselingSession,
+  maskStudentName,
+  maskStudentNis,
   getStatusKasusBadge,
   getKerahasiaanBadge,
   getDispensasiStatusBadge,
@@ -125,6 +128,44 @@ describe("Counseling BK & Kesiswaan Helpers (Fitur 12)", () => {
       expect(addMinutesToTime("10:00", 45)).toBe("10:45");
       expect(addMinutesToTime("09:30", 45)).toBe("10:15");
       expect(addMinutesToTime("23:40", 45)).toBe("23:59");
+    });
+  });
+
+  describe("Penyamaran Identitas Sesi Pribadi dan Rahasia", () => {
+    it("mendeteksi sesi pribadi atau rahasia dengan benar", () => {
+      expect(
+        isPrivateCounselingSession({
+          tingkatKerahasiaan: "Rahasia",
+          kategori: "Akademik dan Belajar",
+        })
+      ).toBe(true);
+      expect(
+        isPrivateCounselingSession({
+          tingkatKerahasiaan: "Umum",
+          kategori: "Pribadi dan Sosial",
+        })
+      ).toBe(true);
+      expect(
+        isPrivateCounselingSession({
+          tingkatKerahasiaan: "Umum",
+          kategori: "Karir dan Masa Depan",
+        })
+      ).toBe(false);
+    });
+
+    it("menyamarkan nama siswa per kata tanpa karakter slash atau bullet", () => {
+      const masked = maskStudentName("Rizki Ramadhan");
+      expect(masked).toBe("R**** R*******");
+      expect(masked).not.toContain("/");
+      expect(masked).not.toContain("\u2022");
+      expect(maskStudentName("Dimas Arya Pratama")).toBe("D**** A*** P******");
+      expect(maskStudentName("")).toBe("Siswa Dirahasiakan");
+    });
+
+    it("menyamarkan NIS siswa dengan menyisakan 3 digit akhir", () => {
+      expect(maskStudentNis("2024003")).toBe("****003");
+      expect(maskStudentNis("123")).toBe("***");
+      expect(maskStudentNis("")).toBe("****");
     });
   });
 

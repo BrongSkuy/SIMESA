@@ -294,7 +294,7 @@ export function HomeVisitPrintModal({
         showCloseButton={false}
         className="sm:max-w-4xl p-0 gap-0 overflow-hidden bg-slate-100 border border-slate-200"
       >
-        <DialogHeader className="p-4 bg-white border-b border-slate-200 flex flex-row items-center justify-between space-y-0 print:hidden">
+        <DialogHeader className="p-3.5 sm:p-4 bg-white border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 space-y-0 print:hidden">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="p-2 rounded-lg bg-teal-500/10 text-teal-700 shrink-0">
               <Home className="w-5 h-5" />
@@ -331,9 +331,9 @@ export function HomeVisitPrintModal({
         </DialogHeader>
 
         {/* Pratinjau Lembar A4 */}
-        <div className="p-4 sm:p-6 max-h-[82vh] overflow-y-auto bg-slate-200/70">
+        <div className="p-3 sm:p-6 max-h-[80vh] overflow-auto bg-slate-200/70">
           <div
-            className="mx-auto w-full max-w-[210mm] bg-white text-black px-8 sm:px-14 py-8 sm:py-10 shadow-xl rounded-sm border border-slate-300 text-[14px] sm:text-[15px]"
+            className="mx-auto w-full max-w-[210mm] bg-white text-black px-4 sm:px-14 py-5 sm:py-10 shadow-xl rounded-sm border border-slate-300 text-[13px] sm:text-[15px]"
             style={{
               fontFamily: "'Times New Roman', Times, serif",
               lineHeight: 1.45,

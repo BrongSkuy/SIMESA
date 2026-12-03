@@ -507,8 +507,8 @@ export function ReportCardPrintView({
         <div
           className={
             inModal
-              ? "print:hidden p-4 bg-white border-b border-slate-200 flex items-center justify-between gap-3"
-              : "print:hidden flex items-center justify-between gap-4 p-4 mb-6 bg-white border border-slate-200/80 rounded-2xl shadow-xs"
+              ? "print:hidden p-3.5 sm:p-4 bg-white border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              : "print:hidden flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 mb-6 bg-white border border-slate-200/80 rounded-2xl shadow-xs"
           }
         >
           <div className="flex items-center gap-2.5 min-w-0">
@@ -554,15 +554,15 @@ export function ReportCardPrintView({
       <div
         className={
           inModal
-            ? "p-4 sm:p-6 max-h-[82vh] overflow-y-auto bg-slate-200/70"
-            : ""
+            ? "p-3 sm:p-6 max-h-[80vh] overflow-auto bg-slate-200/70"
+            : "overflow-x-auto"
         }
       >
       <div
         className={
           inModal
-            ? "mx-auto w-full max-w-[210mm] bg-white text-zinc-900 border border-slate-300 shadow-xl print:shadow-none print:border-none p-8 md:p-12 rounded-sm font-sans text-sm leading-normal"
-            : "bg-white text-zinc-900 border border-zinc-200 shadow-lg print:shadow-none print:border-none p-8 md:p-12 rounded-lg font-sans text-sm leading-normal"
+            ? "mx-auto w-full max-w-[210mm] bg-white text-zinc-900 border border-slate-300 shadow-xl print:shadow-none print:border-none p-4 sm:p-8 md:p-12 rounded-sm font-sans text-sm leading-normal"
+            : "bg-white text-zinc-900 border border-zinc-200 shadow-lg print:shadow-none print:border-none p-4 sm:p-8 md:p-12 rounded-lg font-sans text-sm leading-normal"
         }
       >
         {/* KOP SURAT RESMI 2 LOGO */}

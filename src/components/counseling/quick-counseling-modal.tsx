@@ -471,7 +471,12 @@ export function QuickCounselingModal({
                         type="radio"
                         name="counseling-category"
                         checked={kategori === cat}
-                        onChange={() => setKategori(cat)}
+                        onChange={() => {
+                          setKategori(cat);
+                          if (cat === "Pribadi dan Sosial") {
+                            setTingkatKerahasiaan("Rahasia");
+                          }
+                        }}
                         className="accent-teal-600"
                       />
                       <span>{cat}</span>
@@ -533,6 +538,13 @@ export function QuickCounselingModal({
                   </Select>
                 </div>
               </div>
+
+              {(tingkatKerahasiaan === "Rahasia" ||
+                kategori === "Pribadi dan Sosial") && (
+                <div className="rounded-lg border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-[11px] text-indigo-900">
+                  Identitas nama dan NIS siswa akan otomatis disamarkan pada daftar konseling dan riwayat aktivitas untuk menjaga asas kerahasiaan BK.
+                </div>
+              )}
 
               {/* Pokok Masalah */}
               <div className="space-y-1.5">

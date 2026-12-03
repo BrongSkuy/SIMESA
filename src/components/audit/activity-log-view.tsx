@@ -571,13 +571,13 @@ export function ActivityLogView() {
           </div>
 
           {/* Filter Dropdowns */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+          <div className="grid grid-cols-1 sm:flex sm:flex-wrap lg:flex-nowrap items-center gap-2.5">
             {/* Filter Modul */}
             <Select
               value={selectedModule}
               onValueChange={(val) => setSelectedModule(val || "all")}
             >
-              <SelectTrigger className="h-10 text-xs w-[170px] rounded-xl bg-slate-50 border-slate-200">
+              <SelectTrigger className="h-10 text-xs w-full sm:w-[170px] rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
                 <SelectValue placeholder="Semua Modul" />
               </SelectTrigger>
               <SelectContent>
@@ -595,7 +595,7 @@ export function ActivityLogView() {
               value={selectedAction}
               onValueChange={(val) => setSelectedAction(val || "all")}
             >
-              <SelectTrigger className="h-10 text-xs w-[160px] rounded-xl bg-slate-50 border-slate-200">
+              <SelectTrigger className="h-10 text-xs w-full sm:w-[160px] rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
                 <SelectValue placeholder="Semua Jenis Aksi" />
               </SelectTrigger>
               <SelectContent>
@@ -613,7 +613,7 @@ export function ActivityLogView() {
               value={selectedRole}
               onValueChange={(val) => setSelectedRole(val || "all")}
             >
-              <SelectTrigger className="h-10 text-xs w-[150px] rounded-xl bg-slate-50 border-slate-200">
+              <SelectTrigger className="h-10 text-xs w-full sm:w-[150px] rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
                 <SelectValue placeholder="Semua Peran" />
               </SelectTrigger>
               <SelectContent>

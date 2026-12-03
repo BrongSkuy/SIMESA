@@ -731,26 +731,26 @@ export default function AdminAkunPage() {
                           Dilindungi (Superadmin)
                         </span>
                       ) : (
-                        <div className="flex items-center justify-end gap-1">
+                        <div className="flex items-center justify-end gap-1.5">
                           <Button
-                            variant="ghost"
+                            variant="outline"
                             size="xs"
-                            className="gap-1 text-slate-700 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                            className="gap-1 bg-white border-slate-200 text-slate-700 hover:text-blue-700 hover:bg-blue-50 hover:border-blue-300 transition-colors cursor-pointer"
                             onClick={() => openEdit(a)}
                           >
                             <Edit className="h-3 w-3" /> Edit
                           </Button>
                           <Button
-                            variant="ghost"
+                            variant="outline"
                             size="xs"
-                            className="gap-1 text-amber-700 hover:text-amber-800 hover:bg-amber-50 transition-colors"
+                            className="gap-1 bg-amber-50/70 border-amber-200 text-amber-800 hover:text-amber-900 hover:bg-amber-100 hover:border-amber-300 transition-colors cursor-pointer"
                             onClick={() => openReset(a)}
                           >
                             <KeyRound className="h-3 w-3" /> Reset Sandi
                           </Button>
                           {!a.banned ? (
                             <Button
-                              variant="ghost"
+                              variant="outline"
                               size="xs"
                               disabled={a.isCurrentUser}
                               title={
@@ -758,7 +758,7 @@ export default function AdminAkunPage() {
                                   ? "Akun yang sedang digunakan login tidak dapat ditangguhkan"
                                   : "Tangguhkan akses akun"
                               }
-                              className="gap-1 text-rose-600 hover:text-rose-700 hover:bg-rose-50 transition-colors disabled:opacity-30"
+                              className="gap-1 bg-rose-50/70 border-rose-200 text-rose-700 hover:bg-rose-600 hover:text-white hover:border-rose-600 transition-colors cursor-pointer disabled:opacity-35"
                               onClick={() =>
                                 setStatusTarget({ account: a, setBanned: true })
                               }
@@ -767,9 +767,9 @@ export default function AdminAkunPage() {
                             </Button>
                           ) : (
                             <Button
-                              variant="ghost"
+                              variant="outline"
                               size="xs"
-                              className="gap-1 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 transition-colors"
+                              className="gap-1 bg-emerald-50/70 border-emerald-200 text-emerald-700 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 transition-colors cursor-pointer"
                               onClick={() =>
                                 setStatusTarget({ account: a, setBanned: false })
                               }

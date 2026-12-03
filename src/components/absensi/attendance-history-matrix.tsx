@@ -236,13 +236,13 @@ export function AttendanceHistoryMatrix({
             <table className="w-full min-w-max text-left border-collapse">
               <thead className="bg-slate-50 border-b border-slate-200 text-xs text-slate-600">
                 <tr>
-                  <th className="sticky left-0 z-20 bg-slate-50 px-3 py-3 font-semibold w-12 min-w-[48px] text-center border-r border-slate-200">
+                  <th className="md:sticky md:left-0 z-20 bg-slate-50 px-3 py-3 font-semibold w-12 min-w-[48px] text-center border-r border-slate-200">
                     No
                   </th>
-                  <th className="sticky left-12 z-20 bg-slate-50 px-3 py-3 font-semibold w-24 min-w-[96px] text-center border-r border-slate-200">
+                  <th className="md:sticky md:left-12 z-20 bg-slate-50 px-3 py-3 font-semibold w-24 min-w-[96px] text-center border-r border-slate-200">
                     NIS
                   </th>
-                  <th className="sticky left-[144px] z-20 bg-slate-50 px-4 py-3 font-semibold min-w-[200px] border-r-2 border-slate-300 shadow-[4px_0_8px_-3px_rgba(0,0,0,0.06)]">
+                  <th className="md:sticky md:left-[144px] z-20 bg-slate-50 px-4 py-3 font-semibold min-w-[180px] sm:min-w-[200px] border-r-2 border-slate-300 md:shadow-[4px_0_8px_-3px_rgba(0,0,0,0.06)]">
                     Nama Siswa
                   </th>
 
@@ -334,13 +334,13 @@ export function AttendanceHistoryMatrix({
                       key={siswa.id}
                       className="transition-colors hover:bg-slate-50/90"
                     >
-                      <td className="sticky left-0 z-10 w-12 min-w-[48px] bg-white px-3 py-2.5 text-slate-500 tabular-nums text-center border-r border-slate-200 font-mono">
+                      <td className="md:sticky md:left-0 z-10 w-12 min-w-[48px] bg-white px-3 py-2.5 text-slate-500 tabular-nums text-center border-r border-slate-200 font-mono">
                         {index + 1}
                       </td>
-                      <td className="sticky left-12 z-10 w-24 min-w-[96px] bg-white px-3 py-2.5 tabular-nums text-slate-600 text-center border-r border-slate-200 font-mono">
+                      <td className="md:sticky md:left-12 z-10 w-24 min-w-[96px] bg-white px-3 py-2.5 tabular-nums text-slate-600 text-center border-r border-slate-200 font-mono">
                         {siswa.nis}
                       </td>
-                      <td className="sticky left-[144px] z-10 min-w-[200px] bg-white px-4 py-2.5 font-semibold text-slate-800 border-r-2 border-slate-300 shadow-[4px_0_8px_-3px_rgba(0,0,0,0.06)]">
+                      <td className="md:sticky md:left-[144px] z-10 min-w-[180px] sm:min-w-[200px] bg-white px-4 py-2.5 font-semibold text-slate-800 border-r-2 border-slate-300 md:shadow-[4px_0_8px_-3px_rgba(0,0,0,0.06)]">
                         {siswa.nama}
                       </td>
 

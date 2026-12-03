@@ -191,6 +191,7 @@ export default function SiswaAbsensiPage() {
       date: number;
       dateStr: string;
       status: StatusType;
+      statuses: Array<"Hadir" | "Izin" | "Sakit" | "Alfa">;
       isWeekend: boolean;
       count: number;
       tooltip: string | undefined;
@@ -207,7 +208,13 @@ export default function SiswaAbsensiPage() {
       const dayRecords = filteredRecords.filter((r) => r.tanggal === dateStr);
 
       let displayStatus: StatusType = null;
+      const statuses: Array<"Hadir" | "Izin" | "Sakit" | "Alfa"> = [];
       if (dayRecords.length > 0) {
+        if (dayRecords.some((r) => r.status === "Hadir")) statuses.push("Hadir");
+        if (dayRecords.some((r) => r.status === "Izin")) statuses.push("Izin");
+        if (dayRecords.some((r) => r.status === "Sakit")) statuses.push("Sakit");
+        if (dayRecords.some((r) => r.status === "Alfa")) statuses.push("Alfa");
+
         if (dayRecords.some((r) => r.status === "Alfa")) displayStatus = "Alfa";
         else if (dayRecords.some((r) => r.status === "Sakit"))
           displayStatus = "Sakit";
@@ -219,15 +226,16 @@ export default function SiswaAbsensiPage() {
 
       const tooltip =
         dayRecords.length > 0
-          ? dayRecords
-              .map((r) => `${r.mapel || "Umum"}: ${r.status || "-"}`)
-              .join(", ")
+          ? `${dayRecords.length} sesi tercatat: ${dayRecords
+              .map((r) => `${r.mapel || "Umum"} (${r.status || "-"})`)
+              .join(", ")}`
           : undefined;
 
       days.push({
         date: d,
         dateStr,
         status: displayStatus,
+        statuses,
         isWeekend,
         count: dayRecords.length,
         tooltip,
@@ -259,15 +267,14 @@ export default function SiswaAbsensiPage() {
     return (
       <ModulePageShell
         theme="navy"
-        eyebrow="Kehadiran | Portal Siswa"
         title="Riwayat Kehadiran & Presensi"
         description="Rekam jejak kehadiran Anda per tanggal dan per mata pelajaran sepanjang semester."
         stats={[
+          { label: "% Kehadiran", value: "..." },
           { label: "Hadir", value: "...", tone: "emerald" },
           { label: "Izin", value: "...", tone: "amber" },
           { label: "Sakit", value: "...", tone: "blue" },
           { label: "Alfa", value: "...", tone: "rose" },
-          { label: "% Kehadiran", value: "..." },
         ]}
         sheetClassName="p-8"
       >
@@ -305,14 +312,9 @@ export default function SiswaAbsensiPage() {
   return (
     <ModulePageShell
       theme="navy"
-      eyebrow="Kehadiran | Portal Siswa"
       title="Riwayat Kehadiran & Presensi"
       description="Rekam jejak kehadiran Anda per tanggal dan per mata pelajaran sepanjang semester."
       stats={[
-        { label: "Hadir", value: summary.hadir, tone: "emerald" },
-        { label: "Izin", value: summary.izin, tone: "amber" },
-        { label: "Sakit", value: summary.sakit, tone: "blue" },
-        { label: "Alfa", value: summary.alfa, tone: "rose" },
         {
           label: "% Kehadiran",
           value: `${attendancePct}%`,
@@ -323,6 +325,10 @@ export default function SiswaAbsensiPage() {
                 : "rose"
               : "default",
         },
+        { label: "Hadir", value: summary.hadir, tone: "emerald" },
+        { label: "Izin", value: summary.izin, tone: "amber" },
+        { label: "Sakit", value: summary.sakit, tone: "blue" },
+        { label: "Alfa", value: summary.alfa, tone: "rose" },
       ]}
       tabs={[
         { key: "kalender", label: "Kalender Bulanan" },
@@ -345,7 +351,7 @@ export default function SiswaAbsensiPage() {
               }
             }}
           >
-            <SelectTrigger className="w-[220px] h-9 text-xs cursor-pointer">
+            <SelectTrigger className="w-full sm:w-[220px] h-9 text-xs cursor-pointer">
               <SelectValue placeholder="Filter Mata Pelajaran" />
             </SelectTrigger>
             <SelectContent>
@@ -384,7 +390,7 @@ export default function SiswaAbsensiPage() {
           </div>
           <div className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-xs bg-slate-200" />
-            <span>Belum Ada / Akhir Pekan</span>
+            <span>Belum Ada atau Akhir Pekan</span>
           </div>
         </div>
       </div>
@@ -435,6 +441,13 @@ export default function SiswaAbsensiPage() {
                 ))}
                 {days.map((day) => {
                   const isSelected = selectedDate === day.dateStr;
+                  const isMixed = day.statuses.length > 1;
+                  const dotColorMap: Record<"Hadir" | "Izin" | "Sakit" | "Alfa", string> = {
+                    Hadir: "bg-emerald-500",
+                    Izin: "bg-amber-500",
+                    Sakit: "bg-blue-500",
+                    Alfa: "bg-rose-500",
+                  };
                   return (
                     <button
                       type="button"
@@ -446,25 +459,34 @@ export default function SiswaAbsensiPage() {
                           );
                         }
                       }}
-                      className={`relative flex h-10 items-center justify-center rounded-lg text-xs font-mono font-semibold transition-all ${
-                        day.count > 0 ? "cursor-pointer" : "cursor-default"
+                      className={`relative flex flex-col h-11 sm:h-12 items-center justify-center gap-1 rounded-lg text-xs font-mono font-semibold transition-all ${
+                        day.count > 0
+                          ? "cursor-pointer hover:brightness-95"
+                          : "cursor-default"
                       } ${
                         isSelected
                           ? "ring-2 ring-blue-600 scale-[1.03]"
                           : ""
                       } ${
-                        day.status
-                          ? statusTileMap[day.status]
-                          : day.isWeekend
-                            ? "bg-slate-100/70 text-slate-400"
-                            : "bg-slate-50/70 text-slate-500 border border-slate-100"
+                        isMixed
+                          ? "bg-slate-50 text-slate-800 border border-slate-300/90"
+                          : day.status
+                            ? statusTileMap[day.status]
+                            : day.isWeekend
+                              ? "bg-slate-100/70 text-slate-400"
+                              : "bg-slate-50/70 text-slate-500 border border-slate-100"
                       }`}
                       title={day.tooltip}
                     >
-                      {day.date}
-                      {day.count > 1 && (
-                        <span className="absolute -top-1 -right-1 flex h-3.5 px-1 items-center justify-center rounded-xs bg-[#1e3a8a] text-[10px] font-bold text-white shadow-xs transition-colors">
-                          {day.count}
+                      <span className="leading-none">{day.date}</span>
+                      {day.statuses.length > 0 && (
+                        <span className="flex items-center justify-center gap-1">
+                          {day.statuses.map((st) => (
+                            <span
+                              key={st}
+                              className={`h-1.5 w-1.5 rounded-full ${dotColorMap[st]}`}
+                            />
+                          ))}
                         </span>
                       )}
                     </button>
@@ -484,7 +506,7 @@ export default function SiswaAbsensiPage() {
                 </CardTitle>
                 <CardDescription className="text-xs text-slate-500">
                   {selectedDate
-                    ? `Menampilkan catatan tanggal ${selectedDate}`
+                    ? `Menampilkan ${recentHistory.length} sesi pada tanggal ${selectedDate}`
                     : "15 catatan kehadiran terakhir Anda"}
                 </CardDescription>
               </div>
@@ -677,7 +699,7 @@ export default function SiswaAbsensiPage() {
                 Rincian Per Mapel
               </CardTitle>
               <CardDescription className="text-xs text-slate-500">
-                Akumulasi H / I / S / A tiap mata pelajaran
+                Akumulasi Hadir, Izin, Sakit, dan Alfa tiap mata pelajaran
               </CardDescription>
             </div>
             <div className="overflow-x-auto">

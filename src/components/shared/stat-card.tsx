@@ -64,12 +64,12 @@ export function StatCard({
       onClick={onClick}
       className={cn(
         isDark
-          ? "bg-white/[0.04] text-white"
-          : "bg-white text-slate-900 transition-colors",
+          ? "bg-white/[0.04] text-white transition-all duration-200 hover:bg-white/[0.09] hover:border-white/20"
+          : "bg-white text-slate-900 transition-all duration-200 hover:border-slate-300/90 hover:shadow-xs",
         onClick &&
           (isDark
-            ? "cursor-pointer hover:bg-white/[0.08]"
-            : "cursor-pointer hover:bg-slate-50/70"),
+            ? "cursor-pointer hover:bg-white/[0.12] active:bg-white/[0.15]"
+            : "cursor-pointer hover:bg-slate-50/80"),
         "p-4 sm:p-5 flex flex-col justify-between",
         className
       )}

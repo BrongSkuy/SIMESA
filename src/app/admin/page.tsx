@@ -420,6 +420,7 @@ export default function AdminDashboard() {
             />
           }
         />
+        <div className="max-w-7xl mx-auto">
         <div className="rounded-2xl border border-slate-200/80 bg-white p-8 shadow-xs max-w-2xl space-y-4">
           <div className="inline-flex items-center gap-2 rounded-full bg-slate-100 border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700">
             <Info className="h-3.5 w-3.5 text-[#1e3a8a]" />
@@ -444,6 +445,7 @@ export default function AdminDashboard() {
             </Link>
           </div>
         </div>
+        </div>
       </div>
     );
   }
@@ -464,16 +466,20 @@ export default function AdminDashboard() {
           </span>
         }
         roleContent={
-          <RoleBadgesStrip
-            primaryRole={primaryRole}
-            additionalRoles={additionalRoles}
-            additionalRoleDetails={additionalRoleDetails}
-            homeroomClasses={homeroomClasses}
-            variant="dark"
-          />
+          additionalRoles.length > 0 ||
+          additionalRoleDetails.length > 0 ||
+          homeroomClasses.length > 0 ? (
+            <RoleBadgesStrip
+              primaryRole={primaryRole}
+              additionalRoles={additionalRoles}
+              additionalRoleDetails={additionalRoleDetails}
+              homeroomClasses={homeroomClasses}
+              variant="dark"
+            />
+          ) : undefined
         }
         bottomContent={
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             <StatCard
               variant="dark"
               className="rounded-xl border border-white/10"
@@ -486,7 +492,7 @@ export default function AdminDashboard() {
               }
               footerRight={
                 stats.totalSiswa > 0 && stats.totalKelas
-                  ? `~${Math.round(stats.totalSiswa / stats.totalKelas)} siswa/kelas`
+                  ? `~${Math.round(stats.totalSiswa / stats.totalKelas)} siswa per kelas`
                   : undefined
               }
             />
@@ -498,8 +504,10 @@ export default function AdminDashboard() {
               value={stats.totalGuru}
               icon={GraduationCap}
               color="slate"
-              footerLeft="Tenaga Pendidik & Pengampu"
-              footerRight="Aktif Mengajar"
+              footerLeft="Tenaga pendidik terdaftar"
+              footerRight={
+                stats.totalKelas ? `${stats.totalKelas} kelas aktif` : "Aktif"
+              }
             />
 
             <StatCard
@@ -550,14 +558,15 @@ export default function AdminDashboard() {
         <button
           type="button"
           onClick={handleExportReport}
-          className="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 border border-blue-400/25 rounded-lg px-3.5 py-2 text-xs font-semibold text-white transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 bg-white/[0.08] hover:bg-white/15 active:bg-white/20 border border-white/20 rounded-xl px-3.5 py-2 text-xs font-semibold text-white transition-colors cursor-pointer"
         >
-          <Download className="w-3.5 h-3.5" />
+          <Download className="w-3.5 h-3.5 text-blue-200" />
           Ekspor Laporan
         </button>
       </PageHeader>
 
-      {/* Baris Grafik & Pintasan (2/3 + 1/3) */}
+      {/* Baris Grafik & Pintasan (2/3 + 1/3) — Sejajar max-w-7xl dengan PageHeader */}
+      <div className="max-w-7xl mx-auto space-y-6">
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-2">
         {/* Kolom Kiri: Visualisasi Grafik Presensi Recharts */}
         <div className="lg:col-span-2 rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs transition-all duration-300 hover:border-slate-300/90 hover:shadow-sm group flex flex-col justify-between">
@@ -951,7 +960,7 @@ export default function AdminDashboard() {
                         <button
                           type="button"
                           onClick={() => setSelectedStudent(entry)}
-                          className="text-blue-600 font-semibold text-xs px-3 py-1.5 rounded-xl hover:bg-blue-50 border border-transparent hover:border-blue-100 transition-all cursor-pointer"
+                          className="inline-flex items-center text-blue-700 font-semibold text-xs px-3 py-1.5 rounded-lg bg-blue-50/70 border border-blue-200/80 hover:bg-blue-600 hover:text-white hover:border-blue-600 transition-colors cursor-pointer"
                         >
                           Lihat Nilai
                         </button>
@@ -969,6 +978,7 @@ export default function AdminDashboard() {
             </tbody>
           </table>
         </div>
+      </div>
       </div>
 
       {/* Modal Detail Perhitungan Kriteria Siswa */}

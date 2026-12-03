@@ -543,7 +543,7 @@ export default function GuruRekapPage() {
                           setSelectedMapel(val || "Semua Mata Pelajaran")
                         }
                       >
-                        <SelectTrigger className="w-[200px] h-8 text-xs transition-colors">
+                        <SelectTrigger className="w-full sm:w-[200px] h-8 text-xs transition-colors">
                           <SelectValue placeholder="Pilih Mata Pelajaran" />
                         </SelectTrigger>
                         <SelectContent>
