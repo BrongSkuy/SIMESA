@@ -173,7 +173,7 @@ export function CounselingManagementView() {
 
   // Minimalist filters & active selection for Tab 1
   const [searchQuery, setSearchQuery] = useState("");
-  const [sessionQuickFilter, setSessionQuickFilter] = useState<"all" | "dipantau" | "rahasia">("all");
+  const [sessionQuickFilter, setSessionQuickFilter] = useState<"all" | "dipantau" | "selesai" | "rahasia">("all");
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
 
   // Filters for Tab 2, Tab 3, dan Tab 4
@@ -191,6 +191,8 @@ export function CounselingManagementView() {
   const [modalOpen, setModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<"counseling" | "monitoring" | "dispensation">("counseling");
   const [modalDefaultStudentId, setModalDefaultStudentId] = useState<string | undefined>();
+  const [editingSession, setEditingSession] = useState<CounselingSessionItem | null>(null);
+  const [editingMonitoring, setEditingMonitoring] = useState<StudentMonitoringLogItem | null>(null);
   const [printModalOpen, setPrintModalOpen] = useState(false);
   const [selectedDispensation, setSelectedDispensation] = useState<DispensationLetterItem | null>(null);
   const [confirmDeleteSessionId, setConfirmDeleteSessionId] = useState<string | null>(null);
@@ -267,6 +269,9 @@ export function CounselingManagementView() {
       if (sessionQuickFilter === "dipantau" && s.statusKasus !== "Dalam Pemantauan") {
         return false;
       }
+      if (sessionQuickFilter === "selesai" && s.statusKasus !== "Selesai") {
+        return false;
+      }
       if (sessionQuickFilter === "rahasia" && s.tingkatKerahasiaan !== "Rahasia") {
         return false;
       }
@@ -334,8 +339,26 @@ export function CounselingManagementView() {
     mode: "counseling" | "monitoring" | "dispensation",
     studentId?: string
   ) => {
+    setEditingSession(null);
+    setEditingMonitoring(null);
     setModalMode(mode);
     setModalDefaultStudentId(studentId);
+    setModalOpen(true);
+  };
+
+  const openEditSessionModal = (item: CounselingSessionItem) => {
+    setEditingMonitoring(null);
+    setEditingSession(item);
+    setModalMode("counseling");
+    setModalDefaultStudentId(item.studentId);
+    setModalOpen(true);
+  };
+
+  const openEditMonitoringModal = (item: StudentMonitoringLogItem) => {
+    setEditingSession(null);
+    setEditingMonitoring(item);
+    setModalMode("monitoring");
+    setModalDefaultStudentId(item.studentId);
     setModalOpen(true);
   };
 
@@ -609,7 +632,7 @@ export function CounselingManagementView() {
               type="button"
               onClick={() => {
                 setActiveTab("sessions");
-                setSessionQuickFilter("all");
+                setSessionQuickFilter("selesai");
               }}
               className="px-4 py-2.5 text-left hover:bg-white/[0.05] transition-colors cursor-pointer"
             >
@@ -675,11 +698,12 @@ export function CounselingManagementView() {
                       className="pl-8 h-8.5 text-xs bg-white border-[#d6e5df] focus-visible:border-teal-700"
                     />
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1 shrink-0">
                     {(
                       [
                         { id: "all", label: "Semua" },
                         { id: "dipantau", label: "Dipantau" },
+                        { id: "selesai", label: "Selesai" },
                         { id: "rahasia", label: "Rahasia" },
                       ] as const
                     ).map((seg) => (
@@ -802,7 +826,10 @@ export function CounselingManagementView() {
                             <span className="inline-flex items-center gap-1.5 font-mono text-[11.5px]">
                               <Clock className="w-3.5 h-3.5 text-teal-700/70 shrink-0" />
                               <span>
-                                {activeSession.waktuMulai} - {activeSession.waktuSelesai} WIB
+                                {formatRentangWaktu(
+                                  activeSession.waktuMulai,
+                                  activeSession.waktuSelesai
+                                )}
                               </span>
                             </span>
                             <span className="inline-flex items-center gap-1.5">
@@ -845,7 +872,11 @@ export function CounselingManagementView() {
                                 type="button"
                                 role="radio"
                                 aria-checked={isCurrent}
-                                disabled={busyActionId === activeSession.id || isCurrent}
+                                disabled={
+                                  !canManageCounseling ||
+                                  busyActionId === activeSession.id ||
+                                  isCurrent
+                                }
                                 onClick={() =>
                                   handleUpdateSessionStatus(activeSession.id, opt.value)
                                 }
@@ -896,6 +927,22 @@ export function CounselingManagementView() {
                           </p>
                         </div>
 
+                        <div className="py-4 space-y-1">
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                            Hasil Konseling
+                          </p>
+                          <p
+                            className={cn(
+                              "text-[13.5px] leading-relaxed",
+                              activeSession.hasilKonseling
+                                ? "text-slate-800"
+                                : "text-slate-400 italic"
+                            )}
+                          >
+                            {activeSession.hasilKonseling || "Belum diisi"}
+                          </p>
+                        </div>
+
                         <div className="pt-4 space-y-1">
                           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                             Rencana Tindak Lanjut
@@ -924,6 +971,17 @@ export function CounselingManagementView() {
 
                       {canManageCounseling && (
                         <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => openEditSessionModal(activeSession)}
+                            className="h-8.5 px-3 text-xs font-semibold bg-white border-teal-200 text-teal-800 hover:bg-teal-50 rounded-lg gap-1.5 transition-colors cursor-pointer"
+                            title="Edit Catatan Sesi"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            Edit Catatan
+                          </Button>
                           <Button
                             type="button"
                             size="sm"
@@ -1019,15 +1077,17 @@ export function CounselingManagementView() {
                   </Select>
                 </div>
 
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => openModal("monitoring")}
-                  className="bg-teal-700 hover:bg-teal-800 text-white text-xs h-9 px-3.5 gap-1.5 cursor-pointer shrink-0"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Tambah Catatan
-                </Button>
+                {canManageCounseling && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => openModal("monitoring")}
+                    className="bg-teal-700 hover:bg-teal-800 text-white text-xs h-9 px-3.5 gap-1.5 cursor-pointer shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Tambah Catatan
+                  </Button>
+                )}
               </div>
 
               <div className="rounded-xl border border-[#e0ede8] bg-white overflow-hidden">
@@ -1040,7 +1100,7 @@ export function CounselingManagementView() {
                         <TableHead className="text-xs font-semibold">Aspek</TableHead>
                         <TableHead className="text-xs font-semibold">Catatan Perkembangan</TableHead>
                         <TableHead className="text-xs font-semibold">Rekomendasi</TableHead>
-                        <TableHead className="text-right text-xs font-semibold pr-4 w-[80px]">Aksi</TableHead>
+                        <TableHead className="text-right text-xs font-semibold pr-4 w-[130px]">Aksi</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -1088,17 +1148,31 @@ export function CounselingManagementView() {
                             </TableCell>
                             <TableCell className="text-right pr-4 whitespace-nowrap align-top">
                               {canManageCounseling && (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  disabled={busyActionId === log.id}
-                                  onClick={() => setConfirmDeleteMonitoring(log)}
-                                  className="h-7 px-2 text-xs text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                                  title="Hapus Catatan Pantauan"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </Button>
+                                <div className="inline-flex items-center gap-1">
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={busyActionId === log.id}
+                                    onClick={() => openEditMonitoringModal(log)}
+                                    className="h-7 px-2 text-xs text-teal-700 hover:bg-teal-50 hover:text-teal-800 gap-1 transition-colors cursor-pointer"
+                                    title="Edit Catatan Pantauan"
+                                  >
+                                    <Pencil className="w-3 h-3" />
+                                    Edit
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={busyActionId === log.id}
+                                    onClick={() => setConfirmDeleteMonitoring(log)}
+                                    className="h-7 px-2 text-xs text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                    title="Hapus Catatan Pantauan"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </Button>
+                                </div>
                               )}
                             </TableCell>
                           </TableRow>
@@ -1146,15 +1220,17 @@ export function CounselingManagementView() {
                   </Select>
                 </div>
 
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => openModal("dispensation")}
-                  className="bg-teal-700 hover:bg-teal-800 text-white text-xs h-9 px-3.5 gap-1.5 cursor-pointer shrink-0"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Terbitkan Dispensasi
-                </Button>
+                {canManageCounseling && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => openModal("dispensation")}
+                    className="bg-teal-700 hover:bg-teal-800 text-white text-xs h-9 px-3.5 gap-1.5 cursor-pointer shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Terbitkan Dispensasi
+                  </Button>
+                )}
               </div>
 
               <div className="rounded-xl border border-[#e0ede8] bg-white overflow-hidden">
@@ -1489,10 +1565,18 @@ export function CounselingManagementView() {
       {/* Modal Input Cepat */}
       <QuickCounselingModal
         open={modalOpen}
-        onOpenChange={setModalOpen}
+        onOpenChange={(open) => {
+          setModalOpen(open);
+          if (!open) {
+            setEditingSession(null);
+            setEditingMonitoring(null);
+          }
+        }}
         mode={modalMode}
         studentsList={studentsList}
         defaultStudentId={modalDefaultStudentId}
+        editingSession={editingSession}
+        editingMonitoring={editingMonitoring}
         onSuccess={fetchData}
       />
 

@@ -230,13 +230,34 @@ export function generateDispensationDocNumber(sequenceNumber: number, dateObj: D
 }
 
 /**
+ * Helper untuk menghitung jam selesai default dari jam mulai (format HH:mm).
+ * Contoh: addMinutesToTime("10:00", 45) -> "10:45"
+ */
+export function addMinutesToTime(timeStr: string, minutesToAdd: number = 45): string {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(String(timeStr || "").trim());
+  if (!match) return timeStr || "10:45";
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (Number.isNaN(hours) || Number.isNaN(minutes)) return timeStr;
+  const total = Math.min(23 * 60 + 59, Math.max(0, hours * 60 + minutes + minutesToAdd));
+  const nextH = Math.floor(total / 60);
+  const nextM = total % 60;
+  return `${String(nextH).padStart(2, "0")}:${String(nextM).padStart(2, "0")}`;
+}
+
+/**
  * Helper untuk format waktu ramah pengguna tanpa garis miring.
  * Contoh: Pukul 09:00 sampai 10:30 WIB
  */
 export function formatRentangWaktu(jamMulai: string, jamSelesai: string): string {
-  if (!jamMulai && !jamSelesai) return "-";
-  if (!jamSelesai || jamSelesai === jamMulai) return `Pukul ${jamMulai} WIB`;
-  return `Pukul ${jamMulai} sampai ${jamSelesai} WIB`;
+  const start = String(jamMulai || "").trim();
+  const end = String(jamSelesai || "").trim();
+  if (!start && !end) return "-";
+  if (!end || end === start) return `Pukul ${start} WIB`;
+  if (!/^\d{1,2}:\d{2}$/.test(end)) {
+    return `Pukul ${start} WIB sampai ${end.toLowerCase()}`;
+  }
+  return `Pukul ${start} sampai ${end} WIB`;
 }
 
 /**

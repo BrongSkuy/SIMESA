@@ -63,10 +63,20 @@ export async function PATCH(
     const parsed = await parseJsonBody(req, counselingSessionPatchSchema);
     if (!parsed.success) return parsed.response;
 
+    const existing = await getCounselingSessionById(id);
+    if (!existing) {
+      return NextResponse.json({ error: "Data sesi konseling tidak ditemukan" }, { status: 404 });
+    }
+
     const updated = await updateCounselingSession(id, parsed.data);
     if (!updated) {
       return NextResponse.json({ error: "Data sesi konseling tidak ditemukan" }, { status: 404 });
     }
+
+    const changedKeys = Object.keys(parsed.data);
+    const isStatusOnly =
+      changedKeys.length === 1 && changedKeys[0] === "statusKasus";
+    const studentName = existing.studentName || "Siswa";
 
     await logActivity({
       userId: session.user.id,
@@ -75,9 +85,15 @@ export async function PATCH(
       action: "UPDATE",
       module: "KONSELING_BK",
       targetId: updated.studentId,
-      targetName: "Sesi Konseling",
-      description: `Memperbarui status sesi konseling menjadi ${updated.statusKasus}`,
-      details: { sessionId: id, statusKasus: updated.statusKasus },
+      targetName: studentName,
+      description: isStatusOnly
+        ? `Memperbarui status sesi konseling siswa ${studentName} menjadi ${updated.statusKasus}`
+        : `Memperbarui catatan sesi konseling (${updated.kategori}) siswa ${studentName}`,
+      details: {
+        sessionId: id,
+        statusKasus: updated.statusKasus,
+        updatedFields: changedKeys,
+      },
     });
 
     return NextResponse.json(updated);
@@ -110,21 +126,26 @@ export async function DELETE(
     const { session, primaryRole } = authCtx;
     const { id } = await params;
     const existing = await getCounselingSessionById(id);
+    if (!existing) {
+      return NextResponse.json(
+        { error: "Data sesi konseling tidak ditemukan" },
+        { status: 404 }
+      );
+    }
+
     await deleteCounselingSession(id);
 
-    if (existing) {
-      await logActivity({
-        userId: session.user.id,
-        userName: session.user.name || "Guru BK",
-        userRole: primaryRole.toLowerCase(),
-        action: "DELETE",
-        module: "KONSELING_BK",
-        targetId: existing.studentId,
-        targetName: existing.studentName || "Siswa",
-        description: `Menghapus catatan sesi konseling siswa ${existing.studentName || "Siswa"}`,
-        details: { sessionId: id },
-      });
-    }
+    await logActivity({
+      userId: session.user.id,
+      userName: session.user.name || "Guru BK",
+      userRole: primaryRole.toLowerCase(),
+      action: "DELETE",
+      module: "KONSELING_BK",
+      targetId: existing.studentId,
+      targetName: existing.studentName || "Siswa",
+      description: `Menghapus catatan sesi konseling siswa ${existing.studentName || "Siswa"}`,
+      details: { sessionId: id },
+    });
 
     return NextResponse.json({ success: true });
   } catch (error) {

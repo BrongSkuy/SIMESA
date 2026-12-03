@@ -11,6 +11,7 @@ import {
   formatTanggalIndonesia,
   generateDispensationDocNumber,
   formatRentangWaktu,
+  addMinutesToTime,
   getStatusKasusBadge,
   getKerahasiaanBadge,
   getDispensasiStatusBadge,
@@ -110,6 +111,20 @@ describe("Counseling BK & Kesiswaan Helpers (Fitur 12)", () => {
       const timeStr = formatRentangWaktu("08:00", "08:00");
       expect(timeStr).toBe("Pukul 08:00 WIB");
       expect(timeStr).not.toContain("/");
+    });
+
+    it("menangani jam selesai non-jam seperti Selesai tanpa menempelkan WIB ganda", () => {
+      const timeStr = formatRentangWaktu("10:00", "Selesai");
+      expect(timeStr).toBe("Pukul 10:00 WIB sampai selesai");
+      expect(timeStr).not.toContain("Selesai WIB");
+    });
+  });
+
+  describe("addMinutesToTime", () => {
+    it("menambahkan menit pada format HH:mm dengan benar", () => {
+      expect(addMinutesToTime("10:00", 45)).toBe("10:45");
+      expect(addMinutesToTime("09:30", 45)).toBe("10:15");
+      expect(addMinutesToTime("23:40", 45)).toBe("23:59");
     });
   });
 

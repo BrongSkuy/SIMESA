@@ -1,13 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { students } from "@/db/schema";
 import { getRequestAuth } from "@/lib/rbac-server";
 import { logActivity } from "@/lib/audit-server";
 import { getLocalIsoDate } from "@/lib/counseling";
 import {
   getStudentMonitoringLogs,
   createStudentMonitoringLog,
+  updateStudentMonitoringLog,
   deleteStudentMonitoringLog,
 } from "@/lib/counseling-server";
-import { parseJsonBody, monitoringCreateSchema } from "@/lib/api-validation";
+import {
+  parseJsonBody,
+  monitoringCreateSchema,
+  monitoringPatchSchema,
+} from "@/lib/api-validation";
 
 // GET /api/counseling/monitoring — Mengambil log pemantauan perkembangan karakter siswa
 export async function GET(req: NextRequest) {
@@ -77,6 +85,14 @@ export async function POST(req: NextRequest) {
       rekomendasi,
     });
 
+    const [targetStudent] = await db
+      .select({ namaLengkap: students.namaLengkap })
+      .from(students)
+      .where(eq(students.id, studentId))
+      .limit(1);
+
+    const studentName = targetStudent?.namaLengkap || "Siswa";
+
     await logActivity({
       userId: session.user.id,
       userName: session.user.name || "Guru Pendamping",
@@ -84,8 +100,8 @@ export async function POST(req: NextRequest) {
       action: "CREATE",
       module: "KONSELING_BK",
       targetId: studentId,
-      targetName: "Catatan Pantauan Siswa",
-      description: `Menambahkan catatan pantauan karakter (${aspekPengamatan})`,
+      targetName: studentName,
+      description: `Menambahkan catatan pantauan karakter (${aspekPengamatan}) untuk siswa ${studentName}`,
       details: { monitoringId: created.id, aspekPengamatan },
     });
 
@@ -94,6 +110,65 @@ export async function POST(req: NextRequest) {
     console.error("Error creating monitoring log:", error);
     return NextResponse.json(
       { error: "Gagal menyimpan catatan pemantauan siswa" },
+      { status: 500 }
+    );
+  }
+}
+
+// PATCH /api/counseling/monitoring — Memperbarui catatan pantauan karakter siswa
+export async function PATCH(req: NextRequest) {
+  try {
+    const authCtx = await getRequestAuth();
+    if (!authCtx) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (!authCtx.access.canManageCounseling) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    const { session, primaryRole } = authCtx;
+    const appRole = primaryRole.toLowerCase();
+
+    const parsed = await parseJsonBody(req, monitoringPatchSchema);
+    if (!parsed.success) return parsed.response;
+
+    const { id, tanggal, aspekPengamatan, catatanPerkembangan, rekomendasi } =
+      parsed.data;
+
+    const updated = await updateStudentMonitoringLog(id, {
+      tanggal,
+      aspekPengamatan,
+      catatanPerkembangan,
+      rekomendasi,
+    });
+
+    if (!updated) {
+      return NextResponse.json(
+        { error: "Catatan pantauan tidak ditemukan" },
+        { status: 404 }
+      );
+    }
+
+    await logActivity({
+      userId: session.user.id,
+      userName: session.user.name || "Guru Pendamping",
+      userRole: appRole || "guru",
+      action: "UPDATE",
+      module: "KONSELING_BK",
+      targetId: updated.studentId,
+      targetName: updated.studentName,
+      description: `Memperbarui catatan pantauan (${updated.aspekPengamatan}) milik siswa ${updated.studentName}`,
+      details: {
+        monitoringId: updated.id,
+        aspekPengamatan: updated.aspekPengamatan,
+        tanggal: updated.tanggal,
+      },
+    });
+
+    return NextResponse.json(updated);
+  } catch (error) {
+    console.error("Error updating monitoring log:", error);
+    return NextResponse.json(
+      { error: "Gagal memperbarui catatan pemantauan siswa" },
       { status: 500 }
     );
   }

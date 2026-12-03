@@ -25,6 +25,7 @@ import {
   HelpCircle,
   ShieldCheck,
   User,
+  UserCheck,
   Lock,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -34,6 +35,7 @@ import {
   StudentMonitoringLogItem,
   formatTanggalIndonesia,
   formatRentangWaktu,
+  addMinutesToTime,
   COUNSELING_CATEGORIES,
   CounselingCategory,
 } from "@/lib/counseling";
@@ -119,7 +121,7 @@ export function StudentCounselingView() {
           studentId: profile.student.id,
           tanggal,
           waktuMulai: waktu,
-          waktuSelesai: "Selesai",
+          waktuSelesai: addMinutesToTime(waktu, 45),
           kategori,
           jenisLayanan: "Konseling Perorangan",
           tingkatKerahasiaan: "Umum",
@@ -500,11 +502,18 @@ export function StudentCounselingView() {
                               </div>
                             </div>
                             <p className="text-slate-500 text-[11px] font-mono">
-                              {formatTanggalIndonesia(item.tanggal)} | Pukul {item.waktuMulai} - {item.waktuSelesai} | {item.counselorName}
+                              {formatTanggalIndonesia(item.tanggal)} |{" "}
+                              {formatRentangWaktu(item.waktuMulai, item.waktuSelesai)} |{" "}
+                              {item.counselorName}
                             </p>
                             <p className="text-slate-800 line-clamp-2">
                               {item.pokokMasalah}
                             </p>
+                            {item.hasilKonseling && (
+                              <p className="text-slate-700 text-[11.5px]">
+                                Hasil: {item.hasilKonseling}
+                              </p>
+                            )}
                             {item.tindakLanjut && (
                               <p className="text-slate-500 italic text-[11px]">
                                 Tindak lanjut: {item.tindakLanjut}
@@ -516,6 +525,54 @@ export function StudentCounselingView() {
                     )}
                   </div>
                 </div>
+
+                {/* Daftar Catatan Pantauan Karakter dari Guru BK */}
+                {monitoringList.length > 0 && (
+                  <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
+                    <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-sm font-bold flex items-center gap-2 text-slate-900">
+                          <UserCheck className="w-4 h-4 text-teal-600" />
+                          Catatan Pantauan Karakter
+                        </h3>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Catatan perkembangan dan rekomendasi pembinaan dari Guru BK
+                        </p>
+                      </div>
+                      <span className="text-[11px] font-mono text-slate-500">
+                        {monitoringList.length} catatan
+                      </span>
+                    </div>
+                    <div className="p-4 sm:p-5 space-y-2.5">
+                      {monitoringList.map((log) => (
+                        <div
+                          key={log.id}
+                          className="p-3.5 rounded-xl border border-slate-200/80 bg-white text-xs space-y-1.5 transition-colors hover:bg-slate-50/90 hover:border-slate-300"
+                        >
+                          <div className="flex flex-wrap justify-between items-center gap-2">
+                            <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-50 text-teal-800 border border-teal-200">
+                              {log.aspekPengamatan}
+                            </span>
+                            <span className="text-[11px] font-mono text-slate-500">
+                              {formatTanggalIndonesia(log.tanggal)}
+                            </span>
+                          </div>
+                          <p className="text-slate-800 leading-relaxed">
+                            {log.catatanPerkembangan}
+                          </p>
+                          {log.rekomendasi && (
+                            <p className="text-slate-500 italic text-[11px]">
+                              Rekomendasi: {log.rekomendasi}
+                            </p>
+                          )}
+                          <p className="text-[10.5px] text-slate-400">
+                            Pengamat: {log.recorderName || log.recordedBy}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* Daftar Semua Surat Dispensasi Siswa (bila lebih dari 1 atau arsip) */}
                 {allDispensations.length > 0 && (
