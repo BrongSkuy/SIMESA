@@ -103,15 +103,8 @@ export default function SiswaEraporPage() {
     return (
       <ModulePageShell
         theme="emerald"
-        eyebrow="Laporan Hasil Belajar | Portal Siswa"
         title="E-Rapor Siswa"
         description="Memuat laporan hasil belajar resmi semester aktif."
-        stats={[
-          { label: "Rata-rata Rapor", value: "...", tone: "blue" },
-          { label: "Ketuntasan KKM", value: "...", tone: "emerald" },
-          { label: "Presensi Semester", value: "..." },
-          { label: "Status Rapor", value: "..." },
-        ]}
         sheetClassName="p-8"
       >
         <div className="py-20 flex flex-col items-center justify-center gap-3">
@@ -152,25 +145,8 @@ export default function SiswaEraporPage() {
     return (
       <ModulePageShell
         theme="emerald"
-        eyebrow="Laporan Hasil Belajar | Portal Siswa"
         title="E-Rapor Siswa"
-        description={`Laporan hasil belajar periode ${response.periodeDisplay}.`}
-        stats={[
-          { label: "Status Rapor", value: response.statusRapor, tone: "amber" },
-          {
-            label: "Progres Nilai",
-            value: `${response.jumlahMapelTerisi}/${response.totalMapel} Mapel`,
-          },
-          { label: "Wali Kelas", value: response.waliKelas.nama },
-        ]}
-        actions={
-          <Link href="/siswa/nilai">
-            <Button variant="outline" size="sm" className="gap-1.5 text-xs">
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Kembali ke Nilai Saya
-            </Button>
-          </Link>
-        }
+        description="Laporan hasil belajar resmi semester aktif."
         sheetClassName="p-6 sm:p-10"
       >
         <div className="max-w-lg mx-auto text-center space-y-4">
@@ -185,19 +161,19 @@ export default function SiswaEraporPage() {
             <h2 className="text-base font-bold text-slate-900">
               E-Rapor Belum Diterbitkan
             </h2>
-            <p className="text-xs text-slate-500 leading-relaxed">
+            <p className="text-[13px] text-slate-600 leading-relaxed">
               {gate.message}
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 pt-1 text-left">
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-left">
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
               <p className="text-[11px] text-slate-500">Progres Nilai</p>
               <p className="text-sm font-bold text-slate-900 font-mono mt-0.5">
                 {response.jumlahMapelTerisi} dari {response.totalMapel} Mapel
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
               <p className="text-[11px] text-slate-500">Wali Kelas</p>
               <p className="text-sm font-bold text-slate-900 truncate mt-0.5">
                 {response.waliKelas.nama}
@@ -232,9 +208,8 @@ export default function SiswaEraporPage() {
   return (
     <ModulePageShell
       theme="emerald"
-      eyebrow="Laporan Hasil Belajar | Portal Siswa"
       title="E-Rapor Siswa"
-      description={`Laporan hasil belajar resmi periode ${data.periodeDisplay}.`}
+      description="Laporan hasil belajar resmi semester aktif."
       stats={[
         {
           label: "Rata-rata Rapor",
@@ -244,7 +219,7 @@ export default function SiswaEraporPage() {
         },
         {
           label: "Ketuntasan KKM",
-          value: `${data.rekapNilai.jumlahTuntas}/${data.rekapNilai.jumlahMapel}`,
+          value: `${data.rekapNilai.jumlahTuntas} dari ${data.rekapNilai.jumlahMapel}`,
           sublabel: `KKM ${activeKkm}`,
           tone:
             data.rekapNilai.jumlahBelumTuntas === 0 ? "emerald" : "amber",

@@ -218,7 +218,7 @@ export default function SiswaDashboard() {
         </Link>
       </PageHeader>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-2">
+      <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6 pt-2">
         {/* Attendance Chart */}
         <div className="lg:col-span-2 rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs transition-all duration-300 hover:border-slate-300/90 hover:shadow-sm group flex flex-col justify-between">
           <div>

@@ -1147,12 +1147,12 @@ export default function AdminSiswaPage() {
                       </span>
                     </TableCell>
                     <TableCell className="text-right pr-5">
-                      <div className="flex items-center justify-end gap-1">
+                      <div className="flex items-center justify-end gap-1.5">
                         <button
                           type="button"
                           aria-label={`Edit ${siswa.namaLengkap}`}
                           onClick={() => openEdit(siswa)}
-                          className="inline-flex items-center justify-center h-7.5 w-7.5 rounded-md text-slate-600 hover:text-blue-600 hover:bg-blue-50 border border-transparent transition-colors cursor-pointer"
+                          className="inline-flex items-center justify-center h-7.5 w-7.5 rounded-lg bg-white text-slate-700 border border-slate-200 hover:text-blue-700 hover:bg-blue-50 hover:border-blue-300 transition-colors cursor-pointer"
                         >
                           <Edit className="h-3.5 w-3.5" />
                         </button>
@@ -1160,7 +1160,7 @@ export default function AdminSiswaPage() {
                           type="button"
                           aria-label={`Hapus ${siswa.namaLengkap}`}
                           onClick={() => setDeleteTarget(siswa)}
-                          className="inline-flex items-center justify-center h-7.5 w-7.5 rounded-md text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-transparent transition-colors cursor-pointer"
+                          className="inline-flex items-center justify-center h-7.5 w-7.5 rounded-lg bg-rose-50/70 text-rose-600 border border-rose-200 hover:bg-rose-600 hover:text-white hover:border-rose-600 transition-colors cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>

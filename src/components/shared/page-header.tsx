@@ -58,7 +58,7 @@ export function PageHeader({
           </div>
 
           {children && (
-            <div className="flex flex-wrap items-center gap-2 shrink-0 [&_.bg-white]:bg-white/[0.07] [&_.text-slate-700]:text-slate-200 [&_.border-slate-200]:border-white/15 [&_.hover\:bg-slate-50:hover]:bg-white/[0.13] [&_.hover\:text-slate-900:hover]:text-white [&_.text-slate-500]:text-slate-300 [&_button[data-variant=outline]]:bg-white/[0.07] [&_button[data-variant=outline]]:border-white/15 [&_button[data-variant=outline]]:text-slate-200 [&_button[data-variant=outline]:hover]:bg-white/[0.14] [&_button[data-variant=outline]:hover]:text-white [&_[data-slot=select-icon]]:text-white [&_[data-slot=select-icon]]:bg-transparent transition-colors">
+            <div className="flex flex-wrap items-center gap-2 shrink-0 [&_button[data-variant=outline]]:!bg-white/[0.10] [&_button[data-variant=outline]]:!border-white/25 [&_button[data-variant=outline]]:!text-white [&_button[data-variant=outline]:hover]:!bg-white/20 [&_button[data-variant=outline]:hover]:!border-white/40 [&_button[data-variant=outline]:hover]:!text-white [&_button[data-variant=outline]_svg]:text-slate-100 [&_button[data-variant=ghost]]:!text-slate-200 [&_button[data-variant=ghost]:hover]:!bg-white/12 [&_button[data-variant=ghost]:hover]:!text-white [&_[data-slot=select-icon]]:text-white [&_[data-slot=select-icon]]:bg-transparent transition-colors">
               {children}
             </div>
           )}

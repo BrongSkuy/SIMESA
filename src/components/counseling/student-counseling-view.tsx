@@ -153,13 +153,14 @@ export function StudentCounselingView() {
   const activeDispensations = allDispensations.filter(
     (d) => d.statusDispensasi === "Aktif"
   );
-  const featuredDispensation = activeDispensations[0] || allDispensations[0] || null;
+  const activeDispensation = activeDispensations[0] || null;
   const sessionList = profile?.sessions || [];
   const monitoringList = profile?.logs || [];
 
   const counselorName =
     sessionList[0]?.counselorName ||
-    featuredDispensation?.issuerName ||
+    activeDispensation?.issuerName ||
+    allDispensations[0]?.issuerName ||
     "Tim Guru BK Sekolah";
 
   return (
@@ -206,133 +207,101 @@ export function StudentCounselingView() {
           </div>
         ) : (
           <>
-            {/* 2. ALTERNATIF BK-4: 2 KARTU UTAMA BERDAMPINGAN (Dispensasi Aktif + Ruang Aman BK) */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              {/* Kartu Kiri: Kartu Izin Dispensasi Aktif */}
-              <div className="relative rounded-2xl overflow-hidden bg-gradient-to-br from-[#09242e] via-[#0e4552] to-[#12665c] border border-teal-400/25 text-white shadow-md transition-all duration-200 hover:border-teal-300/45 hover:shadow-lg p-5 sm:p-6 flex flex-col justify-between gap-5">
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <FileText className="w-4 h-4 text-teal-200" />
-                      <h2 className="text-base font-bold tracking-tight text-white">
+            {/* 2. RINGKASAN RUANG AMAN BK (1 BARIS INLINE PADAT) & DISPENSASI AKTIF */}
+            <div className="space-y-4">
+              {/* Strip Ringkas Ruang Aman BK */}
+              <div className="rounded-2xl border border-teal-200/80 bg-gradient-to-r from-[#f6fbf9] via-white to-[#f6fbf9] px-4 sm:px-5 py-3.5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="flex items-start sm:items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-teal-100/90 border border-teal-200 text-teal-700 flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-4.5 h-4.5" />
+                  </div>
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px]">
+                      <span className="font-bold text-slate-900">Ruang Aman BK</span>
+                      <span className="text-slate-300">|</span>
+                      <span className="text-slate-700">
+                        Guru BK Pendamping:{" "}
+                        <strong className="font-semibold text-slate-900">
+                          {counselorName}
+                        </strong>
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600">
+                      {profile.student.namaLengkap} |{" "}
+                      <span className="font-mono">NIS {profile.student.nis}</span> |{" "}
+                      {sessionList.length} sesi bimbingan | {monitoringList.length} catatan pantauan
+                    </p>
+                  </div>
+                </div>
+
+                <div className="inline-flex items-center gap-1.5 rounded-lg bg-white border border-slate-200/90 px-3 py-1.5 text-xs text-slate-600 shrink-0 self-start md:self-auto">
+                  <Lock className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                  <span>Catatan pribadi terjaga sesuai kode etik BK</span>
+                </div>
+              </div>
+
+              {/* Kartu Dispensasi Aktif (Tampil menonjol HANYA saat ada izin aktif; jika kosong cukup strip tipis) */}
+              {activeDispensation ? (
+                <div className="relative rounded-2xl overflow-hidden bg-gradient-to-r from-[#09242e] via-[#0e4552] to-[#12665c] border border-teal-400/25 text-white shadow-md transition-all duration-200 hover:border-teal-300/45 hover:shadow-lg p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="space-y-2 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <FileText className="w-4 h-4 text-teal-200 shrink-0" />
+                      <h2 className="text-sm sm:text-base font-bold tracking-tight text-white">
                         Kartu Izin Dispensasi Aktif
                       </h2>
-                    </div>
-                    {featuredDispensation && featuredDispensation.statusDispensasi === "Aktif" ? (
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-400/20 text-emerald-200 border border-emerald-300/35 whitespace-nowrap">
                         <CheckCircle2 className="w-3 h-3" />
                         Aktif | Sah
                       </span>
-                    ) : (
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/10 text-teal-100 border border-white/15 whitespace-nowrap">
-                        {featuredDispensation ? featuredDispensation.statusDispensasi : "Tidak Ada Izin"}
+                      <span className="font-mono text-xs font-semibold text-teal-100">
+                        {activeDispensation.nomorSurat}
                       </span>
-                    )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-[13px] text-teal-50/95">
+                      <span className="inline-flex items-center gap-1.5">
+                        <User className="w-3.5 h-3.5 text-teal-200 shrink-0" />
+                        {profile.student.namaLengkap} | Kelas {profile.student.kelas}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-teal-200 shrink-0" />
+                        {formatTanggalIndonesia(activeDispensation.tanggal)} |{" "}
+                        {formatRentangWaktu(
+                          activeDispensation.jamMulai,
+                          activeDispensation.jamSelesai
+                        )}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-white">
+                        <HeartHandshake className="w-3.5 h-3.5 text-teal-200 shrink-0" />
+                        {activeDispensation.keperluan}
+                      </span>
+                    </div>
                   </div>
 
-                  {featuredDispensation ? (
-                    <div className="space-y-2.5 pt-2 border-t border-white/15 text-xs">
-                      <p className="font-mono text-sm font-bold text-teal-100 tracking-wide">
-                        {featuredDispensation.nomorSurat}
-                      </p>
-                      <div className="space-y-1.5 text-teal-50/90">
-                        <p className="flex items-center gap-2">
-                          <User className="w-3.5 h-3.5 text-teal-200 shrink-0" />
-                          <span>
-                            {profile.student.namaLengkap} | Kelas {profile.student.kelas}
-                          </span>
-                        </p>
-                        <p className="flex items-center gap-2">
-                          <Clock className="w-3.5 h-3.5 text-teal-200 shrink-0" />
-                          <span>
-                            {formatTanggalIndonesia(featuredDispensation.tanggal)} |{" "}
-                            {formatRentangWaktu(
-                              featuredDispensation.jamMulai,
-                              featuredDispensation.jamSelesai
-                            )}
-                          </span>
-                        </p>
-                        <p className="flex items-center gap-2">
-                          <HeartHandshake className="w-3.5 h-3.5 text-teal-200 shrink-0" />
-                          <span className="font-semibold text-white">
-                            {featuredDispensation.keperluan}
-                          </span>
-                        </p>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="py-5 text-xs text-teal-100/80 border-t border-white/15 leading-relaxed">
-                      Anda tidak memiliki surat izin dispensasi kelas yang aktif saat ini. Surat izin resmi yang diterbitkan Guru BK akan muncul di kartu ini agar mudah ditunjukkan ke guru mata pelajaran.
-                    </div>
-                  )}
-                </div>
-
-                {featuredDispensation ? (
                   <Button
                     type="button"
-                    onClick={() => handlePrint(featuredDispensation)}
-                    className="w-full bg-white hover:bg-teal-50 text-[#09242e] font-bold text-xs h-10 rounded-xl shadow-xs cursor-pointer gap-2"
+                    onClick={() => handlePrint(activeDispensation)}
+                    className="bg-white hover:bg-teal-50 text-[#09242e] font-bold text-xs h-9 px-4 rounded-xl shadow-xs cursor-pointer gap-2 shrink-0"
                   >
                     <Printer className="w-4 h-4" />
                     Tampilkan Surat Dispensasi
                   </Button>
-                ) : (
-                  <div className="text-[11px] text-teal-200/80 bg-white/10 rounded-xl px-3.5 py-2.5 border border-white/10">
-                    Butuh izin konseling pada jam pelajaran? Ajukan jadwal melalui formulir di bawah ini.
-                  </div>
-                )}
-              </div>
-
-              {/* Kartu Kanan: Ruang Aman BK */}
-              <div className="rounded-2xl border border-teal-200/80 bg-gradient-to-br from-[#fffdf8] via-[#f6fbf9] to-[#edf7f4] p-5 sm:p-6 shadow-xs transition-all duration-200 hover:border-teal-300 hover:shadow-md flex flex-col justify-between gap-4">
-                <div className="space-y-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-teal-100/90 border border-teal-200 text-teal-700 flex items-center justify-center shrink-0">
-                      <ShieldCheck className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h2 className="text-base font-extrabold text-slate-900">
-                        Ruang Aman BK
-                      </h2>
-                      <p className="text-xs text-slate-600">
-                        {profile.student.namaLengkap} | <span className="font-mono">NIS {profile.student.nis}</span>
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* 2 Mini Metric Tiles */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-xl bg-white border border-teal-100 p-3.5 text-center shadow-2xs transition-all duration-150 hover:border-teal-300 hover:shadow-xs">
-                      <p className="text-2xl font-extrabold font-mono text-slate-900 tabular-nums">
-                        {sessionList.length}
-                      </p>
-                      <p className="text-[11px] font-medium text-slate-600 mt-0.5">
-                        Sesi Bimbingan
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-white border border-teal-100 p-3.5 text-center shadow-2xs transition-all duration-150 hover:border-teal-300 hover:shadow-xs">
-                      <p className="text-2xl font-extrabold font-mono text-teal-800 tabular-nums">
-                        {monitoringList.length}
-                      </p>
-                      <p className="text-[11px] font-medium text-slate-600 mt-0.5">
-                        Catatan Pantauan
-                      </p>
-                    </div>
-                  </div>
-
-                  <p className="text-xs text-slate-700">
-                    Guru BK Pendamping:{" "}
-                    <strong className="text-slate-900">{counselorName}</strong>
-                  </p>
                 </div>
-
-                <div className="flex items-center gap-2 rounded-xl bg-white/90 border border-slate-200/80 px-3.5 py-2.5 text-[11px] text-slate-600">
-                  <Lock className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                  <span>
-                    Catatan konseling pribadi Anda dijaga aman dan bersifat rahasia sesuai kode etik BK.
+              ) : (
+                <div className="rounded-xl border border-slate-200/90 bg-slate-50/80 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                  <div className="flex items-center gap-2">
+                    <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span className="font-semibold text-slate-800">
+                      Tidak ada izin dispensasi aktif saat ini.
+                    </span>
+                    <span className="hidden sm:inline text-slate-500">
+                      Surat izin resmi dari Guru BK akan muncul di sini saat diterbitkan.
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-medium text-teal-700">
+                    Gunakan formulir di bawah untuk mengajukan jadwal bimbingan
                   </span>
                 </div>
-              </div>
+              )}
             </div>
 
             {/* 3. FORMULIR PERMOHONAN MANDIRI + RIWAYAT SESI & DISPENSASI */}
@@ -446,9 +415,9 @@ export function StudentCounselingView() {
 
               {/* Kanan (7 cols): Riwayat Sesi & Arsip Surat Dispensasi */}
               <div className="lg:col-span-7 space-y-5">
-                {/* Riwayat Sesi & Pembinaan */}
+                {/* Riwayat Sesi & Pembinaan (Daftar Datar Berpemisah Garis Tipis) */}
                 <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
-                  <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
+                  <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
                     <div>
                       <h3 className="text-sm font-bold flex items-center gap-2 text-slate-900">
                         <HeartHandshake className="w-4 h-4 text-teal-600" />
@@ -458,75 +427,74 @@ export function StudentCounselingView() {
                         Daftar sesi bimbingan umum yang pernah diikuti bersama Guru BK
                       </p>
                     </div>
-                    <span className="text-[11px] font-mono text-slate-500">
+                    <span className="text-xs font-mono font-medium text-slate-500 shrink-0">
                       {sessionList.length} sesi
                     </span>
                   </div>
-                  <div className="p-4 sm:p-5">
-                    {sessionList.length === 0 ? (
-                      <div className="py-8 text-center text-xs text-slate-500">
-                        <HelpCircle className="w-8 h-8 mx-auto mb-2 opacity-40 text-teal-600" />
-                        Belum ada riwayat sesi bimbingan yang tercatat.
-                      </div>
-                    ) : (
-                      <div className="space-y-2.5">
-                        {sessionList.map((item) => (
-                          <div
-                            key={item.id}
-                            className="p-3.5 rounded-xl border border-slate-200/80 bg-white text-xs space-y-1.5 transition-all duration-150 hover:bg-teal-50/40 hover:border-teal-200/90 hover:shadow-2xs"
-                          >
-                            <div className="flex flex-wrap justify-between items-center gap-2">
-                              <span className="font-bold text-slate-900">
-                                {item.kategori}
+                  {sessionList.length === 0 ? (
+                    <div className="px-5 py-10 text-center text-xs text-slate-500">
+                      <HelpCircle className="w-8 h-8 mx-auto mb-2 opacity-40 text-teal-600" />
+                      Belum ada riwayat sesi bimbingan yang tercatat.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-100">
+                      {sessionList.map((item) => (
+                        <div
+                          key={item.id}
+                          className="px-5 py-4 space-y-1.5 transition-colors hover:bg-teal-50/35"
+                        >
+                          <div className="flex flex-wrap justify-between items-center gap-2">
+                            <span className="text-[13px] sm:text-sm font-bold text-slate-900">
+                              {item.kategori}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-teal-50 text-teal-800 border border-teal-200">
+                                Umum
                               </span>
-                              <div className="flex items-center gap-1.5">
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-50 text-teal-800 border border-teal-200">
-                                  Umum
-                                </span>
-                                <Badge
-                                  variant="outline"
-                                  className={cn(
-                                    "text-[10px] font-semibold",
-                                    item.statusKasus === "Selesai"
-                                      ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                                      : item.statusKasus === "Rujukan Kasus"
-                                      ? "bg-purple-50 text-purple-800 border-purple-200"
-                                      : "bg-amber-50 text-amber-800 border-amber-200"
-                                  )}
-                                >
-                                  {item.statusKasus}
-                                </Badge>
-                              </div>
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  "text-[11px] font-semibold",
+                                  item.statusKasus === "Selesai"
+                                    ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                                    : item.statusKasus === "Rujukan Kasus"
+                                    ? "bg-purple-50 text-purple-800 border-purple-200"
+                                    : "bg-amber-50 text-amber-800 border-amber-200"
+                                )}
+                              >
+                                {item.statusKasus}
+                              </Badge>
                             </div>
-                            <p className="text-slate-500 text-[11px] font-mono">
-                              {formatTanggalIndonesia(item.tanggal)} |{" "}
-                              {formatRentangWaktu(item.waktuMulai, item.waktuSelesai)} |{" "}
-                              {item.counselorName}
-                            </p>
-                            <p className="text-slate-800 line-clamp-2">
-                              {item.pokokMasalah}
-                            </p>
-                            {item.hasilKonseling && (
-                              <p className="text-slate-700 text-[11.5px]">
-                                Hasil: {item.hasilKonseling}
-                              </p>
-                            )}
-                            {item.tindakLanjut && (
-                              <p className="text-slate-500 italic text-[11px]">
-                                Tindak lanjut: {item.tindakLanjut}
-                              </p>
-                            )}
                           </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                          <p className="text-xs text-slate-600">
+                            {formatTanggalIndonesia(item.tanggal)} |{" "}
+                            {formatRentangWaktu(item.waktuMulai, item.waktuSelesai)} |{" "}
+                            <span className="font-medium text-slate-700">{item.counselorName}</span>
+                          </p>
+                          <p className="text-[13px] sm:text-sm text-slate-800 leading-relaxed">
+                            {item.pokokMasalah}
+                          </p>
+                          {item.hasilKonseling && (
+                            <p className="text-[13px] text-slate-700 leading-relaxed">
+                              <span className="font-semibold text-slate-800">Hasil:</span>{" "}
+                              {item.hasilKonseling}
+                            </p>
+                          )}
+                          {item.tindakLanjut && (
+                            <p className="text-xs text-slate-600 italic">
+                              Tindak lanjut: {item.tindakLanjut}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
-                {/* Daftar Catatan Pantauan Karakter dari Guru BK */}
+                {/* Daftar Catatan Pantauan Karakter dari Guru BK (Daftar Datar Berpemisah Garis Tipis) */}
                 {monitoringList.length > 0 && (
                   <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
-                    <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
+                    <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
                       <div>
                         <h3 className="text-sm font-bold flex items-center gap-2 text-slate-900">
                           <UserCheck className="w-4 h-4 text-teal-600" />
@@ -536,34 +504,34 @@ export function StudentCounselingView() {
                           Catatan perkembangan dan rekomendasi pembinaan dari Guru BK
                         </p>
                       </div>
-                      <span className="text-[11px] font-mono text-slate-500">
+                      <span className="text-xs font-mono font-medium text-slate-500 shrink-0">
                         {monitoringList.length} catatan
                       </span>
                     </div>
-                    <div className="p-4 sm:p-5 space-y-2.5">
+                    <div className="divide-y divide-slate-100">
                       {monitoringList.map((log) => (
                         <div
                           key={log.id}
-                          className="p-3.5 rounded-xl border border-slate-200/80 bg-white text-xs space-y-1.5 transition-all duration-150 hover:bg-teal-50/40 hover:border-teal-200/90 hover:shadow-2xs"
+                          className="px-5 py-4 space-y-1.5 transition-colors hover:bg-teal-50/35"
                         >
                           <div className="flex flex-wrap justify-between items-center gap-2">
-                            <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-50 text-teal-800 border border-teal-200">
+                            <span className="inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-teal-50 text-teal-800 border border-teal-200">
                               {log.aspekPengamatan}
                             </span>
-                            <span className="text-[11px] font-mono text-slate-500">
+                            <span className="text-xs text-slate-600">
                               {formatTanggalIndonesia(log.tanggal)}
                             </span>
                           </div>
-                          <p className="text-slate-800 leading-relaxed">
+                          <p className="text-[13px] sm:text-sm text-slate-800 leading-relaxed">
                             {log.catatanPerkembangan}
                           </p>
                           {log.rekomendasi && (
-                            <p className="text-slate-500 italic text-[11px]">
+                            <p className="text-xs text-slate-600 italic">
                               Rekomendasi: {log.rekomendasi}
                             </p>
                           )}
-                          <p className="text-[10.5px] text-slate-400">
-                            Pengamat: {log.recorderName || log.recordedBy}
+                          <p className="text-xs text-slate-500">
+                            Pengamat: <span className="font-medium text-slate-700">{log.recorderName || log.recordedBy}</span>
                           </p>
                         </div>
                       ))}
@@ -571,33 +539,33 @@ export function StudentCounselingView() {
                   </div>
                 )}
 
-                {/* Daftar Semua Surat Dispensasi Siswa (bila lebih dari 1 atau arsip) */}
+                {/* Daftar Semua Surat Dispensasi Siswa (Daftar Datar Berpemisah Garis Tipis) */}
                 {allDispensations.length > 0 && (
                   <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
-                    <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
+                    <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
                       <h3 className="text-sm font-bold flex items-center gap-2 text-slate-900">
                         <FileText className="w-4 h-4 text-teal-600" />
                         Arsip Surat Dispensasi Anda
                       </h3>
-                      <span className="text-[11px] font-mono text-slate-500">
+                      <span className="text-xs font-mono font-medium text-slate-500 shrink-0">
                         {allDispensations.length} surat
                       </span>
                     </div>
-                    <div className="p-4 sm:p-5 space-y-2.5">
+                    <div className="divide-y divide-slate-100">
                       {allDispensations.map((disp) => (
                         <div
                           key={disp.id}
-                          className="p-3.5 rounded-xl border border-slate-200/80 bg-white flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 transition-all duration-150 hover:bg-teal-50/40 hover:border-teal-200/90 hover:shadow-2xs"
+                          className="px-5 py-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 transition-colors hover:bg-teal-50/35"
                         >
-                          <div className="space-y-1 text-xs">
+                          <div className="space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono font-bold text-teal-900">
+                              <span className="font-mono text-xs font-bold text-teal-900">
                                 {disp.nomorSurat}
                               </span>
                               <Badge
                                 variant="outline"
                                 className={cn(
-                                  "text-[10px] font-semibold",
+                                  "text-[11px] font-semibold",
                                   disp.statusDispensasi === "Aktif"
                                     ? "bg-amber-50 text-amber-800 border-amber-200"
                                     : disp.statusDispensasi === "Selesai"
@@ -608,10 +576,10 @@ export function StudentCounselingView() {
                                 {disp.statusDispensasi}
                               </Badge>
                             </div>
-                            <p className="font-semibold text-slate-900">
+                            <p className="text-[13px] sm:text-sm font-semibold text-slate-900">
                               {disp.keperluan}
                             </p>
-                            <p className="text-slate-500 text-[11px]">
+                            <p className="text-xs text-slate-600">
                               {formatTanggalIndonesia(disp.tanggal)} |{" "}
                               {formatRentangWaktu(disp.jamMulai, disp.jamSelesai)}
                             </p>

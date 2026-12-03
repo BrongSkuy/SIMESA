@@ -192,6 +192,7 @@ export default function GuruDashboard() {
         )}
       </PageHeader>
 
+      <div className="max-w-7xl mx-auto space-y-6">
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-rose-800">
           <div className="flex items-center gap-2">
@@ -492,6 +493,7 @@ export default function GuruDashboard() {
             </div>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

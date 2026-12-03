@@ -1323,7 +1323,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
       </section>
 
       {/* 2. BUKU SAKU TERBUKA 2 HALAMAN (OVERLAP KE TEPI BAWAH HEADER NAVY) */}
-      <div className="relative z-20 max-w-7xl mx-auto px-0 sm:px-2 lg:px-4 -mt-10 sm:-mt-11">
+      <div className="relative z-20 max-w-7xl mx-auto -mt-10 sm:-mt-11">
         {/* Tab Pembatas Binder Rata Kiri (1 Baris Scroll Horizontal di Mobile) */}
         <div
           role="tablist"
@@ -2056,14 +2056,15 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                                 {v.status}
                               </span>
                             </TableCell>
-                            <TableCell className="text-right pr-4 space-x-1 whitespace-nowrap">
+                            <TableCell className="text-right pr-4 whitespace-nowrap">
+                              <div className="inline-flex items-center justify-end gap-1.5">
                               {v.status === "Selesai Dibina" ? (
                                 <Button
                                   size="sm"
-                                  variant="ghost"
+                                  variant="outline"
                                   disabled={busyViolationId === v.id}
                                   onClick={() => handleUpdateViolationStatus(v.id, "Tercatat")}
-                                  className="h-7 px-2 text-xs text-amber-700 hover:bg-amber-50 hover:text-amber-800 transition-colors cursor-pointer"
+                                  className="h-7.5 px-2.5 text-xs bg-amber-50/70 border-amber-200 text-amber-800 hover:bg-amber-100 hover:border-amber-300 transition-colors cursor-pointer"
                                   title="Aktifkan kembali catatan ke akumulasi poin"
                                 >
                                   <Clock className="w-3.5 h-3.5 mr-1" />
@@ -2072,10 +2073,10 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                               ) : (
                                 <Button
                                   size="sm"
-                                  variant="ghost"
+                                  variant="outline"
                                   disabled={busyViolationId === v.id}
                                   onClick={() => handleUpdateViolationStatus(v.id, "Selesai Dibina")}
-                                  className="h-7 px-2 text-xs text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700 transition-colors cursor-pointer"
+                                  className="h-7.5 px-2.5 text-xs bg-emerald-50/70 border-emerald-200 text-emerald-700 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 transition-colors cursor-pointer"
                                   title="Tandai Selesai Dibina dan kurangi poin aktif"
                                 >
                                   <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
@@ -2084,14 +2085,15 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                               )}
                               <Button
                                 size="sm"
-                                variant="ghost"
+                                variant="outline"
                                 disabled={busyViolationId === v.id}
                                 onClick={() => handleDeleteViolation(v.id)}
-                                className="h-7 px-2 text-xs text-red-600 hover:bg-rose-50 hover:text-rose-700 transition-colors cursor-pointer"
+                                className="h-7.5 px-2 text-xs bg-rose-50/70 border-rose-200 text-rose-600 hover:bg-rose-600 hover:text-white hover:border-rose-600 transition-colors cursor-pointer"
                                 title="Hapus Catatan"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </Button>
+                              </div>
                             </TableCell>
                           </TableRow>
                         ))

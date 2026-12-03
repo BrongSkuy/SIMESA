@@ -690,7 +690,7 @@ export function CounselingManagementView() {
       </section>
 
       {/* 2. RUANG KONSELING TERBUKA (TAB RATA KIRI + WADAH SAGE-PUTIH BERSIH) */}
-      <div className="relative z-20 max-w-7xl mx-auto px-0 sm:px-2 lg:px-4 -mt-10 sm:-mt-11">
+      <div className="relative z-20 max-w-7xl mx-auto -mt-10 sm:-mt-11">
         {/* Tab Rata Kiri 1 Baris Scroll Horizontal di Mobile */}
         <div
           role="tablist"

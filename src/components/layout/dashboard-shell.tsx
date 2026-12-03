@@ -193,6 +193,7 @@ export function DashboardShell({ children, role }: DashboardShellProps) {
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetContent
               side="left"
+              closeButtonClassName="text-white hover:text-white hover:bg-white/15 focus-visible:ring-white/30"
               className="h-dvh max-h-dvh w-[290px] max-w-[85vw] gap-0 overflow-hidden p-0 bg-[#0F172A] border-slate-800 text-white"
             >
               <SheetTitle className="sr-only">Menu Navigasi SIMESA SMK Penerbangan Dirgantara</SheetTitle>
@@ -263,7 +264,7 @@ export function DashboardShell({ children, role }: DashboardShellProps) {
             </div>
 
             {/* Institutional SIMESA Footer */}
-            <footer className="pt-4 pb-2 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between text-center sm:text-left text-xs text-slate-500 gap-2">
+            <footer className="max-w-7xl mx-auto w-full pt-4 pb-2 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between text-center sm:text-left text-xs text-slate-500 gap-2">
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-0.5">
                 <span className="font-semibold text-slate-700">SIMESA</span>
                 <span className="text-slate-300">|</span>

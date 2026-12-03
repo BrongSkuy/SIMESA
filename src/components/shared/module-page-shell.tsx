@@ -112,7 +112,6 @@ const STAT_VALUE_TONE: Record<NonNullable<ModuleStatItem["tone"]>, string> = {
 export function ModulePageShell({
   title,
   description,
-  eyebrow,
   icon: Icon,
   theme = "navy",
   actions,
@@ -133,11 +132,17 @@ export function ModulePageShell({
   const hasTabs = Boolean(tabs && tabs.length > 0 && onTabChange);
 
   const statColsClass =
-    !stats || stats.length <= 2
-      ? "grid-cols-2 max-w-md"
-      : stats.length === 3
-        ? "grid-cols-1 sm:grid-cols-3 max-w-2xl"
-        : "grid-cols-2 sm:grid-cols-4 max-w-3xl";
+    !stats || stats.length <= 1
+      ? "grid-cols-1"
+      : stats.length === 2
+        ? "grid-cols-2"
+        : stats.length === 3
+          ? "grid-cols-1 sm:grid-cols-3"
+          : stats.length === 4
+            ? "grid-cols-2 sm:grid-cols-4"
+            : stats.length === 5
+              ? "grid-cols-2 sm:grid-cols-5"
+              : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6";
 
   const handleSelectTab = (key: string) => {
     if (!onTabChange) return;
@@ -211,16 +216,6 @@ export function ModulePageShell({
                   {Icon && <Icon className={cn("w-5 h-5 sm:w-6 sm:h-6 shrink-0", t.icon)} />}
                   <span>{title}</span>
                 </h1>
-                {eyebrow && (
-                  <span
-                    className={cn(
-                      "hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border",
-                      t.eyebrow
-                    )}
-                  >
-                    {eyebrow}
-                  </span>
-                )}
               </div>
               {description && (
                 <p
@@ -235,17 +230,17 @@ export function ModulePageShell({
             </div>
 
             {actions && (
-              <div className="flex flex-wrap items-center gap-2 shrink-0 [&_button[data-variant=outline]]:bg-white/[0.08] [&_button[data-variant=outline]]:border-white/20 [&_button[data-variant=outline]]:text-white [&_button[data-variant=outline]:hover]:bg-white/15 [&_button[data-variant=outline]:hover]:text-white [&_button[data-variant=outline]_svg]:text-slate-200">
+              <div className="flex flex-wrap items-center gap-2 shrink-0 [&_button[data-variant=outline]]:!bg-white/[0.10] [&_button[data-variant=outline]]:!border-white/25 [&_button[data-variant=outline]]:!text-white [&_button[data-variant=outline]:hover]:!bg-white/20 [&_button[data-variant=outline]:hover]:!border-white/40 [&_button[data-variant=outline]:hover]:!text-white [&_button[data-variant=outline]_svg]:text-slate-100 [&_button[data-variant=ghost]]:!text-slate-200 [&_button[data-variant=ghost]:hover]:!bg-white/12 [&_button[data-variant=ghost]:hover]:!text-white">
                 {actions}
               </div>
             )}
           </div>
 
-          {/* 1 Strip KPI Kaca Ramping */}
+          {/* 1 Strip KPI Kaca Ramping (Lebar Penuh, Seragam di Semua Halaman) */}
           {stats && stats.length > 0 && (
             <div
               className={cn(
-                "rounded-xl overflow-hidden bg-white/[0.08] backdrop-blur-md border border-white/15 grid divide-y sm:divide-y-0 sm:divide-x divide-white/12 shadow-xs",
+                "w-full rounded-xl overflow-hidden bg-white/[0.08] backdrop-blur-md border border-white/15 grid divide-y sm:divide-y-0 sm:divide-x divide-white/12 shadow-xs",
                 statColsClass
               )}
             >
@@ -332,7 +327,7 @@ export function ModulePageShell({
       </section>
 
       {/* 2. OVERLAPPING WHITE SHEET + OPTIONAL FOLDER TABS (RATA KIRI SESUAI LAW OF PROXIMITY) */}
-      <div className="relative z-20 max-w-7xl mx-auto px-0 sm:px-2 lg:px-4 -mt-10 sm:-mt-11 print:mt-0 print:px-0 print:max-w-none">
+      <div className="relative z-20 max-w-7xl mx-auto -mt-10 sm:-mt-11 print:mt-0 print:px-0 print:max-w-none">
         {hasTabs && tabs && (
           <div
             role="tablist"

@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Image from "next/image";
 import {
   Table,
   TableHeader,
@@ -13,8 +12,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import {
   ShieldCheck,
-  ShieldAlert,
-  Award,
   Clock,
   CheckCircle2,
   Loader2,
@@ -74,7 +71,6 @@ interface StudentProfileData {
 export function StudentViolationView() {
   const [profile, setProfile] = useState<StudentProfileData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [headerBgLoaded, setHeaderBgLoaded] = useState(true);
 
   useEffect(() => {
     async function fetchMyDiscipline() {
@@ -112,37 +108,23 @@ export function StudentViolationView() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header Banner Bertema Deep Navy */}
-      <section className="relative overflow-hidden -mt-6 -mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 pt-7 pb-8 bg-gradient-to-b from-[#091424] via-[#0d1e38] to-[#0a1526] border-b border-white/10 text-white shadow-xs">
-        {headerBgLoaded && (
-          <Image
-            src="/bg-buku-poin.jpg"
-            alt=""
-            fill
-            sizes="100vw"
-            unoptimized
-            priority
-            className="object-cover object-center opacity-20 mix-blend-luminosity filter contrast-125 brightness-95 pointer-events-none select-none"
-            onError={() => setHeaderBgLoaded(false)}
-          />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-b from-[#091424]/75 via-[#0d1e38]/75 to-[#0a1526]/92 pointer-events-none" />
-
-        <div className="relative z-10 max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1.5">
-            <h1 className="text-2xl sm:text-[26px] font-extrabold tracking-tight text-white flex items-center gap-2.5">
-              <BookOpen className="w-5 h-5 sm:w-6 sm:h-6 text-amber-300 shrink-0" />
-              <span>Buku Saku Kedisiplinan Siswa</span>
-            </h1>
-            <p className="text-xs sm:text-sm text-blue-200/80 max-w-xl">
-              Pantauan akumulasi poin tata tertib dan riwayat pembinaan karakter.
-            </p>
-          </div>
+    <div className="max-w-7xl mx-auto space-y-6 pb-8">
+      {/* Header Judul Terang dan Bersih agar Kartu Buku Saku Gelap Menonjol Alami */}
+      <header className="pt-1 pb-4 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="text-2xl sm:text-[26px] font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
+            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 border border-amber-200/80 text-amber-600 shrink-0">
+              <BookOpen className="w-5 h-5" />
+            </span>
+            <span>Buku Saku Kedisiplinan Siswa</span>
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-600 max-w-2xl">
+            Pantauan akumulasi poin tata tertib aktif dan riwayat pembinaan karakter Anda.
+          </p>
         </div>
-      </section>
+      </header>
 
-      <div className="max-w-7xl mx-auto space-y-6">
+      <div className="space-y-6">
         {loading ? (
           <div className="py-20 text-center text-xs text-slate-500">
             <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#1F4E78]" />
@@ -164,14 +146,6 @@ export function StudentViolationView() {
               <div className="p-5 sm:p-6 pl-7 sm:pl-8 space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1">
-                    <div className="flex items-center gap-2 text-[11px] uppercase tracking-wider font-semibold text-amber-300/90">
-                      {totalPoints === 0 ? (
-                        <Award className="w-3.5 h-3.5 text-emerald-300" />
-                      ) : (
-                        <ShieldAlert className="w-3.5 h-3.5 text-amber-300" />
-                      )}
-                      <span>Kartu Buku Saku Poin</span>
-                    </div>
                     <h2 className="text-lg sm:text-xl font-bold text-white">
                       {profile.student.namaLengkap}
                     </h2>
@@ -183,7 +157,7 @@ export function StudentViolationView() {
                   <div className="flex items-center gap-4 sm:text-right">
                     <div>
                       <p className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
-                        Akumulasi Poin
+                        Akumulasi Poin Aktif
                       </p>
                       <p className="text-3xl font-extrabold font-mono tabular-nums text-white leading-none mt-1">
                         {totalPoints}{" "}
@@ -218,17 +192,24 @@ export function StudentViolationView() {
                 <div className="space-y-2 pt-1">
                   <div className="flex items-center justify-between text-[11px] text-slate-300">
                     <span>Skala Kedisiplinan</span>
-                    <span className="text-slate-400">
+                    <span className="text-slate-300/90">
                       {profile.tier.actionRequired}
                     </span>
                   </div>
-                  <div className="relative h-2.5 w-full rounded-full bg-white/10 overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${getMeterBarColor(
-                        totalPoints
-                      )}`}
-                      style={{ width: `${totalPoints === 0 ? 4 : progressPct}%` }}
-                    />
+                  <div className="relative h-2.5 w-full rounded-full bg-white/12">
+                    {totalPoints > 0 ? (
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${getMeterBarColor(
+                          totalPoints
+                        )}`}
+                        style={{ width: `${Math.max(2, progressPct)}%` }}
+                      />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-0 top-1/2 -translate-y-1/2 h-3 w-3 rounded-full bg-emerald-400 ring-2 ring-[#0c1527]"
+                      />
+                    )}
                     <div
                       className="absolute inset-y-0 w-px bg-white/35"
                       style={{ left: `${pembinaanTickPct}%` }}
@@ -344,14 +325,17 @@ export function StudentViolationView() {
                               {v.kategori}
                             </Badge>
                           </TableCell>
-                          <TableCell
-                            className={`text-center font-bold font-mono text-xs ${
-                              v.status === "Selesai Dibina"
-                                ? "text-slate-400 line-through"
-                                : "text-red-600"
-                            }`}
-                          >
-                            +{v.poin}
+                          <TableCell className="text-center font-bold font-mono text-xs">
+                            {v.status === "Selesai Dibina" ? (
+                              <div className="inline-flex flex-col items-center leading-tight">
+                                <span className="text-slate-400 line-through">+{v.poin}</span>
+                                <span className="text-[10px] font-sans font-medium text-emerald-600 mt-0.5">
+                                  Tidak dihitung
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="text-red-600">+{v.poin}</span>
+                            )}
                           </TableCell>
                           <TableCell className="text-xs">
                             <span
