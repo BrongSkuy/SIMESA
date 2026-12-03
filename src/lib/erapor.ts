@@ -86,6 +86,7 @@ export interface ClassReportSummaryItem {
   studentId: string;
   nis: string;
   namaLengkap: string;
+  kelas?: string;
   jenisKelamin: "L" | "P";
   rataRata: number | null;
   totalNilai: number;
@@ -699,6 +700,7 @@ export async function getClassReportSummary(
       studentId: s.id,
       nis: s.nis,
       namaLengkap: s.namaLengkap,
+      kelas: s.kelas,
       jenisKelamin: s.jenisKelamin,
       rataRata,
       totalNilai: Number(totalScoreSum.toFixed(2)),
@@ -714,6 +716,226 @@ export async function getClassReportSummary(
   return {
     kelas,
     waliKelas: kelasRow?.waliKelas || "Wali Kelas",
+    periode: activePeriode,
+    defaultKkm,
+    students: resultStudents,
+  };
+}
+
+/**
+ * Mengambil ringkasan data E-Rapor gabungan untuk banyak / seluruh kelas secara batch.
+ */
+export async function getMultiClassReportSummary(
+  targetClasses: string[],
+  targetPeriode?: string
+): Promise<{
+  kelas: string;
+  waliKelas: string;
+  periode: string;
+  defaultKkm: number;
+  students: ClassReportSummaryItem[];
+}> {
+  let activePeriode = targetPeriode;
+  if (!activePeriode) {
+    const [activeYear] = await db
+      .select()
+      .from(academicYears)
+      .where(eq(academicYears.isActive, true));
+    activePeriode = activeYear
+      ? `${activeYear.tahunAjaran}-${activeYear.semester}`
+      : DEFAULT_PERIODE;
+  }
+
+  const curriculumRows = await db.select().from(curriculumTargets).all();
+  const defaultKkmRow = curriculumRows.find(
+    (c) => c.mapel === DEFAULT_KKM_KEY
+  );
+  const defaultKkm = defaultKkmRow ? defaultKkmRow.kkm : DEFAULT_KKM_FALLBACK;
+  const kkmByMapel = new Map<string, number>();
+  curriculumRows.forEach((c) => {
+    if (c.mapel === DEFAULT_KKM_KEY) return;
+    kkmByMapel.set(c.mapel.trim().toLowerCase(), c.kkm);
+  });
+
+  if (targetClasses.length === 0) {
+    return {
+      kelas: "ALL",
+      waliKelas: "Semua Wali Kelas",
+      periode: activePeriode,
+      defaultKkm,
+      students: [],
+    };
+  }
+
+  const [activeStudents, allSubjects, allNotes, allScores, allAttendance] =
+    await Promise.all([
+      db
+        .select()
+        .from(students)
+        .where(
+          and(
+            inArray(students.kelas, targetClasses),
+            eq(students.status, "aktif")
+          )
+        )
+        .all(),
+      db.select().from(subjects).all(),
+      db
+        .select()
+        .from(studentReportNotes)
+        .where(eq(studentReportNotes.periode, activePeriode))
+        .all(),
+      db
+        .select()
+        .from(spkScores)
+        .where(eq(spkScores.periode, activePeriode))
+        .all(),
+      db
+        .select()
+        .from(attendance)
+        .where(eq(attendance.periode, activePeriode))
+        .all(),
+    ]);
+
+  // Hitung jumlah mapel unik per kelas
+  const totalMapelByKelas = new Map<string, number>();
+  for (const kelasName of targetClasses) {
+    const seen = new Set<string>();
+    allSubjects.forEach((s) => {
+      const assigned = (s.kelasDiampu || "")
+        .split(",")
+        .map((k) => k.trim())
+        .filter(Boolean);
+      if (assigned.includes(kelasName) || assigned.length === 0) {
+        seen.add(s.namaMapel.trim().toLowerCase());
+      }
+    });
+    totalMapelByKelas.set(kelasName, seen.size);
+  }
+
+  const noteByStudent = new Map<string, typeof allNotes[0]>();
+  allNotes.forEach((n) => noteByStudent.set(n.studentId, n));
+
+  const scoresByStudent = new Map<string, Array<typeof allScores[0]>>();
+  allScores.forEach((sc) => {
+    if (sc.mapel && sc.mapel !== "Umum") {
+      let list = scoresByStudent.get(sc.studentId);
+      if (!list) {
+        list = [];
+        scoresByStudent.set(sc.studentId, list);
+      }
+      list.push(sc);
+    }
+  });
+
+  const attByStudent = new Map<string, Array<typeof allAttendance[0]>>();
+  allAttendance.forEach((att) => {
+    let list = attByStudent.get(att.studentId);
+    if (!list) {
+      list = [];
+      attByStudent.set(att.studentId, list);
+    }
+    list.push(att);
+  });
+
+  const resultStudents: ClassReportSummaryItem[] = activeStudents.map((s) => {
+    const studentScores = scoresByStudent.get(s.id) || [];
+    const note = noteByStudent.get(s.id);
+    const studentAtt = attByStudent.get(s.id) || [];
+    const totalMapel = totalMapelByKelas.get(s.kelas) ?? 0;
+
+    const mapelScoreMap = new Map<string, number>();
+    studentScores.forEach((sc) => {
+      if (!sc.mapel || sc.mapel === "Umum") return;
+      const lowerMapel = sc.mapel.trim().toLowerCase();
+
+      let finalVal: number | null = null;
+      if (sc.details) {
+        try {
+          const det = JSON.parse(sc.details);
+          const vals = Object.values(det).map(Number).filter(Number.isFinite);
+          if (vals.length > 0) {
+            finalVal = vals.reduce((a, b) => a + b, 0) / vals.length;
+          }
+        } catch {
+          finalVal = sc.nilai;
+        }
+      } else if (Number.isFinite(sc.nilai)) {
+        finalVal = sc.nilai;
+      }
+
+      if (finalVal !== null && Number.isFinite(finalVal)) {
+        const roundedVal = Number(finalVal.toFixed(2));
+        const isAcademic =
+          sc.details &&
+          (sc.details.includes("Tugas") ||
+            sc.details.includes("UTS") ||
+            sc.details.includes("UAS") ||
+            sc.details.includes("Praktek"));
+        if (!mapelScoreMap.has(lowerMapel) || isAcademic) {
+          mapelScoreMap.set(lowerMapel, roundedVal);
+        }
+      }
+    });
+
+    let totalScoreSum = 0;
+    let belowKkmCount = 0;
+    mapelScoreMap.forEach((val, lowerMapel) => {
+      totalScoreSum += val;
+      const mapelKkm = kkmByMapel.get(lowerMapel) ?? defaultKkm;
+      if (val < mapelKkm) {
+        belowKkmCount++;
+      }
+    });
+
+    const scoredSubjectCount = mapelScoreMap.size;
+    const rataRata =
+      scoredSubjectCount > 0
+        ? Number((totalScoreSum / scoredSubjectCount).toFixed(2))
+        : null;
+
+    let statusKetuntasan: "Semua Tuntas" | "Perlu Perbaikan" | "Belum Lengkap" =
+      "Semua Tuntas";
+    if (scoredSubjectCount === 0) {
+      statusKetuntasan = "Belum Lengkap";
+    } else if (belowKkmCount > 0) {
+      statusKetuntasan = "Perlu Perbaikan";
+    }
+
+    let sakit = 0;
+    let izin = 0;
+    let alfa = 0;
+    let hadir = 0;
+    studentAtt.forEach((a) => {
+      if (a.status === "Sakit") sakit++;
+      else if (a.status === "Izin") izin++;
+      else if (a.status === "Alfa") alfa++;
+      else if (a.status === "Hadir") hadir++;
+    });
+
+    return {
+      studentId: s.id,
+      nis: s.nis,
+      namaLengkap: s.namaLengkap,
+      kelas: s.kelas,
+      jenisKelamin: s.jenisKelamin,
+      rataRata,
+      totalNilai: Number(totalScoreSum.toFixed(2)),
+      jumlahMapelTerisi: scoredSubjectCount,
+      totalMapel,
+      statusKetuntasan,
+      statusRapor:
+        (note?.statusRapor as "Draf" | "Disahkan" | "Diterbitkan") || "Draf",
+      hasCatatan: Boolean(
+        note?.catatanWaliKelas && note.catatanWaliKelas.trim().length > 0
+      ),
+      presensi: { sakit, izin, alfa, hadir },
+    };
+  });
+
+  return {
+    kelas: "ALL",
+    waliKelas: `Seluruh Kelas (${targetClasses.length} Kelas)`,
     periode: activePeriode,
     defaultKkm,
     students: resultStudents,

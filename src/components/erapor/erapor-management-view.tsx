@@ -183,6 +183,9 @@ export function EraporManagementView({
 
   const activeDefaultKkm = summaryData?.defaultKkm ?? DEFAULT_KKM_FALLBACK;
   const canEditAndPublish = eraporAccess?.canEditAndPublish ?? false;
+  const isAllClassesMode = selectedKelas === "ALL";
+  const canViewAllClassesTab =
+    eraporAccess?.scope === "all" && kelasList.length > 1;
 
   // 1. Muat hak akses E-Rapor & daftar kelas yang boleh diakses saat mount
   useEffect(() => {
@@ -233,12 +236,18 @@ export function EraporManagementView({
 
         setKelasList(accessibleClasses);
         if (accessibleClasses.length > 0) {
-          const firstClass = accessibleClasses[0];
-          setSelectedTingkat(
-            normalizeTingkat(firstClass.tingkat, firstClass.namaKelas)
-          );
-          setSelectedKelas(firstClass.namaKelas);
-          setBulkSelectedClasses([firstClass.namaKelas]);
+          if (access.scope === "all" && accessibleClasses.length > 1) {
+            setSelectedTingkat("ALL");
+            setSelectedKelas("ALL");
+            setBulkSelectedClasses(accessibleClasses.map((c) => c.namaKelas));
+          } else {
+            const firstClass = accessibleClasses[0];
+            setSelectedTingkat(
+              normalizeTingkat(firstClass.tingkat, firstClass.namaKelas)
+            );
+            setSelectedKelas(firstClass.namaKelas);
+            setBulkSelectedClasses([firstClass.namaKelas]);
+          }
         } else {
           setSelectedTingkat("");
           setSelectedKelas("");
@@ -277,12 +286,17 @@ export function EraporManagementView({
   }, [kelasList]);
 
   const classesInSelectedTingkat = useMemo(() => {
+    if (selectedTingkat === "ALL") return kelasList;
     const found = tingkatGroups.find((g) => g.tingkat === selectedTingkat);
     return found ? found.classes : kelasList;
   }, [tingkatGroups, selectedTingkat, kelasList]);
 
   const handleSelectTingkat = (tingkat: string) => {
     setSelectedTingkat(tingkat);
+    if (tingkat === "ALL") {
+      setSelectedKelas("ALL");
+      return;
+    }
     const group = tingkatGroups.find((g) => g.tingkat === tingkat);
     if (group && group.classes.length > 0) {
       const alreadyInGroup = group.classes.some(
@@ -291,6 +305,18 @@ export function EraporManagementView({
       if (!alreadyInGroup) {
         setSelectedKelas(group.classes[0].namaKelas);
       }
+    }
+  };
+
+  const handleSelectKelasFromDropdown = (kelasName: string) => {
+    setSelectedKelas(kelasName);
+    if (kelasName === "ALL") {
+      setSelectedTingkat("ALL");
+      return;
+    }
+    const matched = kelasList.find((c) => c.namaKelas === kelasName);
+    if (matched) {
+      setSelectedTingkat(normalizeTingkat(matched.tingkat, matched.namaKelas));
     }
   };
 
@@ -415,7 +441,7 @@ export function EraporManagementView({
 
   // Handler Terbitkan / Tarik Status Rapor Satu Kelas
   const handlePublishClass = async (targetStatus: "Diterbitkan" | "Draf") => {
-    if (!selectedKelas) return;
+    if (!selectedKelas || selectedKelas === "ALL") return;
     setPublishingClass(true);
     try {
       const res = await fetch("/api/erapor/publish-class", {
@@ -462,8 +488,15 @@ export function EraporManagementView({
 
   // Handler Buka Modal Cetak Semua
   const openBulkPrintModal = () => {
-    setBulkScope("current");
-    setBulkSelectedClasses(selectedKelas ? [selectedKelas] : []);
+    const isAll = selectedKelas === "ALL";
+    setBulkScope(isAll ? "all" : "current");
+    setBulkSelectedClasses(
+      isAll
+        ? kelasList.map((c) => c.namaKelas)
+        : selectedKelas
+          ? [selectedKelas]
+          : []
+    );
     setBulkStatusRapor("all");
     setBulkKetuntasan("all");
     setBulkSortBy("nama_asc");
@@ -474,8 +507,8 @@ export function EraporManagementView({
   const handleExecuteBulkPrint = async () => {
     let kelasParam = "all";
     if (bulkScope === "current") {
-      if (!selectedKelas) {
-        toast.error("Pilih kelas terlebih dahulu");
+      if (!selectedKelas || selectedKelas === "ALL") {
+        toast.error("Pilih satu kelas spesifik terlebih dahulu");
         return;
       }
       kelasParam = selectedKelas;
@@ -661,28 +694,53 @@ export function EraporManagementView({
       icon={FileSpreadsheet}
       theme="emerald"
       tabsLabel="Pilih tingkat kelas E-Rapor"
-      tabs={tingkatGroups.map((g) => ({
-        key: g.tingkat,
-        label: g.tingkat === "Lainnya" ? "Lainnya" : `Tingkat ${g.tingkat}`,
-        badge: (
-          <span
-            className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold leading-none ${
-              selectedTingkat === g.tingkat
-                ? "bg-emerald-100 text-emerald-700"
-                : "bg-white/15 text-emerald-100"
-            }`}
-          >
-            {g.classes.length}
-          </span>
-        ),
-      }))}
+      tabs={[
+        ...(canViewAllClassesTab
+          ? [
+              {
+                key: "ALL",
+                label: "Semua Kelas",
+                badge: (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold leading-none ${
+                      selectedTingkat === "ALL"
+                        ? "bg-emerald-100 text-emerald-700"
+                        : "bg-white/15 text-emerald-100"
+                    }`}
+                  >
+                    {kelasList.length}
+                  </span>
+                ),
+              },
+            ]
+          : []),
+        ...tingkatGroups.map((g) => ({
+          key: g.tingkat,
+          label: g.tingkat === "Lainnya" ? "Lainnya" : `Tingkat ${g.tingkat}`,
+          badge: (
+            <span
+              className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold leading-none ${
+                selectedTingkat === g.tingkat
+                  ? "bg-emerald-100 text-emerald-700"
+                  : "bg-white/15 text-emerald-100"
+              }`}
+            >
+              {g.classes.length}
+            </span>
+          ),
+        })),
+      ]}
       activeTab={selectedTingkat}
       onTabChange={handleSelectTingkat}
       stats={[
         {
           label: "Total Siswa",
           value: stats.total,
-          sublabel: selectedKelas ? `Kelas ${selectedKelas}` : "Kelas terpilih",
+          sublabel: isAllClassesMode
+            ? `Seluruh ${kelasList.length} kelas`
+            : selectedKelas
+              ? `Kelas ${selectedKelas}`
+              : "Kelas terpilih",
           onClick: resetAllFilters,
           active: !hasActiveFilter,
         },
@@ -757,8 +815,21 @@ export function EraporManagementView({
           {canEditAndPublish ? (
             <button
               type="button"
-              onClick={() => setPublishModalOpen(true)}
+              onClick={() => {
+                if (isAllClassesMode) {
+                  toast.info(
+                    "Pilih salah satu kelas terlebih dahulu untuk menerbitkan rapor per kelas."
+                  );
+                  return;
+                }
+                setPublishModalOpen(true);
+              }}
               disabled={!selectedKelas || loadingSummary || stats.total === 0}
+              title={
+                isAllClassesMode
+                  ? "Pilih satu kelas spesifik untuk menerbitkan rapor per kelas"
+                  : "Terbitkan atau tarik status rapor kelas"
+              }
               className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/30 rounded-xl px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-all cursor-pointer disabled:opacity-50"
             >
               <Send className="w-3.5 h-3.5" />
@@ -814,7 +885,7 @@ export function EraporManagementView({
             <EraporNoteModal
               open={noteModalOpen}
               onOpenChange={setNoteModalOpen}
-              selectedKelas={selectedKelas}
+              selectedKelas={selectedStudentForNote?.kelas || selectedKelas}
               selectedStudent={selectedStudentForNote}
               noteForm={noteForm}
               onNoteFormChange={setNoteForm}
@@ -888,19 +959,32 @@ export function EraporManagementView({
                   <Select
                     value={selectedKelas}
                     onValueChange={(val) => {
-                      if (val) setSelectedKelas(val);
+                      if (val) handleSelectKelasFromDropdown(val);
                     }}
                   >
                     <SelectTrigger
                       aria-label="Pilih kelas E-Rapor"
-                      className="h-8 w-auto min-w-[136px] bg-emerald-50/80 border-emerald-200 text-emerald-900 font-semibold text-xs hover:bg-emerald-100/70 transition-colors cursor-pointer"
+                      className="h-8 w-auto min-w-[144px] bg-emerald-50/80 border-emerald-200 text-emerald-900 font-semibold text-xs hover:bg-emerald-100/70 transition-colors cursor-pointer"
                     >
                       <Building2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                       <SelectValue placeholder="Pilih Kelas">
-                        {(val) => (val ? `Kelas ${val}` : "Pilih Kelas")}
+                        {(val) =>
+                          val === "ALL"
+                            ? `Semua Kelas (${kelasList.length})`
+                            : val
+                              ? `Kelas ${val}`
+                              : "Pilih Kelas"
+                        }
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
+                      {canViewAllClassesTab && (
+                        <SelectItem value="ALL">
+                          <span className="font-semibold">
+                            Semua Kelas ({kelasList.length})
+                          </span>
+                        </SelectItem>
+                      )}
                       {classesInSelectedTingkat.map((c) => (
                         <SelectItem key={c.id} value={c.namaKelas}>
                           <span className="font-semibold">
@@ -918,9 +1002,16 @@ export function EraporManagementView({
 
                   {summaryData && (
                     <span className="inline-flex items-center gap-1.5 text-[11px] bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-slate-600">
-                      <span>Wali Kelas: <strong className="text-slate-900">{summaryData.waliKelas}</strong></span>
+                      <span>
+                        {isAllClassesMode ? "Cakupan: " : "Wali Kelas: "}
+                        <strong className="text-slate-900">
+                          {summaryData.waliKelas}
+                        </strong>
+                      </span>
                       <span className="text-slate-300">|</span>
-                      <strong className="text-emerald-700">{summaryData.periode.replace("-", " ")}</strong>
+                      <strong className="text-emerald-700">
+                        {summaryData.periode.replace("-", " ")}
+                      </strong>
                     </span>
                   )}
                 </div>
@@ -1129,6 +1220,11 @@ export function EraporManagementView({
                     <TableHead className="whitespace-nowrap w-28 text-xs">
                       NIS
                     </TableHead>
+                    {isAllClassesMode && (
+                      <TableHead className="text-center whitespace-nowrap w-24 text-xs">
+                        Kelas
+                      </TableHead>
+                    )}
                     <TableHead className="whitespace-nowrap min-w-[220px] text-xs">
                       Nama Siswa
                     </TableHead>
@@ -1169,6 +1265,13 @@ export function EraporManagementView({
                         <TableCell className="font-mono text-xs font-semibold text-slate-700 tabular-nums whitespace-nowrap">
                           {s.nis}
                         </TableCell>
+                        {isAllClassesMode && (
+                          <TableCell className="text-center whitespace-nowrap">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                              {s.kelas || "-"}
+                            </span>
+                          </TableCell>
+                        )}
                         <TableCell className="whitespace-nowrap">
                           <div className="flex items-center gap-2.5">
                             <div className="w-8 h-8 rounded-md bg-slate-100 text-slate-700 font-semibold flex items-center justify-center text-xs border border-slate-200 shrink-0 transition-colors">

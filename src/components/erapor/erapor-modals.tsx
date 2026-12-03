@@ -97,9 +97,10 @@ export function EraporBulkPrintModal({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <button
                 type="button"
+                disabled={!selectedKelas || selectedKelas === "ALL"}
                 onClick={() => onBulkScopeChange("current")}
                 className={cn(
-                  "p-2.5 rounded-xl border text-left transition-all cursor-pointer",
+                  "p-2.5 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed",
                   bulkScope === "current"
                     ? "bg-blue-50 border-blue-500 text-blue-900 font-semibold"
                     : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
@@ -107,7 +108,9 @@ export function EraporBulkPrintModal({
               >
                 <p className="text-xs font-semibold">Kelas Terpilih</p>
                 <p className="text-[11px] text-slate-500 mt-0.5">
-                  Hanya Kelas {selectedKelas || "-"}
+                  {selectedKelas && selectedKelas !== "ALL"
+                    ? `Hanya Kelas ${selectedKelas}`
+                    : "Pilih 1 kelas dulu"}
                 </p>
               </button>
 
