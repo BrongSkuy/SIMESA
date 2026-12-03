@@ -635,10 +635,10 @@ export function ActivityLogView() {
               selectedRole !== "all") && (
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 size="sm"
                 onClick={handleResetFilters}
-                className="h-10 px-3 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-xl"
+                className="h-10 px-3 text-xs bg-rose-50/70 border-rose-200 text-rose-700 hover:bg-rose-600 hover:text-white hover:border-rose-600 rounded-xl cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5 mr-1" />
                 Reset

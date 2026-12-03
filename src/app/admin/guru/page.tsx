@@ -5,6 +5,7 @@ import Image from "next/image";
 import { GraduationCap, Plus, Search, Filter, RotateCcw, Edit, Trash2, Loader2, Camera, ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
+import { useModuleAccess } from "@/components/layout/module-access-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { compressImage } from "@/lib/image-compress";
@@ -57,6 +58,8 @@ function getInitials(name: string): string {
 }
 
 export default function AdminGuruPage() {
+  const { access } = useModuleAccess();
+  const canEdit = access.canEditMasterData;
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterGender, setFilterGender] = useState("all");
@@ -309,6 +312,7 @@ export default function AdminGuruPage() {
       ]}
       sheetClassName="p-5 sm:p-6 space-y-5"
       actions={
+        canEdit ? (
         <>
           <Dialog
             open={dialogOpen}
@@ -319,7 +323,10 @@ export default function AdminGuruPage() {
           >
             <DialogTrigger
               render={
-                <Button size="sm">
+                <Button
+                  size="sm"
+                  className="bg-blue-600 hover:bg-blue-500 text-white border border-blue-400/25 shadow-xs"
+                >
                   <Plus className="h-3.5 w-3.5" />
                   Tambah Guru
                 </Button>
@@ -623,6 +630,11 @@ export default function AdminGuruPage() {
           </DialogContent>
         </Dialog>
         </>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 bg-white/[0.08] border border-white/15 rounded-xl px-3.5 py-2 text-xs font-medium text-blue-100/90 backdrop-blur-xs">
+            Mode Pemantauan
+          </span>
+        )
       }
     >
 
@@ -697,14 +709,14 @@ export default function AdminGuruPage() {
                 <TableHead>Nama Guru &amp; NIP</TableHead>
                 <TableHead>Jenis Kelamin</TableHead>
                 <TableHead>Status Kepegawaian</TableHead>
-                <TableHead className="text-right pr-5">Aksi</TableHead>
+                {canEdit && <TableHead className="text-right pr-5">Aksi</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {paginatedTeachers.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={5}
+                    colSpan={canEdit ? 5 : 4}
                     className="py-10 text-center text-xs text-slate-500"
                   >
                     Tidak ada data guru yang ditemukan.
@@ -774,6 +786,7 @@ export default function AdminGuruPage() {
                         {guru.status === "aktif" ? "Aktif" : "Nonaktif"}
                       </span>
                     </TableCell>
+                    {canEdit && (
                     <TableCell className="text-right pr-5">
                       <div className="flex items-center justify-end gap-1.5">
                         <button
@@ -794,6 +807,7 @@ export default function AdminGuruPage() {
                         </button>
                       </div>
                     </TableCell>
+                    )}
                   </TableRow>
                 ))
               )}
@@ -866,6 +880,7 @@ export default function AdminGuruPage() {
                 </div>
 
                 {/* Mobile Action Buttons */}
+                {canEdit && (
                 <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
                   <Button
                     variant="outline"
@@ -886,6 +901,7 @@ export default function AdminGuruPage() {
                     Hapus
                   </Button>
                 </div>
+                )}
               </div>
             ))
           )}

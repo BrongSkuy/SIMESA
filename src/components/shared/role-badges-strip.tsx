@@ -24,6 +24,7 @@ interface RoleBadgesStripProps {
   additionalRoles: AppRole[];
   additionalRoleDetails?: RoleAssignmentDetail[];
   homeroomClasses?: string[];
+  teachingSubjects?: string[];
   variant?: "light" | "dark";
   showDescriptions?: boolean;
   className?: string;
@@ -32,14 +33,36 @@ interface RoleBadgesStripProps {
 export function formatRoleAssignmentSuffix(
   role: AppRole,
   detail?: RoleAssignmentDetail,
-  homeroomClasses: string[] = []
+  homeroomClasses: string[] = [],
+  teachingSubjects: string[] = []
 ): string | null {
   if (role === "WALI_KELAS") {
-    const kelas = detail?.kelas || homeroomClasses.join(", ");
-    return kelas ? `Kelas ${kelas}` : null;
+    const fromDetail = (detail?.kelas || "")
+      .split(",")
+      .map((k) => k.trim())
+      .filter(Boolean);
+    const merged = Array.from(
+      new Set([
+        ...homeroomClasses.map((k) => k.trim()).filter(Boolean),
+        ...fromDetail,
+      ])
+    );
+    return merged.length > 0 ? `Kelas ${merged.join(", ")}` : null;
   }
   if (role === "PEMBINA_EKSKUL") {
-    return detail?.ekskul || null;
+    return detail?.ekskul?.trim() || null;
+  }
+  if (role === "GURU") {
+    const uniqueSubjects = Array.from(
+      new Set(
+        teachingSubjects
+          .map((s) => s.trim())
+          .filter((s) => Boolean(s) && s !== "Semua Mapel (Admin)")
+      )
+    );
+    if (uniqueSubjects.length === 0) return null;
+    if (uniqueSubjects.length <= 2) return uniqueSubjects.join(", ");
+    return `${uniqueSubjects.length} Mapel`;
   }
   return null;
 }
@@ -53,6 +76,7 @@ export function RoleBadgesStrip({
   additionalRoles,
   additionalRoleDetails = [],
   homeroomClasses = [],
+  teachingSubjects = [],
   variant = "light",
   showDescriptions = false,
   className,
@@ -77,8 +101,20 @@ export function RoleBadgesStrip({
   const primarySuffix = formatRoleAssignmentSuffix(
     primaryRole,
     undefined,
-    homeroomClasses
+    homeroomClasses,
+    teachingSubjects
   );
+  const cleanTeachingSubjects = Array.from(
+    new Set(
+      teachingSubjects
+        .map((s) => s.trim())
+        .filter((s) => Boolean(s) && s !== "Semua Mapel (Admin)")
+    )
+  );
+  const primaryTitle =
+    primaryRole === "GURU" && cleanTeachingSubjects.length > 0
+      ? `Guru Mapel: ${cleanTeachingSubjects.join(", ")}`
+      : undefined;
   const isAdminPrimary =
     primaryRole === "SUPERADMIN" ||
     primaryRole === "ADMIN" ||
@@ -92,16 +128,19 @@ export function RoleBadgesStrip({
     return (
       <div
         className={cn(
-          "flex flex-wrap items-center justify-center gap-1.5",
+          "flex flex-wrap items-center justify-start gap-1.5",
           className
         )}
       >
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.10] border border-white/20 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-xs">
+        <span
+          title={primaryTitle}
+          className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.10] border border-white/20 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-xs"
+        >
           <PrimaryIcon className="h-3 w-3 text-blue-300 shrink-0" />
           <span>{primaryLabel}</span>
           {primarySuffix && (
             <span className="text-blue-200/90 font-medium">
-              · {primarySuffix}
+              | {primarySuffix}
             </span>
           )}
         </span>
@@ -124,7 +163,7 @@ export function RoleBadgesStrip({
             >
               <span>+{cfg?.label || extraRole}</span>
               {suffix && (
-                <span className="opacity-85 font-medium">· {suffix}</span>
+                <span className="opacity-85 font-medium">| {suffix}</span>
               )}
             </span>
           );
@@ -135,13 +174,16 @@ export function RoleBadgesStrip({
 
   return (
     <div className={cn("space-y-2.5", className)}>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-50 text-[#1e3a8a] border border-blue-200">
+      <div className="flex flex-wrap items-center justify-start gap-1.5">
+        <span
+          title={primaryTitle}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-50 text-[#1e3a8a] border border-blue-200"
+        >
           <PrimaryIcon className="h-3.5 w-3.5 shrink-0" />
           <span>{primaryLabel}</span>
           {primarySuffix && (
             <span className="text-blue-700/80 font-medium">
-              · {primarySuffix}
+              | {primarySuffix}
             </span>
           )}
         </span>
@@ -164,7 +206,7 @@ export function RoleBadgesStrip({
             >
               <span>+{cfg?.label || extraRole}</span>
               {suffix && (
-                <span className="opacity-80 font-medium">· {suffix}</span>
+                <span className="opacity-80 font-medium">| {suffix}</span>
               )}
             </span>
           );

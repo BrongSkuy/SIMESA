@@ -517,7 +517,7 @@ export function ReportCardPrintView({
             </div>
             <div className="min-w-0">
               <h3 className="font-bold text-slate-900 text-sm sm:text-base truncate">
-                Pratinjau E-Rapor Internal ({data.student.namaLengkap})
+                Pratinjau E-Rapor Siswa ({data.student.namaLengkap})
               </h3>
               <p className="text-xs text-slate-500">
                 Dokumen hasil belajar siswa siap cetak format A4 standar resmi sekolah

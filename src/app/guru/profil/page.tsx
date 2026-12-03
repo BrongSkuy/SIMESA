@@ -395,9 +395,9 @@ export default function ProfilGuruPage() {
                   {photoPreview && (
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
-                      className="h-7 px-2 text-rose-600 hover:text-rose-700 hover:bg-rose-50 text-xs"
+                      className="h-7 px-2 bg-rose-50/70 border-rose-200 text-rose-600 hover:bg-rose-600 hover:text-white hover:border-rose-600 text-xs cursor-pointer"
                       onClick={() => setRemovePhotoOpen(true)}
                       disabled={uploadingPhoto}
                       title="Hapus Foto Profil"
@@ -501,7 +501,7 @@ export default function ProfilGuruPage() {
             <div className="space-y-3 pt-3 border-t border-slate-100 text-xs">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  NIP / Username Login
+                  NIP atau Username Login
                 </p>
                 <p className="font-mono text-sm text-slate-800 mt-1 bg-slate-50 border border-slate-200 px-2.5 py-1.5 rounded-md w-fit">
                   {username}

@@ -20,6 +20,7 @@ import {
 import { toast } from "sonner";
 import { getTodayWIB } from "@/lib/utils";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
+import { useModuleAccess } from "@/components/layout/module-access-context";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { AttendanceHistoryMatrix } from "@/components/absensi/attendance-history-matrix";
 import {
@@ -98,6 +99,8 @@ interface HistoryRecord {
 }
 
 export default function AdminAbsensiPage() {
+  const { access } = useModuleAccess();
+  const canRecord = access.canRecordAttendance;
   const [classes, setClasses] = useState<KelasRow[]>([]);
   const [subjects, setSubjects] = useState<SubjectData[]>([]);
   const [selectedKelas, setSelectedKelas] = useState("");
@@ -758,14 +761,16 @@ export default function AdminAbsensiPage() {
       actions={
         showGrid ? (
           <>
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              onClick={handleDownloadTemplate}
-            >
-              <Download className="h-3.5 w-3.5" /> Template
-            </Button>
+            {canRecord && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={handleDownloadTemplate}
+              >
+                <Download className="h-3.5 w-3.5" /> Template
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
@@ -774,28 +779,40 @@ export default function AdminAbsensiPage() {
             >
               <Save className="h-3.5 w-3.5" /> Ekspor Excel
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => importRef.current?.click()}
-              disabled={importing}
-            >
-              {importing ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Upload className="h-3.5 w-3.5" />
-              )}
-              Impor Excel
-            </Button>
-            <input
-              ref={importRef}
-              type="file"
-              accept=".xlsx,.xls"
-              className="hidden"
-              onChange={handleImport}
-            />
+            {canRecord ? (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => importRef.current?.click()}
+                  disabled={importing}
+                >
+                  {importing ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="h-3.5 w-3.5" />
+                  )}
+                  Impor Excel
+                </Button>
+                <input
+                  ref={importRef}
+                  type="file"
+                  accept=".xlsx,.xls"
+                  className="hidden"
+                  onChange={handleImport}
+                />
+              </>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 bg-white/[0.08] border border-white/15 rounded-xl px-3.5 py-2 text-xs font-medium text-blue-100/90 backdrop-blur-xs">
+                Mode Pemantauan
+              </span>
+            )}
           </>
+        ) : !canRecord ? (
+          <span className="inline-flex items-center gap-1.5 bg-white/[0.08] border border-white/15 rounded-xl px-3.5 py-2 text-xs font-medium text-blue-100/90 backdrop-blur-xs">
+            Mode Pemantauan
+          </span>
         ) : undefined
       }
       sheetClassName="p-5 sm:p-6 space-y-6"
@@ -934,6 +951,7 @@ export default function AdminAbsensiPage() {
               </span>
             </div>
 
+            {canRecord && (
             <div className="flex flex-wrap items-center gap-2">
               <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
                 <AlertDialogTrigger
@@ -985,6 +1003,7 @@ export default function AdminAbsensiPage() {
                 Hadir Semua
               </Button>
             </div>
+            )}
           </div>
 
           {/* Grid Table */}
@@ -1040,13 +1059,14 @@ export default function AdminAbsensiPage() {
                                     <button
                                       key={status}
                                       type="button"
+                                      disabled={!canRecord}
                                       onClick={() =>
                                         handleStatusChange(
                                           siswa.studentId,
                                           status
                                         )
                                       }
-                                      className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all ${isActive
+                                      className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all disabled:cursor-default disabled:opacity-80 ${isActive
                                           ? statusActiveStyles[status]
                                           : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700"
                                         }`}
@@ -1067,6 +1087,7 @@ export default function AdminAbsensiPage() {
               </div>
 
           {/* Save Button */}
+          {canRecord && (
           <div className="flex justify-end">
             <Button
               size="lg"
@@ -1082,6 +1103,7 @@ export default function AdminAbsensiPage() {
               {saving ? "Menyimpan..." : "Simpan Semua Absensi"}
             </Button>
           </div>
+          )}
 
           <AttendanceHistoryMatrix
             selectedMapel={

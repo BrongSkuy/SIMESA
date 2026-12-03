@@ -724,14 +724,14 @@ export function SubjectsManagementView({
               </Select>
               {(search || filterGuru !== "all" || filterKelas !== "all") && (
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   size="sm"
                   onClick={() => {
                     setSearch("");
                     setFilterGuru("all");
                     setFilterKelas("all");
                   }}
-                  className="h-9 px-2.5 text-xs text-slate-500 hover:text-slate-900 gap-1 cursor-pointer"
+                  className="h-9 px-3 text-xs gap-1 cursor-pointer"
                 >
                   <RotateCcw className="h-3 w-3" />
                   Reset
@@ -761,13 +761,13 @@ export function SubjectsManagementView({
               </Select>
               {(search || filterKkmStatus !== "all") && (
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   size="sm"
                   onClick={() => {
                     setSearch("");
                     setFilterKkmStatus("all");
                   }}
-                  className="h-9 px-2.5 text-xs text-slate-500 hover:text-slate-900 gap-1 cursor-pointer"
+                  className="h-9 px-3 text-xs gap-1 cursor-pointer"
                 >
                   <RotateCcw className="h-3 w-3" />
                   Reset
@@ -892,12 +892,12 @@ export function SubjectsManagementView({
                       </TableCell>
                       {canManage && (
                         <TableCell className="text-right pr-5">
-                          <div className="flex items-center justify-end gap-1">
+                          <div className="flex items-center justify-end gap-1.5">
                             <button
                               type="button"
                               aria-label={`Edit ${mapel.namaMapel}`}
                               onClick={() => openEdit(mapel)}
-                              className="inline-flex items-center justify-center h-7.5 w-7.5 rounded-md text-slate-600 hover:text-blue-600 hover:bg-blue-50 border border-transparent hover:border-blue-200 transition-colors cursor-pointer"
+                              className="inline-flex items-center justify-center h-7.5 w-7.5 rounded-lg bg-white text-slate-700 border border-slate-200 hover:text-blue-700 hover:bg-blue-50 hover:border-blue-300 transition-colors cursor-pointer"
                             >
                               <Edit className="h-3.5 w-3.5" />
                             </button>
@@ -905,7 +905,7 @@ export function SubjectsManagementView({
                               type="button"
                               aria-label={`Hapus ${mapel.namaMapel}`}
                               onClick={() => setDeleteTarget(mapel)}
-                              className="inline-flex items-center justify-center h-7.5 w-7.5 rounded-md text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-colors cursor-pointer"
+                              className="inline-flex items-center justify-center h-7.5 w-7.5 rounded-lg bg-rose-50/70 text-rose-600 border border-rose-200 hover:bg-rose-600 hover:text-white hover:border-rose-600 transition-colors cursor-pointer"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>

@@ -132,7 +132,7 @@ export const ADMIN_DROPDOWN_GROUPS: NavDropdownGroup[] = [
         icon: ScrollText,
       },
       {
-        label: "E-Rapor Internal",
+        label: "E-Rapor Siswa",
         description: "Evaluasi rapor dan pencetakan lembar hasil belajar",
         href: "/admin/erapor",
         icon: BookMarked,
@@ -260,7 +260,7 @@ export const GURU_NAV_ITEMS = [
   { label: "Beranda", href: "/guru", icon: LayoutDashboard },
   { label: "Absensi", href: "/guru/absensi", icon: ClipboardCheck },
   { label: "Input Nilai", href: "/guru/nilai", icon: PenLine },
-  { label: "E-Rapor", href: "/guru/erapor", icon: BookMarked },
+  { label: "E-Rapor Siswa", href: "/guru/erapor", icon: BookMarked },
   { label: "Rekap Kelas", href: "/guru/rekap", icon: BarChart3 },
   { label: "Mata Pelajaran", href: "/guru/mapel", icon: BookOpen },
   { label: "Buku Poin", href: "/guru/pelanggaran", icon: ShieldAlert },

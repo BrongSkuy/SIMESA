@@ -830,7 +830,7 @@ export default function AdminNilaiSayaPage() {
                   {(searchMapel || filterStatus !== "all") && (
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
                       onClick={() => {
                         setSearchMapel("");
@@ -838,7 +838,7 @@ export default function AdminNilaiSayaPage() {
                         setCardPage(1);
                         setTablePage(1);
                       }}
-                      className="h-9 px-2.5 text-xs text-slate-500 hover:text-slate-900 gap-1 cursor-pointer"
+                      className="h-9 px-3 text-xs gap-1 cursor-pointer"
                     >
                       <RotateCcw className="h-3 w-3" />
                       Reset

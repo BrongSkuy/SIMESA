@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { Building2, Plus, Edit, Trash2, Loader2, Users, UserCheck, Search, Filter, RotateCcw, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
+import { useModuleAccess } from "@/components/layout/module-access-context";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,6 +40,8 @@ interface TeacherRow {
 }
 
 export default function AdminKelasPage() {
+  const { access } = useModuleAccess();
+  const canEdit = access.canEditMasterData;
   const [classes, setClasses] = useState<ClassRow[]>([]);
   const [teachers, setTeachers] = useState<TeacherRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -257,6 +260,7 @@ export default function AdminKelasPage() {
       ]}
       sheetClassName="p-5 sm:p-6 space-y-5"
       actions={
+        canEdit ? (
         <>
           <Dialog
             open={dialogOpen}
@@ -267,7 +271,10 @@ export default function AdminKelasPage() {
           >
             <DialogTrigger
               render={
-                <Button size="sm">
+                <Button
+                  size="sm"
+                  className="bg-blue-600 hover:bg-blue-500 text-white border border-blue-400/25 shadow-xs"
+                >
                   <Plus className="h-3.5 w-3.5" />
                   Tambah Kelas
                 </Button>
@@ -453,6 +460,11 @@ export default function AdminKelasPage() {
           </DialogContent>
         </Dialog>
         </>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 bg-white/[0.08] border border-white/15 rounded-xl px-3.5 py-2 text-xs font-medium text-blue-100/90 backdrop-blur-xs">
+            Mode Pemantauan
+          </span>
+        )
       }
     >
 
@@ -568,6 +580,7 @@ export default function AdminKelasPage() {
                 </div>
               </div>
 
+              {canEdit && (
               <div className="flex items-center gap-2 pt-3 border-t border-slate-100 transition-colors">
                 <Button
                   variant="outline"
@@ -587,6 +600,7 @@ export default function AdminKelasPage() {
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               </div>
+              )}
             </div>
           ))}
         </div>

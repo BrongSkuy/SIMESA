@@ -497,7 +497,7 @@ export default function SiswaNilaiPage() {
         },
         {
           label: "Mapel Lengkap",
-          value: `${completenessStats.lengkap}/${completenessStats.total}`,
+          value: `${completenessStats.lengkap} dari ${completenessStats.total}`,
           tone:
             completenessStats.total > 0 &&
             completenessStats.lengkap === completenessStats.total
@@ -624,7 +624,7 @@ export default function SiswaNilaiPage() {
               {(searchMapel || filterStatus !== "all") && (
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="outline"
                   size="sm"
                   onClick={() => {
                     setSearchMapel("");
@@ -632,7 +632,7 @@ export default function SiswaNilaiPage() {
                     setCardPage(1);
                     setTablePage(1);
                   }}
-                  className="h-9 px-2.5 text-xs text-slate-500 hover:text-slate-900 gap-1 cursor-pointer"
+                  className="h-9 px-3 text-xs gap-1 cursor-pointer"
                 >
                   <RotateCcw className="h-3 w-3" />
                   Reset
@@ -781,7 +781,7 @@ export default function SiswaNilaiPage() {
                               }`}
                             >
                               {subj.kehadiran.total > 0
-                                ? `${subj.kehadiran.persentase}% (${subj.kehadiran.hadir}/${subj.kehadiran.total} sesi)`
+                                ? `${subj.kehadiran.persentase}% (${subj.kehadiran.hadir} dari ${subj.kehadiran.total} sesi)`
                                 : "Belum ada sesi"}
                             </span>
                           </div>
