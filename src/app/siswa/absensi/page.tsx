@@ -345,7 +345,7 @@ export default function SiswaAbsensiPage() {
               }
             }}
           >
-            <SelectTrigger className="w-[220px] h-9 text-xs cursor-pointer">
+            <SelectTrigger className="w-full sm:w-[220px] h-9 text-xs cursor-pointer">
               <SelectValue placeholder="Filter Mata Pelajaran" />
             </SelectTrigger>
             <SelectContent>

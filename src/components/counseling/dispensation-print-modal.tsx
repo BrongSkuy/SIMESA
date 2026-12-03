@@ -232,16 +232,16 @@ export function DispensationPrintModal({
         showCloseButton={false}
         className="sm:max-w-4xl p-0 gap-0 overflow-hidden bg-slate-100 border border-slate-200"
       >
-        <DialogHeader className="p-4 bg-white border-b border-slate-200 flex flex-row items-center justify-between space-y-0">
-          <div className="flex items-center gap-2">
-            <div className="p-2 rounded-lg bg-blue-500/10 text-blue-600">
+        <DialogHeader className="p-3.5 sm:p-4 bg-white border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 space-y-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="p-2 rounded-lg bg-blue-500/10 text-blue-600 shrink-0">
               <FileText className="w-5 h-5" />
             </div>
-            <div>
-              <DialogTitle className="text-base font-bold text-slate-900">
+            <div className="min-w-0">
+              <DialogTitle className="text-sm sm:text-base font-bold text-slate-900 truncate">
                 Pratinjau Surat Dispensasi Izin Meninggalkan Kelas
               </DialogTitle>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 truncate">
                 Dokumen kedinasan resmi siap cetak format A4{" "}
                 {SCHOOL_IDENTITY.namaSekolahTitle}
               </p>
@@ -269,10 +269,10 @@ export function DispensationPrintModal({
         </DialogHeader>
 
         {/* Pratinjau Lembar A4 Resmi */}
-        <div className="p-4 sm:p-6 max-h-[82vh] overflow-y-auto bg-slate-200/70">
+        <div className="p-3 sm:p-6 max-h-[80vh] overflow-auto bg-slate-200/70">
           <div
             ref={printRef}
-            className="mx-auto w-full max-w-[210mm] bg-white text-black px-8 sm:px-14 py-8 sm:py-10 shadow-xl rounded-sm border border-slate-300 text-[14px] sm:text-[15px]"
+            className="mx-auto w-full max-w-[210mm] bg-white text-black px-4 sm:px-14 py-5 sm:py-10 shadow-xl rounded-sm border border-slate-300 text-[13px] sm:text-[15px]"
             style={{
               fontFamily: "'Times New Roman', Times, serif",
               lineHeight: 1.45,

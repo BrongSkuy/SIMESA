@@ -464,16 +464,20 @@ export default function AdminDashboard() {
           </span>
         }
         roleContent={
-          <RoleBadgesStrip
-            primaryRole={primaryRole}
-            additionalRoles={additionalRoles}
-            additionalRoleDetails={additionalRoleDetails}
-            homeroomClasses={homeroomClasses}
-            variant="dark"
-          />
+          additionalRoles.length > 0 ||
+          additionalRoleDetails.length > 0 ||
+          homeroomClasses.length > 0 ? (
+            <RoleBadgesStrip
+              primaryRole={primaryRole}
+              additionalRoles={additionalRoles}
+              additionalRoleDetails={additionalRoleDetails}
+              homeroomClasses={homeroomClasses}
+              variant="dark"
+            />
+          ) : undefined
         }
         bottomContent={
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             <StatCard
               variant="dark"
               className="rounded-xl border border-white/10"
@@ -486,7 +490,7 @@ export default function AdminDashboard() {
               }
               footerRight={
                 stats.totalSiswa > 0 && stats.totalKelas
-                  ? `~${Math.round(stats.totalSiswa / stats.totalKelas)} siswa/kelas`
+                  ? `~${Math.round(stats.totalSiswa / stats.totalKelas)} siswa per kelas`
                   : undefined
               }
             />
@@ -498,8 +502,10 @@ export default function AdminDashboard() {
               value={stats.totalGuru}
               icon={GraduationCap}
               color="slate"
-              footerLeft="Tenaga Pendidik & Pengampu"
-              footerRight="Aktif Mengajar"
+              footerLeft="Tenaga pendidik terdaftar"
+              footerRight={
+                stats.totalKelas ? `${stats.totalKelas} kelas aktif` : "Aktif"
+              }
             />
 
             <StatCard
@@ -550,9 +556,9 @@ export default function AdminDashboard() {
         <button
           type="button"
           onClick={handleExportReport}
-          className="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 border border-blue-400/25 rounded-lg px-3.5 py-2 text-xs font-semibold text-white transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 bg-white/[0.08] hover:bg-white/15 active:bg-white/20 border border-white/20 rounded-xl px-3.5 py-2 text-xs font-semibold text-white transition-colors cursor-pointer"
         >
-          <Download className="w-3.5 h-3.5" />
+          <Download className="w-3.5 h-3.5 text-blue-200" />
           Ekspor Laporan
         </button>
       </PageHeader>

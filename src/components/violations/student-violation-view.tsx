@@ -113,8 +113,8 @@ export function StudentViolationView() {
 
   return (
     <div className="space-y-6">
-      {/* Header Banner Bertema Deep Navy (Gaya Halaman Login, less red) */}
-      <section className="relative overflow-hidden -mt-6 -mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 pt-7 pb-8 bg-gradient-to-b from-[#091424] via-[#0d1e38] to-[#0a1526] border-b border-white/10 text-white shadow-xs">
+      {/* Header Banner Bertema Deep Navy */}
+      <section className="relative overflow-hidden -mt-6 -mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 pt-5 pb-6 bg-gradient-to-b from-[#091424] via-[#0d1e38] to-[#0a1526] border-b border-white/10 text-white shadow-xs">
         {headerBgLoaded && (
           <Image
             src="/bg-buku-poin.jpg"
@@ -123,29 +123,26 @@ export function StudentViolationView() {
             sizes="100vw"
             unoptimized
             priority
-            className="object-cover object-center opacity-25 mix-blend-luminosity filter contrast-125 brightness-95 pointer-events-none select-none"
+            className="object-cover object-center opacity-20 mix-blend-luminosity filter contrast-125 brightness-95 pointer-events-none select-none"
             onError={() => setHeaderBgLoaded(false)}
           />
         )}
         <div className="absolute inset-0 bg-gradient-to-b from-[#091424]/75 via-[#0d1e38]/75 to-[#0a1526]/92 pointer-events-none" />
 
-        <div className="relative z-10 max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="relative z-10 max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/10 border border-white/15 text-amber-200">
-              <BookOpen className="w-3 h-3" />
-              Portal Siswa
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-              Buku Saku Kedisiplinan Siswa
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white flex items-center gap-2">
+              <BookOpen className="w-5 h-5 text-amber-300 shrink-0" />
+              <span>Buku Saku Kedisiplinan Siswa</span>
             </h1>
             <p className="text-xs sm:text-sm text-blue-200/80 max-w-xl">
-              Pantauan akumulasi poin tata tertib dan riwayat pembinaan karakter
+              Pantauan akumulasi poin tata tertib dan riwayat pembinaan karakter.
             </p>
           </div>
         </div>
       </section>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+      <div className="max-w-7xl mx-auto space-y-6">
         {loading ? (
           <div className="py-20 text-center text-xs text-slate-500">
             <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#1F4E78]" />
@@ -157,8 +154,8 @@ export function StudentViolationView() {
           </div>
         ) : (
           <>
-            {/* Alternatif 4: Kartu Buku Saku Poin (Modern Passbook Card) */}
-            <div className="relative rounded-2xl overflow-hidden bg-gradient-to-br from-[#0c1527] via-[#17213b] to-[#1e1526] border border-white/10 text-white shadow-md">
+            {/* Kartu Buku Saku Poin (Modern Passbook Card) */}
+            <div className="relative rounded-2xl overflow-hidden bg-gradient-to-br from-[#0c1527] via-[#17213b] to-[#1e1526] border border-white/10 text-white shadow-md transition-all duration-200 hover:border-white/20 hover:shadow-lg">
               {/* Punggung kiri kartu buku saku */}
               <div
                 aria-hidden="true"
@@ -315,12 +312,12 @@ export function StudentViolationView() {
                       profile.violations.map((v, i) => (
                         <TableRow
                           key={v.id}
-                          className="transition-colors hover:bg-slate-50/70 border-b border-slate-100 last:border-0"
+                          className="transition-colors hover:bg-slate-100/75 border-b border-slate-100 last:border-0"
                         >
                           <TableCell className="text-center text-xs text-slate-500">
                             {i + 1}
                           </TableCell>
-                          <TableCell className="text-xs font-mono text-slate-600 whitespace-nowrap">
+                          <TableCell className="text-xs text-slate-700 whitespace-nowrap">
                             {formatShortDateId(v.tanggal)}
                           </TableCell>
                           <TableCell className="text-xs">

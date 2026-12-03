@@ -29,7 +29,6 @@ import {
   FileSignature,
   Home,
   ChevronDown,
-  Settings,
   Trash2,
   CheckCircle2,
   Clock,
@@ -1212,9 +1211,8 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
 
   return (
     <div className="space-y-0 pb-10">
-      {/* 1. COMPACT ASYMMETRIC HERO HEADER (Konsep 1 - Deep Navy + Foto Gaya Login + 1 Strip Metrik) */}
-      <section className="relative overflow-hidden -mt-6 -mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 pt-6 pb-16 sm:pb-20 bg-[#091424] border-b border-white/10 text-white">
-        {/* Foto Latar Tunggal Gaya Login - Jelas di sisi kanan, melebur halus ke navy di kiri */}
+      {/* 1. COMPACT ASYMMETRIC HERO HEADER (Deep Navy + 1 Strip Metrik Penuh) */}
+      <section className="relative overflow-hidden -mt-6 -mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 pt-5 pb-13 sm:pb-15 bg-[#091424] border-b border-white/10 text-white">
         {headerBgLoaded && (
           <Image
             src="/bg-buku-poin.jpg"
@@ -1223,43 +1221,26 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
             sizes="100vw"
             unoptimized
             priority
-            className="object-cover object-right opacity-35 mix-blend-luminosity filter contrast-125 brightness-95 pointer-events-none select-none"
+            className="object-cover object-right opacity-25 mix-blend-luminosity filter contrast-125 brightness-95 pointer-events-none select-none"
             onError={() => setHeaderBgLoaded(false)}
           />
         )}
-        <div className="absolute inset-0 bg-gradient-to-r from-[#091424] via-[#0b192e]/85 to-[#0d1e38]/45 pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#091424]/40 via-transparent to-[#091424]/90 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#091424] via-[#0b192e]/88 to-[#0d1e38]/50 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#091424]/40 via-transparent to-[#091424]/92 pointer-events-none" />
 
-        <div className="relative z-10 max-w-7xl mx-auto space-y-5">
-          {/* Baris Atas Split Kiri (Judul) & Kanan (Tombol Aksi) */}
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div className="space-y-2">
-              <span className="inline-flex items-center px-3 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-widest bg-amber-500/20 text-amber-300 border border-amber-400/30">
-                Kedisiplinan Siswa | {portal === "admin" ? "Portal Admin" : "Portal Guru"}
-              </span>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+        <div className="relative z-10 max-w-7xl mx-auto space-y-4">
+          {/* Baris Atas Split Kiri (Judul) & Kanan (1 CTA Utama) */}
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-3.5">
+            <div className="space-y-1">
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
                 Buku Poin dan Kedisiplinan Siswa
               </h1>
               <p className="text-xs sm:text-sm text-blue-100/75 max-w-xl">
-                Monitoring poin pelanggaran dan pembinaan kedisiplinan siswa secara terpadu.
+                Rekapitulasi poin tata tertib, status pembinaan, dan arsip surat peringatan.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              {canManageViolationTypes && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingRule({ kategori: "Ringan", poinDefault: 10 });
-                    setRulePoinInput("10");
-                    setRuleModalOpen(true);
-                  }}
-                  className="inline-flex items-center bg-white/[0.08] hover:bg-white/15 active:bg-white/20 border border-white/25 rounded-xl px-4 py-2 text-xs font-semibold text-white backdrop-blur-xs transition-all cursor-pointer"
-                >
-                  <Settings className="w-3.5 h-3.5 mr-2 text-blue-200" />
-                  Aturan Pelanggaran
-                </button>
-              )}
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               {canManageViolations ? (
                 <button
                   type="button"
@@ -1278,19 +1259,19 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
           </div>
 
           {/* 1 Strip Ringkasan Metrik Kaca Ramping (4 Angka Interaktif dalam 1 Bar) */}
-          <div className="rounded-xl overflow-hidden bg-white/[0.09] backdrop-blur-md border border-white/15 grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/15 shadow-xs">
+          <div className="rounded-xl overflow-hidden bg-white/[0.08] backdrop-blur-md border border-white/15 grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/15 shadow-xs">
             <button
               type="button"
               onClick={() => setActiveTab("logs")}
               className={cn(
-                "px-4 py-2.5 flex items-center justify-center gap-2 text-xs transition-colors duration-200 cursor-pointer hover:bg-white/[0.09] active:bg-white/[0.13]",
-                activeTab === "logs" && "bg-white/[0.11]"
+                "px-4 py-2.5 flex items-center justify-center gap-2 text-xs transition-colors duration-200 cursor-pointer hover:bg-white/[0.16] active:bg-white/[0.20]",
+                activeTab === "logs" && "bg-white/[0.14]"
               )}
             >
               <span className="font-mono font-extrabold text-sm text-white tabular-nums">
                 {loading ? "..." : stats.totalCases}
               </span>
-              <span className="text-blue-100/80 font-medium">Kasus Aktif</span>
+              <span className="text-blue-100/85 font-medium">Kasus Aktif</span>
             </button>
             <button
               type="button"
@@ -1299,14 +1280,14 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                 setPointSegment("berpoin");
               }}
               className={cn(
-                "px-4 py-2.5 flex items-center justify-center gap-2 text-xs transition-colors duration-200 cursor-pointer hover:bg-white/[0.09] active:bg-white/[0.13]",
-                activeTab === "students" && pointSegment === "berpoin" && "bg-white/[0.11]"
+                "px-4 py-2.5 flex items-center justify-center gap-2 text-xs transition-colors duration-200 cursor-pointer hover:bg-white/[0.16] active:bg-white/[0.20]",
+                activeTab === "students" && pointSegment === "berpoin" && "bg-white/[0.14]"
               )}
             >
               <span className="font-mono font-extrabold text-sm text-white tabular-nums">
                 {loading ? "..." : stats.studentsWithPoints}
               </span>
-              <span className="text-blue-100/80 font-medium">Siswa Berpoin</span>
+              <span className="text-blue-100/85 font-medium">Siswa Berpoin</span>
             </button>
             <button
               type="button"
@@ -1315,48 +1296,54 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                 setPointSegment("sp");
               }}
               className={cn(
-                "px-4 py-2.5 flex items-center justify-center gap-2 text-xs transition-colors duration-200 cursor-pointer hover:bg-white/[0.09] active:bg-white/[0.13]",
-                activeTab === "students" && pointSegment === "sp" && "bg-white/[0.11]"
+                "px-4 py-2.5 flex items-center justify-center gap-2 text-xs transition-colors duration-200 cursor-pointer hover:bg-white/[0.16] active:bg-white/[0.20]",
+                activeTab === "students" && pointSegment === "sp" && "bg-white/[0.14]"
               )}
             >
               <span className="font-mono font-extrabold text-sm text-amber-300 tabular-nums">
                 {loading ? "..." : stats.studentsNeedIntervention}
               </span>
-              <span className="text-blue-100/80 font-medium">Perlu Pembinaan</span>
+              <span className="text-blue-100/85 font-medium">Perlu Pembinaan</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("letters")}
               className={cn(
-                "px-4 py-2.5 flex items-center justify-center gap-2 text-xs transition-colors duration-200 cursor-pointer hover:bg-white/[0.09] active:bg-white/[0.13]",
-                activeTab === "letters" && "bg-white/[0.11]"
+                "px-4 py-2.5 flex items-center justify-center gap-2 text-xs transition-colors duration-200 cursor-pointer hover:bg-white/[0.16] active:bg-white/[0.20]",
+                activeTab === "letters" && "bg-white/[0.14]"
               )}
             >
               <span className="font-mono font-extrabold text-sm text-rose-300 tabular-nums">
                 {loading ? "..." : stats.totalLettersCount}
               </span>
-              <span className="text-blue-100/80 font-medium">Surat Terbit</span>
+              <span className="text-blue-100/85 font-medium">Surat Terbit</span>
             </button>
           </div>
         </div>
       </section>
 
       {/* 2. BUKU SAKU TERBUKA 2 HALAMAN (OVERLAP KE TEPI BAWAH HEADER NAVY) */}
-      <div className="relative z-20 max-w-7xl mx-auto px-0 sm:px-2 lg:px-4 -mt-11 sm:-mt-12">
-        {/* Tab Senada di Kanan Atas (Transparan Gelap saat Nonaktif, Menyatu Kertas Gading saat Aktif) */}
-        <div className="flex flex-wrap items-end justify-end pr-4 sm:pr-7 gap-1.5">
+      <div className="relative z-20 max-w-7xl mx-auto px-0 sm:px-2 lg:px-4 -mt-10 sm:-mt-11">
+        {/* Tab Pembatas Binder Rata Kiri (1 Baris Scroll Horizontal di Mobile) */}
+        <div
+          role="tablist"
+          aria-label="Navigasi bagian Buku Poin"
+          className="flex flex-nowrap items-end justify-start overflow-x-auto snap-x snap-proximity px-3 sm:px-6 gap-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           {BOOK_TABS.map((tab) => {
             const isActive = activeTab === tab.key;
             return (
               <button
                 key={tab.key}
                 type="button"
+                role="tab"
+                aria-selected={isActive}
                 onClick={() => setActiveTab(tab.key)}
                 className={cn(
-                  "px-4 py-2 rounded-t-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap select-none border-t border-x",
+                  "flex-none snap-start px-4 py-2 rounded-t-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap select-none border-t border-x",
                   isActive
                     ? "bg-[#FCFBF7] text-slate-900 border-[#dfd6c3] translate-y-[2px] relative z-30 font-bold"
-                    : "bg-white/[0.08] text-blue-100/85 border-white/10 hover:bg-white/15 hover:border-white/20 hover:text-white backdrop-blur-xs"
+                    : "bg-white/[0.08] text-blue-100/85 border-white/10 hover:bg-white/18 hover:border-white/25 hover:text-white backdrop-blur-xs"
                 )}
               >
                 {tab.label}
@@ -1473,19 +1460,19 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                           type="button"
                           onClick={() => setSelectedStudentId(s.studentId)}
                           className={cn(
-                            "w-full text-left px-3 py-3 flex items-center justify-between gap-3 transition-all cursor-pointer",
+                            "group w-full text-left px-3 py-3 flex items-center justify-between gap-3 rounded-xl border transition-all duration-150 cursor-pointer my-0.5",
                             isSelected
-                              ? "bg-[#fef2d3] border border-[#d8a756] rounded-xl my-1 shadow-2xs"
-                              : "hover:bg-[#f4efe3]/85 rounded-lg"
+                              ? "bg-[#fef2d3] border-[#d8a756] shadow-2xs"
+                              : "border-transparent hover:bg-[#f2ead8] hover:border-[#dfd6c3] hover:shadow-2xs"
                           )}
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <div
                               className={cn(
-                                "w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold border shrink-0",
+                                "w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold border shrink-0 transition-colors",
                                 isSelected
                                   ? "bg-[#0d1e38] text-amber-200 border-[#0d1e38]"
-                                  : "bg-white text-slate-700 border-[#dfd6c3]"
+                                  : "bg-white text-slate-700 border-[#dfd6c3] group-hover:border-[#0d1e38]/40 group-hover:text-slate-900"
                               )}
                             >
                               {getInitials(s.namaLengkap)}
@@ -1494,8 +1481,10 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                               <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
                                 {s.namaLengkap}
                               </p>
-                              <p className="text-[11px] text-slate-500 font-mono truncate">
-                                {s.kelas} | NIS {s.nis}
+                              <p className="text-[11px] text-slate-600 truncate">
+                                <span>{s.kelas}</span>
+                                <span className="mx-1 text-slate-400">|</span>
+                                <span className="font-mono">NIS {s.nis}</span>
                               </p>
                             </div>
                           </div>
@@ -1551,25 +1540,12 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                       </div>
                     </div>
 
-                    {/* Meter Poin Kedisiplinan (Dinamis sesuai Pengaturan Admin) */}
+                    {/* Meter Poin Kedisiplinan (Dinamis sesuai Pengaturan di Tab Aturan) */}
                     <div className="space-y-2 pt-1">
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-slate-800">
-                            Meter Poin Kedisiplinan
-                          </span>
-                          {canManageThresholds && (
-                            <button
-                              type="button"
-                              onClick={openThresholdModal}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold text-slate-600 bg-[#efe9dc] hover:bg-[#e5dcc9] hover:text-slate-900 transition-colors cursor-pointer"
-                              title="Atur batas poin Pembinaan, SP 1, SP 2, dan SP 3"
-                            >
-                              <SlidersHorizontal className="w-3 h-3" />
-                              Atur Meter
-                            </button>
-                          )}
-                        </div>
+                        <span className="text-xs font-bold text-slate-800">
+                          Meter Poin Kedisiplinan
+                        </span>
                         <span className="px-2 py-0.5 rounded-md bg-[#0d1e38] text-white font-mono text-xs font-bold tabular-nums">
                           {activeStudent.totalPoints}
                         </span>
@@ -1642,124 +1618,131 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                       </div>
                     </div>
 
-                    {/* Tombol Aksi Cepat Langsung di Lembar Siswa */}
-                    <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => handleOpenQuickModal(activeStudent.studentId)}
-                        className="h-8 px-3.5 text-xs font-bold bg-[#ebb04d] hover:bg-[#f2be63] text-slate-950 gap-1.5 shadow-2xs cursor-pointer"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        Catat Pelanggaran
-                      </Button>
+                    {/* Tombol Aksi Cepat Langsung di Lembar Siswa (Sekunder agar tidak duplikasi CTA primer header) */}
+                    <div className="flex flex-wrap items-center justify-start sm:justify-end gap-2 pt-1">
+                      {canManageViolations && (
+                        <>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleOpenQuickModal(activeStudent.studentId)}
+                            className="h-8 px-3 text-xs font-semibold bg-white border-[#d8a756] text-slate-900 hover:bg-[#fef2d3] hover:border-[#c6913d] gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5 text-amber-700" />
+                            Tambah Catatan
+                          </Button>
 
-                      <DropdownMenu>
-                        <DropdownMenuTrigger
-                          type="button"
-                          className="inline-flex items-center justify-center h-8 px-3.5 rounded-md border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:bg-[#0d1e38] hover:text-white hover:border-[#0d1e38] gap-1.5 transition-colors cursor-pointer shadow-2xs"
-                        >
-                          <FileText className="w-3.5 h-3.5" />
-                          <span>Terbitkan Surat</span>
-                          <ChevronDown className="w-3.5 h-3.5 opacity-70" />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-64">
-                          <DropdownMenuGroup>
-                            <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                              Surat Peringatan Resmi
-                            </DropdownMenuLabel>
-                            <DropdownMenuItem
-                              onClick={() => handleOpenSpIssueModal(activeStudent, 1)}
-                              className="justify-between"
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              type="button"
+                              className="inline-flex items-center justify-center h-8 px-3.5 rounded-md border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:bg-[#0d1e38] hover:text-white hover:border-[#0d1e38] gap-1.5 transition-colors cursor-pointer shadow-2xs"
                             >
-                              <span className="inline-flex items-center gap-2">
-                                <FileText className="w-3.5 h-3.5 text-amber-600" />
-                                Surat Peringatan 1 (SP 1)
-                              </span>
-                              {activeStudent.tier.recommendedSp === 1 && (
-                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
-                                  Saran
-                                </span>
-                              )}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() => handleOpenSpIssueModal(activeStudent, 2)}
-                              className="justify-between"
-                            >
-                              <span className="inline-flex items-center gap-2">
-                                <FileText className="w-3.5 h-3.5 text-orange-600" />
-                                Surat Peringatan 2 (SP 2)
-                              </span>
-                              {activeStudent.tier.recommendedSp === 2 && (
-                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-100 text-orange-800">
-                                  Saran
-                                </span>
-                              )}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() => handleOpenSpIssueModal(activeStudent, 3)}
-                              className="justify-between text-rose-700"
-                            >
-                              <span className="inline-flex items-center gap-2">
-                                <FileText className="w-3.5 h-3.5 text-rose-600" />
-                                SP 3 dan Pengeluaran Siswa
-                              </span>
-                              {activeStudent.tier.recommendedSp === 3 && (
-                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-800">
-                                  Saran
-                                </span>
-                              )}
-                            </DropdownMenuItem>
-                          </DropdownMenuGroup>
+                              <FileText className="w-3.5 h-3.5" />
+                              <span>Terbitkan Surat</span>
+                              <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-64">
+                              <DropdownMenuGroup>
+                                <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                  Surat Peringatan Resmi
+                                </DropdownMenuLabel>
+                                <DropdownMenuItem
+                                  onClick={() => handleOpenSpIssueModal(activeStudent, 1)}
+                                  className="justify-between cursor-pointer"
+                                >
+                                  <span className="inline-flex items-center gap-2">
+                                    <FileText className="w-3.5 h-3.5 text-amber-600" />
+                                    Surat Peringatan 1 (SP 1)
+                                  </span>
+                                  {activeStudent.tier.recommendedSp === 1 && (
+                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                                      Saran
+                                    </span>
+                                  )}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onClick={() => handleOpenSpIssueModal(activeStudent, 2)}
+                                  className="justify-between cursor-pointer"
+                                >
+                                  <span className="inline-flex items-center gap-2">
+                                    <FileText className="w-3.5 h-3.5 text-orange-600" />
+                                    Surat Peringatan 2 (SP 2)
+                                  </span>
+                                  {activeStudent.tier.recommendedSp === 2 && (
+                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-100 text-orange-800">
+                                      Saran
+                                    </span>
+                                  )}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onClick={() => handleOpenSpIssueModal(activeStudent, 3)}
+                                  className="justify-between text-rose-700 cursor-pointer"
+                                >
+                                  <span className="inline-flex items-center gap-2">
+                                    <FileText className="w-3.5 h-3.5 text-rose-600" />
+                                    SP 3 dan Pengeluaran Siswa
+                                  </span>
+                                  {activeStudent.tier.recommendedSp === 3 && (
+                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-800">
+                                      Saran
+                                    </span>
+                                  )}
+                                </DropdownMenuItem>
+                              </DropdownMenuGroup>
 
-                          <DropdownMenuSeparator />
+                              <DropdownMenuSeparator />
 
-                          <DropdownMenuGroup>
-                            <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                              Surat Pernyataan Siswa
-                            </DropdownMenuLabel>
-                            <DropdownMenuItem
-                              onClick={() =>
-                                handleOpenStatementModal(
-                                  activeStudent.studentId,
-                                  "PEMBINAAN"
-                                )
-                              }
-                            >
-                              <FileSignature className="w-3.5 h-3.5 text-blue-600" />
-                              Surat Pernyataan Pembinaan
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() =>
-                                handleOpenStatementModal(
-                                  activeStudent.studentId,
-                                  "DO"
-                                )
-                              }
-                              className="text-rose-700"
-                            >
-                              <FileSignature className="w-3.5 h-3.5 text-rose-600" />
-                              Surat Pernyataan Siap DO
-                            </DropdownMenuItem>
-                          </DropdownMenuGroup>
+                              <DropdownMenuGroup>
+                                <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                  Surat Pernyataan Siswa
+                                </DropdownMenuLabel>
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    handleOpenStatementModal(
+                                      activeStudent.studentId,
+                                      "PEMBINAAN"
+                                    )
+                                  }
+                                  className="cursor-pointer"
+                                >
+                                  <FileSignature className="w-3.5 h-3.5 text-blue-600" />
+                                  Surat Pernyataan Pembinaan
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    handleOpenStatementModal(
+                                      activeStudent.studentId,
+                                      "DO"
+                                    )
+                                  }
+                                  className="text-rose-700 cursor-pointer"
+                                >
+                                  <FileSignature className="w-3.5 h-3.5 text-rose-600" />
+                                  Surat Pernyataan Siap DO
+                                </DropdownMenuItem>
+                              </DropdownMenuGroup>
 
-                          <DropdownMenuSeparator />
+                              <DropdownMenuSeparator />
 
-                          <DropdownMenuGroup>
-                            <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                              Tindak Lanjut Keluarga
-                            </DropdownMenuLabel>
-                            <DropdownMenuItem
-                              onClick={() =>
-                                handleOpenHomeVisitShortcut(activeStudent.studentId)
-                              }
-                            >
-                              <Home className="w-3.5 h-3.5 text-teal-600" />
-                              Kunjungan Rumah (Home Visit)
-                            </DropdownMenuItem>
-                          </DropdownMenuGroup>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                              <DropdownMenuGroup>
+                                <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                  Tindak Lanjut Keluarga
+                                </DropdownMenuLabel>
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    handleOpenHomeVisitShortcut(activeStudent.studentId)
+                                  }
+                                  className="cursor-pointer"
+                                >
+                                  <Home className="w-3.5 h-3.5 text-teal-600" />
+                                  Kunjungan Rumah (Home Visit)
+                                </DropdownMenuItem>
+                              </DropdownMenuGroup>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </>
+                      )}
 
                       {activeStudentLetter && (
                         <Button
@@ -1829,11 +1812,11 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                           {activeStudentViolations.map((v) => (
                             <div
                               key={v.id}
-                              className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                              className="-mx-2 px-2 py-3 rounded-lg transition-colors duration-150 hover:bg-[#f4efe3]/85 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                             >
                               <div className="min-w-0 flex-1 space-y-0.5">
                                 <p className="text-xs text-slate-800 leading-snug">
-                                  <span className="font-mono font-semibold text-slate-600 mr-1.5">
+                                  <span className="font-semibold text-slate-600 mr-1.5">
                                     {formatShortDateId(v.tanggal)} -
                                   </span>
                                   <span className="font-bold text-slate-900">
@@ -1992,12 +1975,12 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                         violationsList.map((v, i) => (
                           <TableRow
                             key={v.id}
-                            className="transition-colors hover:bg-slate-50/90 border-b border-slate-100 last:border-0"
+                            className="transition-colors hover:bg-[#faf5e8] border-b border-slate-100 last:border-0"
                           >
                             <TableCell className="text-center text-xs text-slate-500">
                               {i + 1}
                             </TableCell>
-                            <TableCell className="text-xs font-mono text-slate-600 whitespace-nowrap">
+                            <TableCell className="text-xs text-slate-700 whitespace-nowrap">
                               {formatShortDateId(v.tanggal)}
                             </TableCell>
                             <TableCell className="text-xs">
@@ -2313,7 +2296,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                           return (
                             <TableRow
                               key={`${item.kind}-${item.id}`}
-                              className="transition-colors hover:bg-slate-50/90 border-b border-slate-100 last:border-0"
+                              className="transition-colors hover:bg-[#faf5e8] border-b border-slate-100 last:border-0"
                             >
                               <TableCell className="text-center text-xs text-slate-500">
                                 {i + 1}
@@ -2346,7 +2329,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                                     <span className="font-bold text-slate-900 block">
                                       {item.namaSiswa}
                                     </span>
-                                    <span className="text-[10px] text-slate-400 font-mono">
+                                    <span className="text-[10px] text-slate-500 font-mono">
                                       NIS: {item.nis}
                                     </span>
                                   </div>
@@ -2355,7 +2338,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                               <TableCell className="text-xs font-semibold text-slate-700 whitespace-nowrap">
                                 {item.kelas}
                               </TableCell>
-                              <TableCell className="text-xs text-slate-600 font-mono whitespace-nowrap">
+                              <TableCell className="text-xs text-slate-700 whitespace-nowrap">
                                 {formatShortDateId(item.tanggal)}
                               </TableCell>
                               <TableCell className="text-xs text-slate-600">
@@ -2489,30 +2472,83 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
 
           {/* ================= TAB 4: KATALOG & ATURAN SANKSI ================= */}
           {activeTab === "rules" && (
-            <div className="p-5 sm:p-6 space-y-4">
+            <div className="p-4 sm:p-6 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#e5dcc9]">
                 <div>
                   <h2 className="text-base font-extrabold text-slate-900">
                     Katalog Jenis Pelanggaran dan Bobot Poin Baku
                   </h2>
-                  <p className="text-xs text-slate-500">
-                    Dapat disesuaikan sewaktu-waktu sesuai buku tata tertib resmi sekolah
+                  <p className="text-xs text-slate-600">
+                    Kelola daftar tata tertib, bobot poin, dan ambang batas surat peringatan sekolah.
                   </p>
                 </div>
-                {canManageViolationTypes && (
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      setEditingRule({ kategori: "Ringan", poinDefault: 10 });
-                      setRulePoinInput("10");
-                      setRuleModalOpen(true);
-                    }}
-                    className="bg-[#0d1e38] hover:bg-[#162f54] text-white text-xs inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                  {canManageThresholds && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={openThresholdModal}
+                      className="bg-white border-[#dfd6c3] text-slate-800 hover:bg-[#f4efe3] hover:border-[#c8bb9e] text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5 text-amber-700" />
+                      <span>Atur Batas Poin SP</span>
+                    </Button>
+                  )}
+                  {canManageViolationTypes && (
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setEditingRule({ kategori: "Ringan", poinDefault: 10 });
+                        setRulePoinInput("10");
+                        setRuleModalOpen(true);
+                      }}
+                      className="bg-[#0d1e38] hover:bg-[#162f54] text-white text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Tambah Aturan Baru</span>
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              {/* Ringkasan Ambang Batas Poin Aktif (Satu Pusat Pengaturan bersama Katalog Aturan) */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                {[
+                  {
+                    label: "Pembinaan Lisan",
+                    value: `${thresholds.PEMBINAAN_LISAN} Poin`,
+                    tone: "border-sky-200/80 bg-sky-50/50 text-sky-900",
+                  },
+                  {
+                    label: "Surat Peringatan 1",
+                    value: `${thresholds.SP_1} Poin`,
+                    tone: "border-amber-200/80 bg-amber-50/60 text-amber-900",
+                  },
+                  {
+                    label: "Surat Peringatan 2",
+                    value: `${thresholds.SP_2} Poin`,
+                    tone: "border-orange-200/80 bg-orange-50/60 text-orange-900",
+                  },
+                  {
+                    label: "SP 3 Pengeluaran",
+                    value: `${thresholds.SP_3} Poin`,
+                    tone: "border-rose-200/80 bg-rose-50/60 text-rose-900",
+                  },
+                ].map((tier) => (
+                  <div
+                    key={tier.label}
+                    className={cn(
+                      "rounded-xl border px-3.5 py-2.5 transition-colors hover:shadow-2xs",
+                      tier.tone
+                    )}
                   >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Tambah Aturan Baru</span>
-                  </Button>
-                )}
+                    <p className="text-[11px] font-medium opacity-80">{tier.label}</p>
+                    <p className="font-mono text-sm font-extrabold tabular-nums mt-0.5">
+                      {tier.value}
+                    </p>
+                  </div>
+                ))}
               </div>
 
               <div className="rounded-xl border border-[#e5dcc9] bg-white overflow-hidden">
@@ -2539,7 +2575,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                       violationTypesList.map((t) => (
                         <TableRow
                           key={t.id}
-                          className="transition-colors hover:bg-slate-50/90 border-b border-slate-100 last:border-0"
+                          className="transition-colors hover:bg-[#faf5e8] border-b border-slate-100 last:border-0"
                         >
                           <TableCell className="font-mono text-xs font-bold text-slate-700 whitespace-nowrap">
                             {t.kode}

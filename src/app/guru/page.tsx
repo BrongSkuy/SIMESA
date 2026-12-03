@@ -101,13 +101,17 @@ export default function GuruDashboard() {
         icon={LayoutDashboard}
         description={`Selamat bertugas, ${teacherName.replace(/\.+$/, "")}. Kelola presensi harian dan penilaian kelas Anda.`}
         roleContent={
-          <RoleBadgesStrip
-            primaryRole={primaryRole}
-            additionalRoles={additionalRoles}
-            additionalRoleDetails={additionalRoleDetails}
-            homeroomClasses={homeroomClasses}
-            variant="dark"
-          />
+          additionalRoles.length > 0 ||
+          additionalRoleDetails.length > 0 ||
+          homeroomClasses.length > 0 ? (
+            <RoleBadgesStrip
+              primaryRole={primaryRole}
+              additionalRoles={additionalRoles}
+              additionalRoleDetails={additionalRoleDetails}
+              homeroomClasses={homeroomClasses}
+              variant="dark"
+            />
+          ) : undefined
         }
         bottomContent={
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

@@ -164,8 +164,8 @@ export function StudentCounselingView() {
 
   return (
     <div className="space-y-6 pb-8">
-      {/* 1. HEADER BANNER PORTAL SISWA (Deep Navy-Teal + Foto Tunggal Tenang) */}
-      <section className="relative overflow-hidden -mt-6 -mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 pt-7 pb-8 bg-[#081a24] border-b border-teal-400/15 text-white shadow-xs">
+      {/* 1. HEADER BANNER PORTAL SISWA (Deep Navy-Teal Kompak) */}
+      <section className="relative overflow-hidden -mt-6 -mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 pt-5 pb-6 bg-[#081a24] border-b border-teal-400/15 text-white shadow-xs">
         {headerBgLoaded && (
           <Image
             src="/bg-konseling-bk.jpg"
@@ -174,24 +174,21 @@ export function StudentCounselingView() {
             sizes="100vw"
             unoptimized
             priority
-            className="object-cover object-right opacity-35 mix-blend-luminosity filter contrast-125 brightness-95 pointer-events-none select-none"
+            className="object-cover object-right opacity-25 mix-blend-luminosity filter contrast-125 brightness-95 pointer-events-none select-none"
             onError={() => setHeaderBgLoaded(false)}
           />
         )}
-        <div className="absolute inset-0 bg-gradient-to-r from-[#081a24] via-[#0c2937]/85 to-[#0f3443]/45 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#081a24] via-[#0c2937]/88 to-[#0f3443]/50 pointer-events-none" />
         <div className="absolute inset-0 bg-gradient-to-b from-[#081a24]/50 via-transparent to-[#091c26]/92 pointer-events-none" />
 
-        <div className="relative z-10 max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/10 border border-teal-300/25 text-teal-200">
-              <HeartHandshake className="w-3 h-3 text-teal-300" />
-              Portal Siswa
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-              Bimbingan Konseling dan Layanan Siswa
+        <div className="relative z-10 max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white flex items-center gap-2">
+              <HeartHandshake className="w-5 h-5 text-teal-300 shrink-0" />
+              <span>Bimbingan Konseling dan Layanan Siswa</span>
             </h1>
             <p className="text-xs sm:text-sm text-teal-100/80 max-w-xl">
-              Ruang aman pendampingan akademik, eksplorasi masa depan karir, dan akses surat izin dispensasi kelas
+              Pendampingan akademik, konsultasi karir, dan akses surat izin dispensasi kelas.
             </p>
           </div>
         </div>
@@ -212,7 +209,7 @@ export function StudentCounselingView() {
             {/* 2. ALTERNATIF BK-4: 2 KARTU UTAMA BERDAMPINGAN (Dispensasi Aktif + Ruang Aman BK) */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {/* Kartu Kiri: Kartu Izin Dispensasi Aktif */}
-              <div className="relative rounded-2xl overflow-hidden bg-gradient-to-br from-[#09242e] via-[#0e4552] to-[#12665c] border border-teal-400/25 text-white shadow-md p-5 sm:p-6 flex flex-col justify-between gap-5">
+              <div className="relative rounded-2xl overflow-hidden bg-gradient-to-br from-[#09242e] via-[#0e4552] to-[#12665c] border border-teal-400/25 text-white shadow-md transition-all duration-200 hover:border-teal-300/45 hover:shadow-lg p-5 sm:p-6 flex flex-col justify-between gap-5">
                 <div className="space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -287,7 +284,7 @@ export function StudentCounselingView() {
               </div>
 
               {/* Kartu Kanan: Ruang Aman BK */}
-              <div className="rounded-2xl border border-teal-200/80 bg-gradient-to-br from-[#fffdf8] via-[#f6fbf9] to-[#edf7f4] p-5 sm:p-6 shadow-xs flex flex-col justify-between gap-4">
+              <div className="rounded-2xl border border-teal-200/80 bg-gradient-to-br from-[#fffdf8] via-[#f6fbf9] to-[#edf7f4] p-5 sm:p-6 shadow-xs transition-all duration-200 hover:border-teal-300 hover:shadow-md flex flex-col justify-between gap-4">
                 <div className="space-y-4">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-teal-100/90 border border-teal-200 text-teal-700 flex items-center justify-center shrink-0">
@@ -297,27 +294,27 @@ export function StudentCounselingView() {
                       <h2 className="text-base font-extrabold text-slate-900">
                         Ruang Aman BK
                       </h2>
-                      <p className="text-xs text-slate-500">
-                        {profile.student.namaLengkap} | NIS {profile.student.nis}
+                      <p className="text-xs text-slate-600">
+                        {profile.student.namaLengkap} | <span className="font-mono">NIS {profile.student.nis}</span>
                       </p>
                     </div>
                   </div>
 
                   {/* 2 Mini Metric Tiles */}
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-xl bg-white border border-teal-100 p-3.5 text-center shadow-2xs">
+                    <div className="rounded-xl bg-white border border-teal-100 p-3.5 text-center shadow-2xs transition-all duration-150 hover:border-teal-300 hover:shadow-xs">
                       <p className="text-2xl font-extrabold font-mono text-slate-900 tabular-nums">
                         {sessionList.length}
                       </p>
-                      <p className="text-[11px] font-medium text-slate-500 mt-0.5">
+                      <p className="text-[11px] font-medium text-slate-600 mt-0.5">
                         Sesi Bimbingan
                       </p>
                     </div>
-                    <div className="rounded-xl bg-white border border-teal-100 p-3.5 text-center shadow-2xs">
+                    <div className="rounded-xl bg-white border border-teal-100 p-3.5 text-center shadow-2xs transition-all duration-150 hover:border-teal-300 hover:shadow-xs">
                       <p className="text-2xl font-extrabold font-mono text-teal-800 tabular-nums">
                         {monitoringList.length}
                       </p>
-                      <p className="text-[11px] font-medium text-slate-500 mt-0.5">
+                      <p className="text-[11px] font-medium text-slate-600 mt-0.5">
                         Catatan Pantauan
                       </p>
                     </div>
@@ -476,7 +473,7 @@ export function StudentCounselingView() {
                         {sessionList.map((item) => (
                           <div
                             key={item.id}
-                            className="p-3.5 rounded-xl border border-slate-200/80 bg-white text-xs space-y-1.5 transition-colors hover:bg-slate-50/90 hover:border-slate-300"
+                            className="p-3.5 rounded-xl border border-slate-200/80 bg-white text-xs space-y-1.5 transition-all duration-150 hover:bg-teal-50/40 hover:border-teal-200/90 hover:shadow-2xs"
                           >
                             <div className="flex flex-wrap justify-between items-center gap-2">
                               <span className="font-bold text-slate-900">
@@ -547,7 +544,7 @@ export function StudentCounselingView() {
                       {monitoringList.map((log) => (
                         <div
                           key={log.id}
-                          className="p-3.5 rounded-xl border border-slate-200/80 bg-white text-xs space-y-1.5 transition-colors hover:bg-slate-50/90 hover:border-slate-300"
+                          className="p-3.5 rounded-xl border border-slate-200/80 bg-white text-xs space-y-1.5 transition-all duration-150 hover:bg-teal-50/40 hover:border-teal-200/90 hover:shadow-2xs"
                         >
                           <div className="flex flex-wrap justify-between items-center gap-2">
                             <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-50 text-teal-800 border border-teal-200">
@@ -590,7 +587,7 @@ export function StudentCounselingView() {
                       {allDispensations.map((disp) => (
                         <div
                           key={disp.id}
-                          className="p-3.5 rounded-xl border border-slate-200/80 bg-white flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 transition-colors hover:bg-slate-50/90 hover:border-slate-300"
+                          className="p-3.5 rounded-xl border border-slate-200/80 bg-white flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 transition-all duration-150 hover:bg-teal-50/40 hover:border-teal-200/90 hover:shadow-2xs"
                         >
                           <div className="space-y-1 text-xs">
                             <div className="flex flex-wrap items-center gap-2">

@@ -828,8 +828,8 @@ export function EraporManagementView({
             </div>
 
             {/* Baris Parameter Filter Lengkap */}
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <div className="relative flex-1 min-w-[200px] max-w-xs">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 pt-1">
+              <div className="relative w-full sm:flex-1 sm:min-w-[200px] sm:max-w-xs">
                 <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <Input
                   placeholder="Cari nama siswa atau NIS..."
@@ -839,17 +839,18 @@ export function EraporManagementView({
                 />
               </div>
 
-              <div className="flex items-center gap-1 text-xs text-slate-400 ml-0.5">
+              <div className="hidden sm:flex items-center gap-1 text-xs text-slate-400 ml-0.5">
                 <Filter className="w-3.5 h-3.5" />
               </div>
 
+              <div className="grid grid-cols-2 sm:contents gap-2">
               <Select
                 value={ketuntasanFilter}
                 onValueChange={(val) => {
                   if (val) setKetuntasanFilter(val);
                 }}
               >
-                <SelectTrigger className="w-40 h-8 text-xs">
+                <SelectTrigger className="w-full sm:w-40 h-8 text-xs cursor-pointer">
                   <SelectValue placeholder="Ketuntasan Nilai">
                     {(val) =>
                       !val || val === "all" ? "Semua Ketuntasan" : val
@@ -872,7 +873,7 @@ export function EraporManagementView({
                   if (val) setStatusRaporFilter(val);
                 }}
               >
-                <SelectTrigger className="w-40 h-8 text-xs">
+                <SelectTrigger className="w-full sm:w-40 h-8 text-xs cursor-pointer">
                   <SelectValue placeholder="Status Rapor">
                     {(val) =>
                       !val || val === "all" ? "Semua Status Rapor" : val
@@ -893,7 +894,7 @@ export function EraporManagementView({
                   if (val) setCatatanFilter(val);
                 }}
               >
-                <SelectTrigger className="w-36 h-8 text-xs">
+                <SelectTrigger className="w-full sm:w-36 h-8 text-xs cursor-pointer">
                   <SelectValue placeholder="Catatan Wali">
                     {(val) => {
                       if (val === "terisi") return "Catatan Terisi";
@@ -915,7 +916,7 @@ export function EraporManagementView({
                   if (val) setGenderFilter(val);
                 }}
               >
-                <SelectTrigger className="w-32 h-8 text-xs">
+                <SelectTrigger className="w-full sm:w-32 h-8 text-xs cursor-pointer">
                   <SelectValue placeholder="Jenis Kelamin">
                     {(val) => {
                       if (val === "L") return "Siswa (L)";
@@ -937,7 +938,7 @@ export function EraporManagementView({
                   if (val) setSortBy(val);
                 }}
               >
-                <SelectTrigger className="w-44 h-8 text-xs">
+                <SelectTrigger className="col-span-2 sm:col-span-1 w-full sm:w-44 h-8 text-xs cursor-pointer">
                   <ArrowUpDown className="w-3 h-3 mr-1 text-slate-400 shrink-0" />
                   <SelectValue placeholder="Urutkan">
                     {(val) => {
@@ -955,6 +956,7 @@ export function EraporManagementView({
                   <SelectItem value="nis_asc">Nomor Induk (NIS)</SelectItem>
                 </SelectContent>
               </Select>
+              </div>
 
               {hasActiveFilter && (
                 <Button

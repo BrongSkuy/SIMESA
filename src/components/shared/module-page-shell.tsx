@@ -173,7 +173,7 @@ export function ModulePageShell({
       {/* 1. ASYMMETRIC DARK ATMOSPHERIC HERO HEADER */}
       <section
         className={cn(
-          "relative overflow-hidden -mt-6 -mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 pt-6 pb-16 sm:pb-20 border-b border-white/10 text-white print:hidden",
+          "relative overflow-hidden -mt-6 -mx-4 sm:-mx-6 lg:-mx-8 xl:-mx-10 px-4 sm:px-6 lg:px-8 xl:px-10 pt-5 pb-13 sm:pb-15 border-b border-white/10 text-white print:hidden",
           t.sectionBg
         )}
       >
@@ -185,7 +185,7 @@ export function ModulePageShell({
             sizes="100vw"
             unoptimized
             priority
-            className="object-cover object-right opacity-30 mix-blend-luminosity filter contrast-125 brightness-95 pointer-events-none select-none"
+            className="object-cover object-right opacity-25 mix-blend-luminosity filter contrast-125 brightness-95 pointer-events-none select-none"
             onError={() => setBgLoaded(false)}
           />
         )}
@@ -202,22 +202,22 @@ export function ModulePageShell({
           )}
         />
 
-        <div className="relative z-10 max-w-7xl mx-auto space-y-5">
+        <div className="relative z-10 max-w-7xl mx-auto space-y-4">
           {/* Baris Atas: Judul Kiri & Tombol Aksi Kanan */}
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div className="space-y-1.5">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-3.5">
+            <div className="space-y-1">
               {eyebrow && (
                 <span
                   className={cn(
-                    "inline-flex items-center px-3 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-widest border",
+                    "inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-widest border",
                     t.eyebrow
                   )}
                 >
                   {eyebrow}
                 </span>
               )}
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white flex items-center gap-2.5">
-                {Icon && <Icon className={cn("w-6 h-6 shrink-0", t.icon)} />}
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white flex items-center gap-2">
+                {Icon && <Icon className={cn("w-5 h-5 sm:w-6 sm:h-6 shrink-0", t.icon)} />}
                 <span>{title}</span>
               </h1>
               {description && (
@@ -279,8 +279,8 @@ export function ModulePageShell({
                       type="button"
                       onClick={stat.onClick}
                       className={cn(
-                        "px-4 py-2.5 text-left transition-colors duration-200 cursor-pointer hover:bg-white/[0.09] active:bg-white/[0.13] focus-visible:outline-none focus-visible:bg-white/[0.10]",
-                        stat.active && "bg-white/[0.11]"
+                        "px-4 py-2.5 text-left transition-colors duration-200 cursor-pointer hover:bg-white/[0.15] active:bg-white/[0.18] focus-visible:outline-none focus-visible:bg-white/[0.14]",
+                        stat.active && "bg-white/[0.14]"
                       )}
                     >
                       {content}
@@ -293,8 +293,8 @@ export function ModulePageShell({
                     <div
                       key={`${stat.label}-${idx}`}
                       className={cn(
-                        "flex items-start justify-between gap-2 px-4 py-2.5 text-left transition-colors duration-200 hover:bg-white/[0.09] active:bg-white/[0.13]",
-                        stat.active && "bg-white/[0.11]"
+                        "flex items-start justify-between gap-2 px-4 py-2.5 text-left transition-colors duration-200 hover:bg-white/[0.15] active:bg-white/[0.18]",
+                        stat.active && "bg-white/[0.14]"
                       )}
                     >
                       <button
@@ -313,7 +313,7 @@ export function ModulePageShell({
                   <div
                     key={`${stat.label}-${idx}`}
                     className={cn(
-                      "px-4 py-2.5 text-left transition-colors duration-200 hover:bg-white/[0.07]",
+                      "px-4 py-2.5 text-left transition-colors duration-200 hover:bg-white/[0.10]",
                       stat.action && "flex items-start justify-between gap-2"
                     )}
                   >
@@ -329,13 +329,13 @@ export function ModulePageShell({
         </div>
       </section>
 
-      {/* 2. OVERLAPPING WHITE SHEET + OPTIONAL FOLDER TABS */}
-      <div className="relative z-20 max-w-7xl mx-auto px-0 sm:px-2 lg:px-4 -mt-11 sm:-mt-12 print:mt-0 print:px-0 print:max-w-none">
+      {/* 2. OVERLAPPING WHITE SHEET + OPTIONAL FOLDER TABS (RATA KIRI SESUAI LAW OF PROXIMITY) */}
+      <div className="relative z-20 max-w-7xl mx-auto px-0 sm:px-2 lg:px-4 -mt-10 sm:-mt-11 print:mt-0 print:px-0 print:max-w-none">
         {hasTabs && tabs && (
           <div
             role="tablist"
             aria-label={tabsLabel}
-            className="flex flex-nowrap items-end justify-start sm:justify-end overflow-x-auto snap-x snap-proximity px-3 sm:pr-7 gap-1.5 print:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex flex-nowrap items-end justify-start overflow-x-auto snap-x snap-proximity px-3 sm:px-6 gap-1.5 print:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {tabs.map((tab, idx) => {
               const isActive = activeTab === tab.key;
