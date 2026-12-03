@@ -357,7 +357,7 @@ async function seed() {
   const kriteria = [
     { namaKriteria: "Kehadiran", bobot: 30, tipe: "Otomatis" as const, deskripsi: "Persentase kehadiran siswa (otomatis dari data absensi)" },
     { namaKriteria: "Nilai Akademik", bobot: 25, tipe: "Manual" as const, deskripsi: "Rata-rata nilai akademik siswa" },
-    { namaKriteria: "Kedisiplinan", bobot: 20, tipe: "Manual" as const, deskripsi: "Penilaian kedisiplinan oleh guru" },
+    { namaKriteria: "Kedisiplinan", bobot: 20, tipe: "Otomatis" as const, deskripsi: "Skor kedisiplinan siswa (otomatis dari poin aktif Buku Poin)" },
     { namaKriteria: "Sikap & Perilaku", bobot: 15, tipe: "Manual" as const, deskripsi: "Penilaian sikap dan perilaku di sekolah" },
     { namaKriteria: "Keaktifan", bobot: 10, tipe: "Manual" as const, deskripsi: "Keaktifan dalam kegiatan sekolah" },
   ];
@@ -683,6 +683,7 @@ async function seed() {
       keterangan: "Terlambat 8 menit karena kendala transportasi",
       status: "Selesai Dibina",
       tindakLanjut: "Diberi teguran lisan dan doa apel mandiri",
+      periode: "2025/2026-Genap",
     }).catch(() => {});
   }
 
@@ -697,6 +698,7 @@ async function seed() {
         lokasi: "Ruang Kelas X-A",
         keterangan: "Tidak memakai sabuk logo resmi sekolah",
         status: "Tercatat",
+        periode: "2025/2026-Genap",
       },
       {
         studentId: rizki.id,
@@ -708,6 +710,7 @@ async function seed() {
         keterangan: "Meninggalkan jam pelajaran Matematika tanpa izin",
         status: "Diproses BK",
         tindakLanjut: "Dipanggil konseling BK sesi pembinaan lisan",
+        periode: "2025/2026-Genap",
       },
     ]).catch(() => {});
   }
@@ -723,6 +726,7 @@ async function seed() {
         lokasi: "Gerbang Depan",
         keterangan: "Terlambat hadir apel pagi",
         status: "Selesai Dibina",
+        periode: "2025/2026-Genap",
       },
       {
         studentId: dimas.id,
@@ -733,6 +737,7 @@ async function seed() {
         lokasi: "Lab Komputer",
         keterangan: "Bermain game online saat praktikum berlangsung",
         status: "Tercatat",
+        periode: "2025/2026-Genap",
       },
       {
         studentId: dimas.id,
@@ -744,6 +749,7 @@ async function seed() {
         keterangan: "Ditemukan membawa rokok elektrik di area sekolah",
         status: "Diproses BK",
         tindakLanjut: "Rekomendasi penerbitan Surat Peringatan I",
+        periode: "2025/2026-Genap",
       },
     ]).catch(() => {});
 

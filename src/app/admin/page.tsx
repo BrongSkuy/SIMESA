@@ -34,6 +34,7 @@ import {
   Tooltip,
 } from "recharts";
 import { cn } from "@/lib/utils";
+import { isAttendanceCriteria, isDisciplineCriteria } from "@/lib/spk-utils";
 import { StatCard } from "@/components/shared/stat-card";
 import { PageHeader } from "@/components/shared/page-header";
 import { RoleBadgesStrip } from "@/components/shared/role-badges-strip";
@@ -86,6 +87,13 @@ interface SpkLeaderboardEntry {
   persentase: number;
   detailRaw?: Record<string, number>;
   detailNormalisasi?: Record<string, number>;
+  disciplineSummary?: {
+    poinAktif: number;
+    batasSp3: number;
+    skorKedisiplinan: number;
+    kasusAktif: number;
+    selesaiDibina: number;
+  };
 }
 
 interface SpkCriteriaItem {
@@ -218,7 +226,7 @@ export default function AdminDashboard() {
   const kehadiranCriteriaId = useMemo(() => {
     const found = criteriaList.find(
       (c) =>
-        c.tipe === "Otomatis" ||
+        isAttendanceCriteria(c) ||
         c.namaKriteria.toLowerCase().includes("kehadiran")
     );
     return found?.id;
@@ -1046,7 +1054,12 @@ export default function AdminDashboard() {
                             <td className="py-2.5 px-3 text-slate-800">
                               <span className="font-semibold">{crit.namaKriteria}</span>
                               <span className="text-slate-400 text-xs block">
-                                Bobot: {crit.bobot} ({crit.tipe})
+                                Bobot: {crit.bobot}% ({crit.tipe}
+                                {isDisciplineCriteria(crit) &&
+                                selectedStudent.disciplineSummary
+                                  ? ` | ${selectedStudent.disciplineSummary.poinAktif} poin aktif`
+                                  : ""}
+                                )
                               </span>
                             </td>
                             <td className="py-2.5 px-3 text-right font-medium text-slate-700 tabular-nums">

@@ -841,9 +841,9 @@ export default function AdminNilaiPage() {
               ))}
             </SelectContent>
           </Select>
-          <p className="text-[11px] text-slate-400">
-            Pilih <span className="font-medium text-slate-500">Umum</span> pada
-            mata pelajaran apabila mengisi kriteria non-akademik.
+          <p className="text-[11px] text-slate-500">
+            Kriteria <span className="font-medium text-slate-700">Kehadiran</span> dan{" "}
+            <span className="font-medium text-slate-700">Kedisiplinan</span> dihitung otomatis dari modul Absensi dan Buku Poin Pelanggaran.
           </p>
         </div>
       </SessionSetup>

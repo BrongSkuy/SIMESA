@@ -151,7 +151,7 @@ export const mockMapel: Mapel[] = [
 export const mockSpkCriteria: SpkCriteria[] = [
   { id: "c1", namaKriteria: "Nilai Akademik", bobot: 30, tipe: "Otomatis", deskripsi: "Rata-rata nilai akademik seluruh mata pelajaran" },
   { id: "c2", namaKriteria: "Kehadiran", bobot: 25, tipe: "Otomatis", deskripsi: "Persentase kehadiran siswa dari total hari efektif" },
-  { id: "c3", namaKriteria: "Kedisiplinan", bobot: 20, tipe: "Manual", deskripsi: "Penilaian kedisiplinan dari guru wali kelas" },
+  { id: "c3", namaKriteria: "Kedisiplinan", bobot: 20, tipe: "Otomatis", deskripsi: "Skor kedisiplinan siswa (otomatis dari poin aktif Buku Poin)" },
   { id: "c4", namaKriteria: "Keaktifan Ekskul", bobot: 15, tipe: "Manual", deskripsi: "Keaktifan dalam kegiatan ekstrakurikuler" },
   { id: "c5", namaKriteria: "Prestasi Lomba", bobot: 10, tipe: "Manual", deskripsi: "Prestasi dalam perlombaan internal/eksternal" },
 ];

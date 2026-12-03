@@ -3,6 +3,7 @@ import { parseJsonBody, spkScoresPostSchema } from "@/lib/api-validation";
 import { db } from "@/db";
 import {
   spkScores,
+  spkCriteria,
   students,
   academicYears,
   spkGradingCategories,
@@ -10,6 +11,7 @@ import {
 } from "@/db/schema";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { DEFAULT_PERIODE } from "@/lib/utils";
+import { ensureSpkDisciplineSchema } from "@/lib/spk-discipline-db";
 import { verifyTeacherSubjectAccess } from "@/lib/teacher-auth";
 import { getRequestAuth } from "@/lib/rbac-server";
 import { logActivity } from "@/lib/audit-server";
@@ -175,6 +177,21 @@ export async function POST(request: NextRequest) {
     const rawMapel = body.mapel;
     const kelas = body.kelas;
     const criteriaId = body.criteriaId;
+
+    await ensureSpkDisciplineSchema();
+    const [targetCriteria] = await db
+      .select()
+      .from(spkCriteria)
+      .where(eq(spkCriteria.id, criteriaId))
+      .limit(1);
+    if (targetCriteria?.tipe === "Otomatis") {
+      return NextResponse.json(
+        {
+          error: `Kriteria ${targetCriteria.namaKriteria} bersifat otomatis dan dihitung oleh sistem, tidak dapat diinput secara manual.`,
+        },
+        { status: 400 }
+      );
+    }
 
     // Strict Curriculum Subject & Ownership Check for non-admin teachers
     if (!access.isAdmin) {
@@ -393,6 +410,21 @@ export async function DELETE(request: NextRequest) {
   if (!kelas || !criteriaId) {
     return NextResponse.json(
       { error: "Parameter wajib tidak lengkap" },
+      { status: 400 }
+    );
+  }
+
+  await ensureSpkDisciplineSchema();
+  const [targetCriteria] = await db
+    .select()
+    .from(spkCriteria)
+    .where(eq(spkCriteria.id, criteriaId))
+    .limit(1);
+  if (targetCriteria?.tipe === "Otomatis") {
+    return NextResponse.json(
+      {
+        error: `Kriteria ${targetCriteria.namaKriteria} bersifat otomatis dan tidak dapat dihapus secara manual.`,
+      },
       { status: 400 }
     );
   }

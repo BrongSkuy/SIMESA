@@ -164,12 +164,14 @@ export const studentViolations = sqliteTable("student_violations", {
   keterangan: text("keterangan"),
   status: text("status", { enum: ["Tercatat", "Diproses BK", "Selesai Dibina"] }).notNull().default("Tercatat"),
   tindakLanjut: text("tindak_lanjut"),
+  periode: text("periode"), // e.g. "2025/2026-Genap" (null-safe untuk data historis)
   createdAt: integer("created_at").$defaultFn(() => Date.now()),
 }, (table) => [
   index("student_violations_student_idx").on(table.studentId),
   index("student_violations_type_idx").on(table.violationTypeId),
   index("student_violations_tanggal_idx").on(table.tanggal),
   index("student_violations_status_idx").on(table.status),
+  index("student_violations_periode_idx").on(table.periode),
 ]);
 
 // --- Surat Peringatan (SP 1, SP 2, SP 3) ---

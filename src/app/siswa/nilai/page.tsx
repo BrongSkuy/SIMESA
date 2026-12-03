@@ -24,9 +24,16 @@ import {
   ChevronRight,
   BookMarked,
   Lock,
+  ShieldCheck,
+  ArrowUpRight,
 } from "lucide-react";
 import { toast } from "sonner";
 import { getStudentEraporGateInfo, type EraporStatus } from "@/lib/erapor-utils";
+import {
+  DISCIPLINE_SCORING_EXPLANATION,
+  isAttendanceCriteria,
+  isDisciplineCriteria,
+} from "@/lib/spk-utils";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -99,6 +106,17 @@ interface SubjectTranscriptItem {
   statusPenilaian: "Lengkap" | "Sebagian" | "Belum Dinilai";
 }
 
+interface KedisiplinanData {
+  poinAktif: number;
+  batasSp3: number;
+  skorKedisiplinan: number;
+  kasusAktif: number;
+  selesaiDibina: number;
+  totalKasus: number;
+  statusSanksi: string;
+  levelSanksi: string;
+}
+
 interface ScoreData {
   student: {
     id: string;
@@ -110,6 +128,7 @@ interface ScoreData {
   criteria: CriteriaScore[];
   subjectsTranscript?: SubjectTranscriptItem[];
   kehadiran: KehadiranData | null;
+  kedisiplinan?: KedisiplinanData | null;
   totalSkorSPK: number;
   rankUmum?: number | null;
   erapor?: {
@@ -1269,6 +1288,8 @@ export default function SiswaNilaiPage() {
             {data.criteria.map((c) => {
               const tone = getScoreTone(c.nilaiRataRata);
               const pct = Math.min(100, Math.max(0, c.nilaiRataRata));
+              const isAttendanceCrit = isAttendanceCriteria(c);
+              const isDisciplineCrit = isDisciplineCriteria(c);
               return (
                 <div
                   key={c.id}
@@ -1278,7 +1299,9 @@ export default function SiswaNilaiPage() {
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex-1 min-w-0">
                         <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2 transition-colors">
-                          {c.tipe === "Otomatis" ? (
+                          {isDisciplineCrit ? (
+                            <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                          ) : isAttendanceCrit ? (
                             <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
                           ) : (
                             <BookOpen className="h-4 w-4 text-indigo-600 shrink-0" />
@@ -1298,7 +1321,7 @@ export default function SiswaNilaiPage() {
                     <div className="flex items-end justify-between">
                       <div>
                         <p className="text-xs text-slate-500 mb-0.5 transition-colors">
-                          Nilai Rata-Rata
+                          {isDisciplineCrit ? "Skor Kedisiplinan" : "Nilai Rata-Rata"}
                         </p>
                         <div className="flex items-center gap-2">
                           <p
@@ -1334,8 +1357,47 @@ export default function SiswaNilaiPage() {
                       />
                     </div>
 
+                    {/* Rincian Otomatis Buku Poin untuk Kriteria Kedisiplinan */}
+                    {isDisciplineCrit && data.kedisiplinan && (
+                      <div className="mt-4 pt-3 border-t border-slate-100 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="text-slate-600 font-medium">
+                            Poin Pelanggaran Aktif
+                          </span>
+                          <span className="font-mono font-semibold text-slate-900 tabular-nums">
+                            {data.kedisiplinan.poinAktif} dari{" "}
+                            {data.kedisiplinan.batasSp3} (batas SP 3)
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="text-slate-600 font-medium">
+                            Catatan Semester
+                          </span>
+                          <span className="text-slate-700 font-medium">
+                            {data.kedisiplinan.kasusAktif} aktif |{" "}
+                            {data.kedisiplinan.selesaiDibina} selesai dibina
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 leading-relaxed">
+                          {DISCIPLINE_SCORING_EXPLANATION}
+                        </p>
+                        <div className="pt-0.5 flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            {data.kedisiplinan.statusSanksi}
+                          </span>
+                          <Link
+                            href="/siswa/pelanggaran"
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 transition-colors"
+                          >
+                            Buka Buku Saku
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                          </Link>
+                        </div>
+                      </div>
+                    )}
+
                     {/* Per-Mapel detail if any (with bounded max-height scroll for 20+ mapels) */}
-                    {Object.keys(c.detailMapel).length > 0 && (
+                    {!isDisciplineCrit && Object.keys(c.detailMapel).length > 0 && (
                         <div className="mt-4 pt-3 border-t border-slate-100 transition-colors">
                           <div className="flex items-center justify-between mb-2">
                             <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 transition-colors">
@@ -1369,14 +1431,14 @@ export default function SiswaNilaiPage() {
                                           getScoreTone(nilai).text
                                         }`}
                                       >
-                                        {c.tipe === "Otomatis" ? `${nilai}%` : nilai}
+                                        {isAttendanceCrit ? `${nilai}%` : nilai}
                                       </span>
                                     </div>
                                     {katEntries.length > 0 && (
                                       <p className="text-[11px] text-slate-400 font-mono truncate transition-colors">
                                         {katEntries
                                           .map(([k, v]) => `${k}: ${v}`)
-                                          .join(" · ")}
+                                          .join(" | ")}
                                       </p>
                                     )}
                                   </div>
@@ -1401,7 +1463,7 @@ export default function SiswaNilaiPage() {
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
                 Skor prestasi dihitung dari gabungan seluruh aspek penilaian
-                akademik dan kehadiran sesuai bobot masing-masing.
+                akademik, kehadiran, dan kedisiplinan sesuai bobot masing-masing.
               </p>
             </div>
             <div className="overflow-x-auto">

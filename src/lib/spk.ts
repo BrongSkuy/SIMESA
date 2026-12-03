@@ -1,9 +1,32 @@
 import { db } from "@/db";
-import { spkScores, students, spkCriteria, attendance, academicYears, subjects, spkGradingCategories, teachers } from "@/db/schema";
-import { eq, and, inArray } from "drizzle-orm";
+import {
+  spkScores,
+  students,
+  spkCriteria,
+  attendance,
+  academicYears,
+  subjects,
+  spkGradingCategories,
+  teachers,
+  studentViolations,
+} from "@/db/schema";
+import { eq, and, inArray, or, isNull } from "drizzle-orm";
 import { DEFAULT_PERIODE } from "@/lib/utils";
+import { ensureSpkDisciplineSchema } from "@/lib/spk-discipline-db";
+import { getSanctionThresholds } from "@/lib/violations-server";
+import {
+  calculateActiveViolationPoints,
+  evaluateSanctionTier,
+} from "@/lib/violations";
+import {
+  isAttendanceCriteria,
+  isDisciplineCriteria,
+  calculateDisciplineScore,
+} from "@/lib/spk-utils";
 
 export async function calculateSPK(kelas: string, targetPeriode?: string) {
+  await ensureSpkDisciplineSchema();
+
   // 1. Fetch All Active Students (global school-wide normalization for consistent SAW scores)
   const allActiveStudents = await db.select().from(students).where(eq(students.status, "aktif")).all();
   
@@ -16,24 +39,39 @@ export async function calculateSPK(kelas: string, targetPeriode?: string) {
     activePeriode = activeYear ? `${activeYear.tahunAjaran}-${activeYear.semester}` : DEFAULT_PERIODE;
   }
 
-  // 3. Fetch Criteria
-  const criteriaList = await db.select().from(spkCriteria).all();
+  // 3. Fetch Criteria, Scores, Attendance, Violations, and Sanction Thresholds in parallel
+  const [criteriaList, allScores, allAttendance, periodViolations, thresholds] =
+    await Promise.all([
+      db.select().from(spkCriteria).all(),
+      db
+        .select()
+        .from(spkScores)
+        .where(eq(spkScores.periode, activePeriode))
+        .all(),
+      db
+        .select()
+        .from(attendance)
+        .where(eq(attendance.periode, activePeriode))
+        .all(),
+      db
+        .select({
+          studentId: studentViolations.studentId,
+          poin: studentViolations.poin,
+          status: studentViolations.status,
+        })
+        .from(studentViolations)
+        .where(
+          or(
+            eq(studentViolations.periode, activePeriode),
+            isNull(studentViolations.periode),
+            eq(studentViolations.periode, "")
+          )
+        )
+        .all(),
+      getSanctionThresholds(),
+    ]);
 
-  // 4. Fetch SPK Scores filtered by active period
-  const allScores = await db
-    .select()
-    .from(spkScores)
-    .where(eq(spkScores.periode, activePeriode))
-    .all();
-
-  // 5. Fetch Attendance filtered by active period
-  const allAttendance = await db
-    .select()
-    .from(attendance)
-    .where(eq(attendance.periode, activePeriode))
-    .all();
-
-  // 6. Pre-group attendance by studentId and scores by studentId & criteriaId for O(1) lookups
+  // 6. Pre-group attendance, violations, and scores by studentId for O(1) lookups
   // Only include curriculum subjects (exclude legacy/homeroom "Umum" records)
   const attendanceByStudent = new Map<string, typeof allAttendance>();
   allAttendance.forEach((a) => {
@@ -45,6 +83,16 @@ export async function calculateSPK(kelas: string, targetPeriode?: string) {
       }
       list.push(a);
     }
+  });
+
+  const violationsByStudent = new Map<string, typeof periodViolations>();
+  periodViolations.forEach((v) => {
+    let list = violationsByStudent.get(v.studentId);
+    if (!list) {
+      list = [];
+      violationsByStudent.set(v.studentId, list);
+    }
+    list.push(v);
   });
 
   const scoresByStudentAndCriteria = new Map<string, typeof allScores>();
@@ -61,35 +109,68 @@ export async function calculateSPK(kelas: string, targetPeriode?: string) {
 
   // Build raw Matrix across all active students
   const rawMatrix: Record<string, Record<string, number>> = {};
+  const disciplineByStudent: Record<
+    string,
+    {
+      poinAktif: number;
+      batasSp3: number;
+      skorKedisiplinan: number;
+      kasusAktif: number;
+      selesaiDibina: number;
+    }
+  > = {};
+
   allActiveStudents.forEach((s) => {
-     rawMatrix[s.id] = {};
-     criteriaList.forEach((c) => {
-        rawMatrix[s.id][c.id] = 0; // initialize
-     });
+    rawMatrix[s.id] = {};
+    criteriaList.forEach((c) => {
+      rawMatrix[s.id][c.id] = 0; // initialize
+    });
+    const sViolations = violationsByStudent.get(s.id) || [];
+    const poinAktif = calculateActiveViolationPoints(sViolations);
+    const selesaiDibina = sViolations.filter(
+      (v) => v.status === "Selesai Dibina"
+    ).length;
+    const kasusAktif = sViolations.length - selesaiDibina;
+    disciplineByStudent[s.id] = {
+      poinAktif,
+      batasSp3: thresholds.SP_3,
+      skorKedisiplinan: calculateDisciplineScore(poinAktif, thresholds.SP_3),
+      kasusAktif,
+      selesaiDibina,
+    };
   });
 
   for (const c of criteriaList) {
-     if (c.tipe === "Otomatis" && c.namaKriteria.toLowerCase().includes("kehadiran")) {
-        // Calculate percentage from attendance
-        allActiveStudents.forEach(s => {
-           const sAtt = attendanceByStudent.get(s.id) || [];
-           const hadir = sAtt.filter(a => a.status === "Hadir").length;
-           const total = sAtt.length;
-           rawMatrix[s.id][c.id] = total > 0 ? (hadir / total) * 100 : 0;
-        });
-     } else {
-        // Manual or specific criteria (C1 for example)
-        allActiveStudents.forEach(s => {
-           const studentScoresForC = scoresByStudentAndCriteria.get(`${s.id}-${c.id}`) || [];
-           if (studentScoresForC.length === 0) {
-              rawMatrix[s.id][c.id] = 0;
-           } else {
-              // If multiple (e.g. multiple mapels), take average
-              const sum = studentScoresForC.reduce((acc, curr) => acc + curr.nilai, 0);
-              rawMatrix[s.id][c.id] = sum / studentScoresForC.length;
-           }
-        });
-     }
+    if (isAttendanceCriteria(c)) {
+      // Calculate percentage from attendance
+      allActiveStudents.forEach((s) => {
+        const sAtt = attendanceByStudent.get(s.id) || [];
+        const hadir = sAtt.filter((a) => a.status === "Hadir").length;
+        const total = sAtt.length;
+        rawMatrix[s.id][c.id] = total > 0 ? (hadir / total) * 100 : 0;
+      });
+    } else if (isDisciplineCriteria(c)) {
+      // Automatic linear cost-to-benefit score from active Buku Poin violations
+      allActiveStudents.forEach((s) => {
+        rawMatrix[s.id][c.id] = disciplineByStudent[s.id].skorKedisiplinan;
+      });
+    } else {
+      // Manual criteria (e.g. Nilai Akademik, Sikap & Perilaku, Keaktifan)
+      allActiveStudents.forEach((s) => {
+        const studentScoresForC =
+          scoresByStudentAndCriteria.get(`${s.id}-${c.id}`) || [];
+        if (studentScoresForC.length === 0) {
+          rawMatrix[s.id][c.id] = 0;
+        } else {
+          // If multiple (e.g. multiple mapels), take average
+          const sum = studentScoresForC.reduce(
+            (acc, curr) => acc + curr.nilai,
+            0
+          );
+          rawMatrix[s.id][c.id] = sum / studentScoresForC.length;
+        }
+      });
+    }
   }
 
   // 7. Normalization (Simple Additive Weighting) — global max across all active students
@@ -130,6 +211,7 @@ export async function calculateSPK(kelas: string, targetPeriode?: string) {
         persentase: Number((finalScore * 100).toFixed(2)),
         detailRaw: rawMatrix[s.id],
         detailNormalisasi,
+        disciplineSummary: disciplineByStudent[s.id],
      };
   });
 
@@ -152,6 +234,8 @@ export async function calculateSPK(kelas: string, targetPeriode?: string) {
 }
 
 export async function validateSPKCriteriaFilled(kelas: string, targetPeriode?: string) {
+  await ensureSpkDisciplineSchema();
+
   // 1. Fetch Students (active only)
   let siswaKelas = [];
   if (kelas === "all" || kelas === "umum") {
@@ -392,6 +476,8 @@ export async function buildStudentScoreTranscript(student: {
   namaLengkap: string;
   kelas: string;
 }) {
+  await ensureSpkDisciplineSchema();
+
   // Get active academic year (with fallback to DEFAULT_PERIODE)
   const [activeYear] = await db
     .select()
@@ -410,6 +496,8 @@ export async function buildStudentScoreTranscript(student: {
     allCriteria,
     periodScores,
     periodAttendance,
+    periodViolations,
+    thresholds,
     allSubjects,
     allTeachers,
     gradingCategories,
@@ -433,6 +521,24 @@ export async function buildStudentScoreTranscript(student: {
         )
       )
       .all(),
+    db
+      .select({
+        poin: studentViolations.poin,
+        status: studentViolations.status,
+      })
+      .from(studentViolations)
+      .where(
+        and(
+          eq(studentViolations.studentId, student.id),
+          or(
+            eq(studentViolations.periode, periode),
+            isNull(studentViolations.periode),
+            eq(studentViolations.periode, "")
+          )
+        )
+      )
+      .all(),
+    getSanctionThresholds(),
     db.select().from(subjects).all(),
     db.select().from(teachers).all(),
     db
@@ -447,6 +553,17 @@ export async function buildStudentScoreTranscript(student: {
       .all(),
     calculateSPK("umum", periode),
   ]);
+
+  const poinAktifKedisiplinan = calculateActiveViolationPoints(periodViolations);
+  const selesaiDibinaCount = periodViolations.filter(
+    (v) => v.status === "Selesai Dibina"
+  ).length;
+  const kasusAktifCount = periodViolations.length - selesaiDibinaCount;
+  const skorKedisiplinan = calculateDisciplineScore(
+    poinAktifKedisiplinan,
+    thresholds.SP_3
+  );
+  const tierKedisiplinan = evaluateSanctionTier(poinAktifKedisiplinan, thresholds);
 
   // Filter out legacy/general "Umum" rows so only curriculum subjects are evaluated
   const subjectScores = periodScores.filter(
@@ -552,10 +669,12 @@ export async function buildStudentScoreTranscript(student: {
 
   // 3. Build criteria result with raw scores, category details, and SAW normalization
   const criteriaResult = allCriteria.map((c) => {
-    const isAttendanceCrit =
-      c.tipe === "Otomatis" &&
-      c.namaKriteria.toLowerCase().includes("kehadiran");
-    const crScores = subjectScores.filter((s) => s.criteriaId === c.id);
+    const isAttendanceCrit = isAttendanceCriteria(c);
+    const isDisciplineCrit = isDisciplineCriteria(c);
+    const crScores =
+      isAttendanceCrit || isDisciplineCrit
+        ? []
+        : subjectScores.filter((s) => s.criteriaId === c.id);
 
     const mapelScores: Record<string, number> = isAttendanceCrit
       ? { ...attendanceMapelScores }
@@ -593,6 +712,11 @@ export async function buildStudentScoreTranscript(student: {
         mySpk?.detailRaw?.[c.id] !== undefined
           ? mySpk.detailRaw[c.id]
           : rawPersentaseKehadiran;
+    } else if (isDisciplineCrit) {
+      rawAvg =
+        mySpk?.detailRaw?.[c.id] !== undefined
+          ? mySpk.detailRaw[c.id]
+          : skorKedisiplinan;
     } else if (crScores.length > 0) {
       rawAvg =
         crScores.reduce((acc, curr) => acc + curr.nilai, 0) / crScores.length;
@@ -825,6 +949,16 @@ export async function buildStudentScoreTranscript(student: {
       alfa: totalAlfa,
       total: totalRecords,
       persentase: persentaseKehadiran,
+    },
+    kedisiplinan: {
+      poinAktif: poinAktifKedisiplinan,
+      batasSp3: thresholds.SP_3,
+      skorKedisiplinan,
+      kasusAktif: kasusAktifCount,
+      selesaiDibina: selesaiDibinaCount,
+      totalKasus: periodViolations.length,
+      statusSanksi: tierKedisiplinan.status,
+      levelSanksi: tierKedisiplinan.level,
     },
     totalSkorSPK,
     rankUmum: mySpk?.rank ?? null,
