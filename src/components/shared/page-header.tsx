@@ -36,8 +36,8 @@ export function PageHeader({
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl sm:text-[26px] font-extrabold tracking-tight text-white flex items-center gap-2.5">
-                {Icon && <Icon className="w-5 h-5 sm:w-6 sm:h-6 text-blue-400 shrink-0" />}
+              <h1 className="text-[26px] sm:text-3xl lg:text-[34px] font-extrabold tracking-tight leading-tight text-white flex items-center gap-3">
+                {Icon && <Icon className="w-6 h-6 sm:w-7 sm:h-7 text-blue-400 shrink-0" />}
                 <span>{title}</span>
               </h1>
               {badge &&

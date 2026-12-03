@@ -354,8 +354,8 @@ export const AUDIT_KPI_CARD_INFO: Record<AuditKpiKey, AuditKpiCardInfo> = {
         aktivitas: "Penyimpanan dan pembaruan nilai Tugas, UTS, UAS, Praktik, dan aspek penilaian.",
       },
       {
-        halaman: "E-Rapor Internal",
-        lokasiMenu: "Menu Operasional - E-Rapor",
+        halaman: "E-Rapor Siswa",
+        lokasiMenu: "Menu Operasional - E-Rapor Siswa",
         aktivitas: "Pengisian catatan wali kelas, ekstrakurikuler, status pengesahan, dan cetak rapor.",
       },
       {

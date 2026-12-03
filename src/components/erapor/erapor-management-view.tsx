@@ -739,7 +739,7 @@ export function EraporManagementView({
               className="sm:max-w-5xl gap-0 p-0 overflow-hidden bg-slate-100 border border-slate-200"
             >
               <DialogTitle className="sr-only">
-                Pratinjau E-Rapor Internal
+                Pratinjau E-Rapor Siswa
               </DialogTitle>
               {activeReportData && (
                 <ReportCardPrintView
