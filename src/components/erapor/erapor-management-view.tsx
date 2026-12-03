@@ -17,6 +17,7 @@ import {
   Send,
   ShieldAlert,
   ArrowLeft,
+  Building2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
@@ -81,6 +82,40 @@ interface KelasOption {
   waliKelas?: string | null;
 }
 
+const TINGKAT_ORDER: Record<string, number> = {
+  X: 1,
+  XI: 2,
+  XII: 3,
+};
+
+function normalizeTingkat(
+  tingkat?: string | null,
+  namaKelas?: string | null
+): string {
+  const raw = String(tingkat ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/^KELAS\s+/, "");
+
+  if (raw === "10" || raw === "X") return "X";
+  if (raw === "11" || raw === "XI") return "XI";
+  if (raw === "12" || raw === "XII") return "XII";
+
+  const cls = String(namaKelas ?? "").trim().toUpperCase();
+  if (/^(XII|12)\b/.test(cls)) return "XII";
+  if (/^(XI|11)\b/.test(cls)) return "XI";
+  if (/^(X|10)\b/.test(cls)) return "X";
+
+  return raw || "Lainnya";
+}
+
+function compareTingkat(a: string, b: string): number {
+  const oa = TINGKAT_ORDER[a] ?? 99;
+  const ob = TINGKAT_ORDER[b] ?? 99;
+  if (oa !== ob) return oa - ob;
+  return a.localeCompare(b, "id", { numeric: true });
+}
+
 interface EraporManagementViewProps {
   portal?: "admin" | "guru";
 }
@@ -92,6 +127,7 @@ export function EraporManagementView({
     null
   );
   const [kelasList, setKelasList] = useState<KelasOption[]>([]);
+  const [selectedTingkat, setSelectedTingkat] = useState<string>("");
   const [selectedKelas, setSelectedKelas] = useState<string>("");
   const [loadingClasses, setLoadingClasses] = useState(true);
 
@@ -181,18 +217,30 @@ export function EraporManagementView({
           access.allowedClasses.map((k) => k.trim().toLowerCase())
         );
 
-        const accessibleClasses =
+        const accessibleClasses = (
           access.scope === "homeroom"
             ? allClasses.filter((c) =>
                 allowedSet.has(c.namaKelas.trim().toLowerCase())
               )
-            : allClasses;
+            : allClasses
+        ).sort((a, b) => {
+          const ta = normalizeTingkat(a.tingkat, a.namaKelas);
+          const tb = normalizeTingkat(b.tingkat, b.namaKelas);
+          const diff = compareTingkat(ta, tb);
+          if (diff !== 0) return diff;
+          return a.namaKelas.localeCompare(b.namaKelas, "id", { numeric: true });
+        });
 
         setKelasList(accessibleClasses);
         if (accessibleClasses.length > 0) {
-          setSelectedKelas(accessibleClasses[0].namaKelas);
-          setBulkSelectedClasses([accessibleClasses[0].namaKelas]);
+          const firstClass = accessibleClasses[0];
+          setSelectedTingkat(
+            normalizeTingkat(firstClass.tingkat, firstClass.namaKelas)
+          );
+          setSelectedKelas(firstClass.namaKelas);
+          setBulkSelectedClasses([firstClass.namaKelas]);
         } else {
+          setSelectedTingkat("");
           setSelectedKelas("");
           setBulkSelectedClasses([]);
         }
@@ -208,6 +256,43 @@ export function EraporManagementView({
       cancelled = true;
     };
   }, []);
+
+  // Kelompokkan kelas berdasarkan Tingkat (X, XI, XII) agar tab tetap rapi meski jumlah kelas banyak
+  const tingkatGroups = useMemo(() => {
+    const map = new Map<string, KelasOption[]>();
+    for (const c of kelasList) {
+      const t = normalizeTingkat(c.tingkat, c.namaKelas);
+      const list = map.get(t) ?? [];
+      list.push(c);
+      map.set(t, list);
+    }
+    return Array.from(map.entries())
+      .sort(([a], [b]) => compareTingkat(a, b))
+      .map(([tingkat, classes]) => ({
+        tingkat,
+        classes: [...classes].sort((a, b) =>
+          a.namaKelas.localeCompare(b.namaKelas, "id", { numeric: true })
+        ),
+      }));
+  }, [kelasList]);
+
+  const classesInSelectedTingkat = useMemo(() => {
+    const found = tingkatGroups.find((g) => g.tingkat === selectedTingkat);
+    return found ? found.classes : kelasList;
+  }, [tingkatGroups, selectedTingkat, kelasList]);
+
+  const handleSelectTingkat = (tingkat: string) => {
+    setSelectedTingkat(tingkat);
+    const group = tingkatGroups.find((g) => g.tingkat === tingkat);
+    if (group && group.classes.length > 0) {
+      const alreadyInGroup = group.classes.some(
+        (c) => c.namaKelas === selectedKelas
+      );
+      if (!alreadyInGroup) {
+        setSelectedKelas(group.classes[0].namaKelas);
+      }
+    }
+  };
 
   // 2. Muat ringkasan rapor kelas setiap kali selectedKelas berubah
   const loadClassSummary = async (kelasName: string) => {
@@ -575,13 +660,24 @@ export function EraporManagementView({
       description="Rekap nilai akhir, catatan wali kelas, dan pencetakan rapor resmi semester."
       icon={FileSpreadsheet}
       theme="emerald"
-      tabsLabel="Pilih kelas E-Rapor"
-      tabs={kelasList.map((c) => ({
-        key: c.namaKelas,
-        label: `Kelas ${c.namaKelas}`,
+      tabsLabel="Pilih tingkat kelas E-Rapor"
+      tabs={tingkatGroups.map((g) => ({
+        key: g.tingkat,
+        label: g.tingkat === "Lainnya" ? "Lainnya" : `Tingkat ${g.tingkat}`,
+        badge: (
+          <span
+            className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold leading-none ${
+              selectedTingkat === g.tingkat
+                ? "bg-emerald-100 text-emerald-700"
+                : "bg-white/15 text-emerald-100"
+            }`}
+          >
+            {g.classes.length}
+          </span>
+        ),
       }))}
-      activeTab={selectedKelas}
-      onTabChange={setSelectedKelas}
+      activeTab={selectedTingkat}
+      onTabChange={handleSelectTingkat}
       stats={[
         {
           label: "Total Siswa",
@@ -786,10 +882,42 @@ export function EraporManagementView({
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <CardTitle className="text-base font-bold text-slate-900 tracking-tight">
-                    Rekapitulasi Rapor Siswa Kelas {selectedKelas}
+                    Rekapitulasi Rapor Siswa
                   </CardTitle>
+
+                  <Select
+                    value={selectedKelas}
+                    onValueChange={(val) => {
+                      if (val) setSelectedKelas(val);
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-label="Pilih kelas E-Rapor"
+                      className="h-8 w-auto min-w-[136px] bg-emerald-50/80 border-emerald-200 text-emerald-900 font-semibold text-xs hover:bg-emerald-100/70 transition-colors cursor-pointer"
+                    >
+                      <Building2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <SelectValue placeholder="Pilih Kelas">
+                        {(val) => (val ? `Kelas ${val}` : "Pilih Kelas")}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {classesInSelectedTingkat.map((c) => (
+                        <SelectItem key={c.id} value={c.namaKelas}>
+                          <span className="font-semibold">
+                            Kelas {c.namaKelas}
+                          </span>
+                          {c.waliKelas ? (
+                            <span className="text-slate-400 ml-1.5 text-[11px]">
+                              • {c.waliKelas}
+                            </span>
+                          ) : null}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
                   {summaryData && (
-                    <span className="inline-flex items-center gap-1.5 text-[11px] bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-0.5 text-slate-600">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-slate-600">
                       <span>Wali Kelas: <strong className="text-slate-900">{summaryData.waliKelas}</strong></span>
                       <span className="text-slate-300">|</span>
                       <strong className="text-emerald-700">{summaryData.periode.replace("-", " ")}</strong>

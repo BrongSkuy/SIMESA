@@ -149,7 +149,7 @@ export function EraporBulkPrintModal({
                 <p className="text-[11px] font-medium text-slate-600">
                   Centang kelas yang ingin dicetak:
                 </p>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto pr-1">
                   {kelasList.map((cls) => {
                     const checked = bulkSelectedClasses.includes(cls.namaKelas);
                     return (
