@@ -208,7 +208,7 @@ export function HomeVisitModal({
                 <SelectContent className="max-h-56">
                   {studentsList.map((s) => (
                     <SelectItem key={s.id} value={s.id} className="text-xs">
-                      {s.namaLengkap} | Kelas {s.kelas} | NIS {s.nis}
+                      {s.namaLengkap} ({s.kelas}, NIS {s.nis})
                     </SelectItem>
                   ))}
                 </SelectContent>

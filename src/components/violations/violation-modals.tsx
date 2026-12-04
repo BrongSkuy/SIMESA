@@ -272,13 +272,18 @@ export function ViolationIssueSpModal({
             <span>Terbitkan Surat Peringatan Resmi</span>
           </DialogTitle>
           {targetStudent ? (
-            <p className="text-xs text-slate-500">
-              Siswa: <strong>{targetStudent.namaLengkap}</strong> (
-              {targetStudent.kelas}) | Akumulasi:{" "}
-              <strong className="text-rose-600">
-                {targetStudent.totalPoints} Poin
-              </strong>
-            </p>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500">
+              <span>
+                Siswa: <strong className="text-slate-800">{targetStudent.namaLengkap}</strong> ({targetStudent.kelas})
+              </span>
+              <span className="h-3 w-px bg-slate-200" aria-hidden="true" />
+              <span>
+                Akumulasi:{" "}
+                <strong className="text-rose-600">
+                  {targetStudent.totalPoints} Poin
+                </strong>
+              </span>
+            </div>
           ) : (
             <p className="text-xs text-slate-500">
               Pilih siswa dan lengkapi rincian Surat Peringatan resmi sekolah.
@@ -299,7 +304,7 @@ export function ViolationIssueSpModal({
                 <SelectContent className="max-h-56">
                   {studentsOptions.map((s) => (
                     <SelectItem key={s.studentId} value={s.studentId} className="text-xs">
-                      {s.namaLengkap} | {s.kelas} ({s.totalPoints} Poin)
+                      {s.namaLengkap} ({s.kelas}, {s.totalPoints} Poin)
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -587,7 +592,7 @@ export function ViolationStatementModal({
                     if (!val) return "Pilih siswa...";
                     const found = studentsOptions.find((s) => s.studentId === val);
                     return found
-                      ? `${found.namaLengkap} | ${found.kelas} (${found.totalPoints} Poin)`
+                      ? `${found.namaLengkap} (${found.kelas}, ${found.totalPoints} Poin)`
                       : "Pilih siswa...";
                   }}
                 </SelectValue>
@@ -595,7 +600,7 @@ export function ViolationStatementModal({
               <SelectContent className="max-h-56">
                 {studentsOptions.map((s) => (
                   <SelectItem key={s.studentId} value={s.studentId} className="text-xs">
-                    {s.namaLengkap} | {s.kelas} ({s.totalPoints} Poin)
+                    {s.namaLengkap} ({s.kelas}, {s.totalPoints} Poin)
                   </SelectItem>
                 ))}
               </SelectContent>

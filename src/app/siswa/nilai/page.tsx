@@ -1373,10 +1373,20 @@ export default function SiswaNilaiPage() {
                           <span className="text-slate-600 font-medium">
                             Catatan Semester
                           </span>
-                          <span className="text-slate-700 font-medium">
-                            {data.kedisiplinan.kasusAktif} aktif |{" "}
-                            {data.kedisiplinan.selesaiDibina} selesai dibina
-                          </span>
+                          <div className="flex flex-wrap items-center justify-end gap-1.5">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border tabular-nums ${
+                                data.kedisiplinan.kasusAktif > 0
+                                  ? "bg-amber-50 text-amber-700 border-amber-200"
+                                  : "bg-slate-50 text-slate-600 border-slate-200"
+                              }`}
+                            >
+                              {data.kedisiplinan.kasusAktif} aktif
+                            </span>
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border tabular-nums bg-emerald-50 text-emerald-700 border-emerald-200">
+                              {data.kedisiplinan.selesaiDibina} selesai dibina
+                            </span>
+                          </div>
                         </div>
                         <p className="text-[11px] text-slate-500 leading-relaxed">
                           {DISCIPLINE_SCORING_EXPLANATION}
@@ -1445,11 +1455,16 @@ export default function SiswaNilaiPage() {
                                       </span>
                                     </div>
                                     {katEntries.length > 0 && (
-                                      <p className="text-[11px] text-slate-400 font-mono truncate transition-colors">
-                                        {katEntries
-                                          .map(([k, v]) => `${k}: ${v}`)
-                                          .join(" | ")}
-                                      </p>
+                                      <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                                        {katEntries.map(([k, v]) => (
+                                          <span
+                                            key={k}
+                                            className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200/80 text-[10.5px] text-slate-500 font-mono tabular-nums"
+                                          >
+                                            {k}: {v}
+                                          </span>
+                                        ))}
+                                      </div>
                                     )}
                                   </div>
                                 );

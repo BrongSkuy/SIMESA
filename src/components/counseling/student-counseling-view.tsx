@@ -216,9 +216,9 @@ export function StudentCounselingView() {
                     <ShieldCheck className="w-4.5 h-4.5" />
                   </div>
                   <div className="min-w-0 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px]">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[13px]">
                       <span className="font-bold text-slate-900">Ruang Aman BK</span>
-                      <span className="text-slate-300">|</span>
+                      <span className="h-3.5 w-px bg-slate-200" aria-hidden="true" />
                       <span className="text-slate-700">
                         Guru BK Pendamping:{" "}
                         <strong className="font-semibold text-slate-900">
@@ -226,11 +226,18 @@ export function StudentCounselingView() {
                         </strong>
                       </span>
                     </div>
-                    <p className="text-xs text-slate-600">
-                      {profile.student.namaLengkap} |{" "}
-                      <span className="font-mono">NIS {profile.student.nis}</span> |{" "}
-                      {sessionList.length} sesi bimbingan | {monitoringList.length} catatan pantauan
-                    </p>
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-600 pt-0.5">
+                      <span>{profile.student.namaLengkap}</span>
+                      <span className="h-3 w-px bg-slate-200" aria-hidden="true" />
+                      <span className="font-mono">NIS {profile.student.nis}</span>
+                      <span className="h-3 w-px bg-slate-200" aria-hidden="true" />
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-teal-50 text-teal-800 border border-teal-200/80">
+                        {sessionList.length} sesi bimbingan
+                      </span>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200/80">
+                        {monitoringList.length} catatan pantauan
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -251,7 +258,7 @@ export function StudentCounselingView() {
                       </h2>
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-400/20 text-emerald-200 border border-emerald-300/35 whitespace-nowrap">
                         <CheckCircle2 className="w-3 h-3" />
-                        Aktif | Sah
+                        Aktif dan Sah
                       </span>
                       <span className="font-mono text-xs font-semibold text-teal-100">
                         {activeDispensation.nomorSurat}
@@ -260,15 +267,19 @@ export function StudentCounselingView() {
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-[13px] text-teal-50/95">
                       <span className="inline-flex items-center gap-1.5">
                         <User className="w-3.5 h-3.5 text-teal-200 shrink-0" />
-                        {profile.student.namaLengkap} | Kelas {profile.student.kelas}
+                        <span>{profile.student.namaLengkap}</span>
+                        <span className="text-teal-200/80">({profile.student.kelas})</span>
                       </span>
                       <span className="inline-flex items-center gap-1.5">
                         <Clock className="w-3.5 h-3.5 text-teal-200 shrink-0" />
-                        {formatTanggalIndonesia(activeDispensation.tanggal)} |{" "}
-                        {formatRentangWaktu(
-                          activeDispensation.jamMulai,
-                          activeDispensation.jamSelesai
-                        )}
+                        <span>{formatTanggalIndonesia(activeDispensation.tanggal)}</span>
+                        <span className="h-3 w-px bg-white/25" aria-hidden="true" />
+                        <span>
+                          {formatRentangWaktu(
+                            activeDispensation.jamMulai,
+                            activeDispensation.jamSelesai
+                          )}
+                        </span>
                       </span>
                       <span className="inline-flex items-center gap-1.5 font-semibold text-white">
                         <HeartHandshake className="w-3.5 h-3.5 text-teal-200 shrink-0" />
@@ -466,11 +477,13 @@ export function StudentCounselingView() {
                               </Badge>
                             </div>
                           </div>
-                          <p className="text-xs text-slate-600">
-                            {formatTanggalIndonesia(item.tanggal)} |{" "}
-                            {formatRentangWaktu(item.waktuMulai, item.waktuSelesai)} |{" "}
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-600">
+                            <span>{formatTanggalIndonesia(item.tanggal)}</span>
+                            <span className="h-3 w-px bg-slate-200" aria-hidden="true" />
+                            <span>{formatRentangWaktu(item.waktuMulai, item.waktuSelesai)}</span>
+                            <span className="h-3 w-px bg-slate-200" aria-hidden="true" />
                             <span className="font-medium text-slate-700">{item.counselorName}</span>
-                          </p>
+                          </div>
                           <p className="text-[13px] sm:text-sm text-slate-800 leading-relaxed">
                             {item.pokokMasalah}
                           </p>
@@ -579,10 +592,11 @@ export function StudentCounselingView() {
                             <p className="text-[13px] sm:text-sm font-semibold text-slate-900">
                               {disp.keperluan}
                             </p>
-                            <p className="text-xs text-slate-600">
-                              {formatTanggalIndonesia(disp.tanggal)} |{" "}
-                              {formatRentangWaktu(disp.jamMulai, disp.jamSelesai)}
-                            </p>
+                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-600">
+                              <span>{formatTanggalIndonesia(disp.tanggal)}</span>
+                              <span className="h-3 w-px bg-slate-200" aria-hidden="true" />
+                              <span>{formatRentangWaktu(disp.jamMulai, disp.jamSelesai)}</span>
+                            </div>
                           </div>
 
                           <Button

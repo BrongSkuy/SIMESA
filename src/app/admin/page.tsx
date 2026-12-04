@@ -1058,7 +1058,7 @@ export default function AdminDashboard() {
                                 Bobot: {crit.bobot}% ({crit.tipe}
                                 {isDisciplineCriteria(crit) &&
                                 selectedStudent.disciplineSummary
-                                  ? ` | ${selectedStudent.disciplineSummary.poinAktif} poin aktif`
+                                  ? `, ${selectedStudent.disciplineSummary.poinAktif} poin aktif`
                                   : ""}
                                 )
                               </span>

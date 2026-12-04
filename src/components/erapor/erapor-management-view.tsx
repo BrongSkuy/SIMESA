@@ -1033,7 +1033,7 @@ export function EraporManagementView({
                           {summaryData.waliKelas}
                         </strong>
                       </span>
-                      <span className="text-slate-300">|</span>
+                      <span className="h-3 w-px bg-slate-300" aria-hidden="true" />
                       <strong className="text-emerald-700">
                         {summaryData.periode.replace("-", " ")}
                       </strong>
@@ -1042,8 +1042,8 @@ export function EraporManagementView({
                 </div>
                 <CardDescription className="text-xs text-slate-500 mt-0.5">
                   Menampilkan {filteredStudents.length} dari{" "}
-                  {summaryData?.students.length || 0} siswa | Nilai akhir
-                  dihitung dengan metode bagi rata murni
+                  {summaryData?.students.length || 0} siswa. Nilai akhir
+                  dihitung dengan metode bagi rata murni.
                 </CardDescription>
               </div>
 

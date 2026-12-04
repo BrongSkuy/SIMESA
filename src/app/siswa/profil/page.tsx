@@ -279,7 +279,7 @@ export default function ProfilSiswaPage() {
     "-";
   const userEmail = session?.user?.email || `${username}@siswa.simesa.sch.id`;
   const kelasLabel = studentMeta?.kelas
-    ? `Kelas ${studentMeta.kelas}${studentMeta.angkatan ? ` | Angkatan ${studentMeta.angkatan}` : ""}`
+    ? `Kelas ${studentMeta.kelas}${studentMeta.angkatan ? `, Angkatan ${studentMeta.angkatan}` : ""}`
     : "Peserta Didik Aktif";
   const appRole =
     ((session?.user as Record<string, unknown>)?.appRole as string) || "SISWA";

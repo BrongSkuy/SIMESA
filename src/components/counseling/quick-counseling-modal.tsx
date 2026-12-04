@@ -403,11 +403,11 @@ export function QuickCounselingModal({
                     if (!val) return "Pilih nama siswa atau nomor induk siswa...";
                     const student = studentsList.find((s) => s.id === val);
                     if (student) {
-                      return `${student.namaLengkap} | NIS ${student.nis} | Kelas ${student.kelas}`;
+                      return `${student.namaLengkap} (${student.kelas}, NIS ${student.nis})`;
                     }
                     const fallback = editingSession || editingMonitoring;
                     if (fallback?.studentName) {
-                      return `${fallback.studentName} | NIS ${fallback.studentNis || "-"} | Kelas ${fallback.studentKelas || "-"}`;
+                      return `${fallback.studentName} (${fallback.studentKelas || "-"}, NIS ${fallback.studentNis || "-"})`;
                     }
                     return "Pilih nama siswa atau nomor induk siswa...";
                   }}
@@ -416,7 +416,7 @@ export function QuickCounselingModal({
               <SelectContent className="max-h-56">
                 {studentsList.map((s) => (
                   <SelectItem key={s.id} value={s.id} className="text-xs">
-                    {s.namaLengkap} | NIS {s.nis} | Kelas {s.kelas}
+                    {s.namaLengkap} ({s.kelas}, NIS {s.nis})
                   </SelectItem>
                 ))}
               </SelectContent>
