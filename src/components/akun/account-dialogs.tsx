@@ -52,6 +52,8 @@ export interface AccountRow {
   name: string;
   appRole: string | null;
   banned: boolean | null;
+  createdAt?: string | number | Date | null;
+  studentKelas?: string | null;
   isCurrentUser?: boolean;
   additionalRoles?: ExtraRoleItem[];
 }

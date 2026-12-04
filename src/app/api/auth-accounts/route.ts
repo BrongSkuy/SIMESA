@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { parseJsonBody, authAccountCreateSchema } from "@/lib/api-validation";
 import { db } from "@/db";
 import { user, userRoles } from "@/db/auth-schema";
-import { teachers } from "@/db/schema";
+import { students, teachers } from "@/db/schema";
 import { eq, or } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
@@ -10,6 +10,7 @@ import {
   APP_ROLES,
   isTeacherCategoryRole,
   sanitizeAdditionalTeacherRoles,
+  sortAccountsByRoleHierarchy,
   type AppRole,
 } from "@/lib/rbac";
 import {
@@ -31,9 +32,16 @@ export async function GET() {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const [allUsers, allExtraRoles] = await Promise.all([
+  const [allUsers, allExtraRoles, allStudents] = await Promise.all([
     db.select().from(user).all(),
     db.select().from(userRoles).all(),
+    db
+      .select({
+        userId: students.userId,
+        kelas: students.kelas,
+      })
+      .from(students)
+      .all(),
   ]);
 
   const rolesByUser = new Map<
@@ -51,11 +59,21 @@ export async function GET() {
     rolesByUser.set(r.userId, existing);
   }
 
-  const mapped = allUsers.map((u) => ({
-    ...u,
-    additionalRoles: rolesByUser.get(u.id) || [],
-    isCurrentUser: u.id === session.user.id,
-  }));
+  const studentClassByUser = new Map<string, string>();
+  for (const st of allStudents) {
+    if (st.userId && st.kelas) {
+      studentClassByUser.set(st.userId, st.kelas);
+    }
+  }
+
+  const mapped = sortAccountsByRoleHierarchy(
+    allUsers.map((u) => ({
+      ...u,
+      studentKelas: studentClassByUser.get(u.id) || null,
+      additionalRoles: rolesByUser.get(u.id) || [],
+      isCurrentUser: u.id === session.user.id,
+    }))
+  );
 
   return NextResponse.json(mapped);
 }

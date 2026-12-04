@@ -185,6 +185,104 @@ export function getRoleBadgeClass(
     : "bg-slate-100 text-slate-700 border-slate-200";
 }
 
+/**
+ * Urutan hierarki peran otomatis untuk Manajemen Akun:
+ * Kepala Sekolah -> Superadmin -> Admin -> Guru & Akademik -> Staf Layanan -> Siswa (paling akhir).
+ */
+export const ACCOUNT_ROLE_SORT_ORDER: Record<AppRole, number> = {
+  KEPALA_SEKOLAH: 1,
+  SUPERADMIN: 2,
+  ADMIN: 3,
+  GURU: 4,
+  WALI_KELAS: 5,
+  GURU_BK: 6,
+  GURU_PIKET: 7,
+  PEMBINA_EKSKUL: 8,
+  STAF_PERPUS: 9,
+  STAF_SARPRAS: 10,
+  SISWA: 11,
+};
+
+export interface SortableAccountLike {
+  appRole?: string | null;
+  studentKelas?: string | null;
+  createdAt?: string | number | Date | null;
+  username?: string | null;
+  name?: string | null;
+}
+
+function getStudentGradeRank(kelas?: string | null): number {
+  const cleaned = String(kelas || "")
+    .trim()
+    .toUpperCase()
+    .replace(/^KELAS\s+/, "");
+  if (/^(XII|12)\b/.test(cleaned)) return 1; // Kelas XII paling atas di kelompok siswa
+  if (/^(XI|11)\b/.test(cleaned)) return 2; // Lalu Kelas XI
+  if (/^(X|10)\b/.test(cleaned)) return 3; // Lalu Kelas X
+  return 99;
+}
+
+function toTimestampMs(val?: string | number | Date | null): number {
+  if (val === null || val === undefined) return Number.MAX_SAFE_INTEGER;
+  if (val instanceof Date) {
+    const ms = val.getTime();
+    return Number.isFinite(ms) ? ms : Number.MAX_SAFE_INTEGER;
+  }
+  if (typeof val === "number") {
+    return Number.isFinite(val) ? val : Number.MAX_SAFE_INTEGER;
+  }
+  const parsed = Date.parse(val);
+  return Number.isFinite(parsed) ? parsed : Number.MAX_SAFE_INTEGER;
+}
+
+/**
+ * Pembanding urutan akun otomatis per kategori peran:
+ * 1. Hierarki peran: Kepala Sekolah -> Superadmin -> Admin -> Guru -> Wali Kelas -> Guru BK -> Guru Piket -> Pembina Ekskul -> Staf Perpus -> Staf Sarpras -> Siswa.
+ * 2. Khusus Siswa: Tingkat XII -> XI -> X, lalu rombel A -> B -> C -> D.
+ * 3. Di dalam kategori (role / kelas) yang sama: createdAt lama -> baru (akun baru masuk di akhir kategorinya), fallback username/NIS & nama.
+ */
+export function compareAccountsByRoleHierarchy(
+  a: SortableAccountLike,
+  b: SortableAccountLike
+): number {
+  const roleA = normalizeAppRoleCode(a.appRole);
+  const roleB = normalizeAppRoleCode(b.appRole);
+  const rankA = roleA ? ACCOUNT_ROLE_SORT_ORDER[roleA] : 10.5;
+  const rankB = roleB ? ACCOUNT_ROLE_SORT_ORDER[roleB] : 10.5;
+
+  if (rankA !== rankB) return rankA - rankB;
+
+  if (roleA === "SISWA" && roleB === "SISWA") {
+    const gradeA = getStudentGradeRank(a.studentKelas);
+    const gradeB = getStudentGradeRank(b.studentKelas);
+    if (gradeA !== gradeB) return gradeA - gradeB;
+
+    const kelasA = String(a.studentKelas || "").trim();
+    const kelasB = String(b.studentKelas || "").trim();
+    if (kelasA !== kelasB) {
+      return kelasA.localeCompare(kelasB, "id", { numeric: true });
+    }
+  }
+
+  const timeA = toTimestampMs(a.createdAt);
+  const timeB = toTimestampMs(b.createdAt);
+  if (timeA !== timeB) return timeA - timeB;
+
+  const userA = String(a.username || "").trim();
+  const userB = String(b.username || "").trim();
+  if (userA !== userB) {
+    return userA.localeCompare(userB, "id", { numeric: true });
+  }
+
+  return String(a.name || "").localeCompare(String(b.name || ""), "id");
+}
+
+export function sortAccountsByRoleHierarchy<T extends SortableAccountLike>(
+  accounts: readonly T[]
+): T[] {
+  return [...accounts].sort(compareAccountsByRoleHierarchy);
+}
+
 export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   SUPERADMIN: [
     "manage:system",

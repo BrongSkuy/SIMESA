@@ -5,6 +5,7 @@ import {
   ROLE_CONFIGS,
   getRoleBadgeClass,
   normalizeAppRoleCode,
+  sortAccountsByRoleHierarchy,
 } from "@/lib/rbac";
 
 describe("formatRoleAssignmentSuffix", () => {
@@ -102,5 +103,57 @@ describe("Consistent 11-Role Badge Palette", () => {
     expect(getRoleBadgeClass("guru_bk", "light")).toBe(
       ROLE_CONFIGS.GURU_BK.badgeColor
     );
+  });
+});
+
+describe("Hierarchical Account Sorting (sortAccountsByRoleHierarchy)", () => {
+  it("orders roles strictly as Kepala Sekolah -> Superadmin -> Admin -> Guru -> Guru BK -> Staf -> Siswa (XII -> XI -> X)", () => {
+    const unsorted = [
+      { name: "Siswa X-B", appRole: "SISWA", studentKelas: "X-B", createdAt: "2026-01-01T00:00:00Z" },
+      { name: "Siswa XI-A", appRole: "SISWA", studentKelas: "XI-A", createdAt: "2026-01-01T00:00:00Z" },
+      { name: "Siswa XII-B", appRole: "SISWA", studentKelas: "XII-B", createdAt: "2026-01-01T00:00:00Z" },
+      { name: "Siswa XII-A", appRole: "SISWA", studentKelas: "XII-A", createdAt: "2026-01-01T00:00:00Z" },
+      { name: "Siswa X-A", appRole: "SISWA", studentKelas: "X-A", createdAt: "2026-01-01T00:00:00Z" },
+      { name: "Staf Sarpras", appRole: "STAF_SARPRAS", createdAt: "2026-01-01T00:00:00Z" },
+      { name: "Staf Perpus", appRole: "STAF_PERPUS", createdAt: "2026-01-01T00:00:00Z" },
+      { name: "Guru BK", appRole: "GURU_BK", createdAt: "2026-01-01T00:00:00Z" },
+      { name: "Guru Ridwan (Baru)", appRole: "GURU", createdAt: "2026-12-04T10:00:00Z" },
+      { name: "Guru Lama", appRole: "GURU", createdAt: "2026-01-01T00:00:00Z" },
+      { name: "Admin", appRole: "ADMIN", createdAt: "2026-01-01T00:00:00Z" },
+      { name: "Superadmin", appRole: "SUPERADMIN", createdAt: "2026-01-01T00:00:00Z" },
+      { name: "Kepala Sekolah", appRole: "KEPALA_SEKOLAH", createdAt: "2026-01-01T00:00:00Z" },
+    ];
+
+    const sortedNames = sortAccountsByRoleHierarchy(unsorted).map((u) => u.name);
+    expect(sortedNames).toEqual([
+      "Kepala Sekolah",
+      "Superadmin",
+      "Admin",
+      "Guru Lama",
+      "Guru Ridwan (Baru)",
+      "Guru BK",
+      "Staf Perpus",
+      "Staf Sarpras",
+      "Siswa XII-A",
+      "Siswa XII-B",
+      "Siswa XI-A",
+      "Siswa X-A",
+      "Siswa X-B",
+    ]);
+  });
+
+  it("places newly created students at the end of their own class rather than bottom of all classes", () => {
+    const students = [
+      { name: "Siswa X-A Lama", appRole: "SISWA", studentKelas: "X-A", createdAt: "2026-01-01T00:00:00Z" },
+      { name: "Siswa XII-A Baru", appRole: "SISWA", studentKelas: "XII-A", createdAt: "2026-12-04T12:00:00Z" },
+      { name: "Siswa XII-A Lama", appRole: "SISWA", studentKelas: "XII-A", createdAt: "2026-01-01T00:00:00Z" },
+    ];
+
+    const sortedNames = sortAccountsByRoleHierarchy(students).map((u) => u.name);
+    expect(sortedNames).toEqual([
+      "Siswa XII-A Lama",
+      "Siswa XII-A Baru",
+      "Siswa X-A Lama",
+    ]);
   });
 });

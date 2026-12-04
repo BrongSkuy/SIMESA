@@ -41,6 +41,7 @@ import {
   isTeacherCategoryRole,
   parseRoleMetadata,
   getRoleBadgeClass,
+  sortAccountsByRoleHierarchy,
   type AppRole,
 } from "@/lib/rbac";
 import {
@@ -399,20 +400,23 @@ export default function AdminAkunPage() {
     }
   };
 
-  const filtered = accounts.filter((a) => {
-    const searchLow = search.toLowerCase();
-    const matchSearch =
-      a.name?.toLowerCase().includes(searchLow) ||
-      a.username?.toLowerCase().includes(searchLow);
-    const targetRole = filterRole.toUpperCase();
-    const matchRole =
-      filterRole === "all" ||
-      (a.appRole && a.appRole.toUpperCase() === targetRole) ||
-      Boolean(
-        a.additionalRoles?.some((r) => r.role.toUpperCase() === targetRole)
-      );
-    return matchSearch && matchRole;
-  });
+  const filtered = sortAccountsByRoleHierarchy(
+    accounts.filter((a) => {
+      const searchLow = search.toLowerCase();
+      const matchSearch =
+        a.name?.toLowerCase().includes(searchLow) ||
+        a.username?.toLowerCase().includes(searchLow) ||
+        a.studentKelas?.toLowerCase().includes(searchLow);
+      const targetRole = filterRole.toUpperCase();
+      const matchRole =
+        filterRole === "all" ||
+        (a.appRole && a.appRole.toUpperCase() === targetRole) ||
+        Boolean(
+          a.additionalRoles?.some((r) => r.role.toUpperCase() === targetRole)
+        );
+      return matchSearch && matchRole;
+    })
+  );
 
   const totalStaff = accounts.filter(
     (a) => (a.appRole || "").toUpperCase() !== "SISWA"
@@ -675,6 +679,12 @@ export default function AdminAkunPage() {
                             a.appRole ||
                             "-"}
                         </span>
+                        {(a.appRole || "").toUpperCase() === "SISWA" &&
+                          a.studentKelas && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border bg-slate-50 text-slate-700 border-slate-200 font-mono">
+                              Kelas {a.studentKelas}
+                            </span>
+                          )}
                         {a.additionalRoles?.map((extra) => (
                           <span
                             key={extra.id}
