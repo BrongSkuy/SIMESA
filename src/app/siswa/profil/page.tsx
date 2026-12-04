@@ -20,6 +20,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
+import {
+  ROLE_CONFIGS,
+  getRoleBadgeClass,
+  normalizeAppRoleCode,
+} from "@/lib/rbac";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -478,8 +483,14 @@ export default function ProfilSiswaPage() {
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                     Role Sistem
                   </p>
-                  <span className="inline-flex items-center gap-1.5 mt-0.5 px-2 py-0.5 rounded text-xs font-semibold bg-blue-50 text-[#1e3a8a] border border-blue-200">
-                    {appRole}
+                  <span
+                    className={`inline-flex items-center gap-1.5 mt-0.5 px-2.5 py-0.5 rounded-md text-xs font-semibold border ${getRoleBadgeClass(
+                      appRole,
+                      "light"
+                    )}`}
+                  >
+                    {ROLE_CONFIGS[normalizeAppRoleCode(appRole) || "SISWA"]
+                      ?.label || appRole}
                   </span>
                 </div>
               </div>

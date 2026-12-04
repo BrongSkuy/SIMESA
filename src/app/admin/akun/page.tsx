@@ -40,6 +40,7 @@ import {
   ADDITIONAL_TEACHER_ROLES,
   isTeacherCategoryRole,
   parseRoleMetadata,
+  getRoleBadgeClass,
   type AppRole,
 } from "@/lib/rbac";
 import {
@@ -444,32 +445,8 @@ export default function AdminAkunPage() {
     );
   }
 
-  const getRolePill = (role: string | null) => {
-    const r = (role || "").toUpperCase();
-    if (
-      [
-        "SUPERADMIN",
-        "ADMIN",
-        "KEPALA_SEKOLAH",
-        "STAF_PERPUS",
-        "STAF_SARPRAS",
-      ].includes(r)
-    ) {
-      return "bg-slate-100 text-slate-800 border-slate-300";
-    }
-    if (
-      [
-        "GURU",
-        "WALI_KELAS",
-        "GURU_PIKET",
-        "GURU_BK",
-        "PEMBINA_EKSKUL",
-      ].includes(r)
-    ) {
-      return "bg-blue-50 text-blue-700 border-blue-200";
-    }
-    return "bg-emerald-50 text-emerald-700 border-emerald-200";
-  };
+  const getRolePill = (role: string | null) =>
+    getRoleBadgeClass(role, "light");
 
   const formatExtraRoleBadge = (extra: ExtraRoleItem) => {
     const code = extra.role.toUpperCase() as AppRole;
@@ -690,9 +667,9 @@ export default function AdminAkunPage() {
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium border transition-colors ${getRolePill(
+                          className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold border transition-colors ${getRolePill(
                             a.appRole
-                          )}   `}
+                          )}`}
                         >
                           {ROLE_CONFIGS[a.appRole as AppRole]?.label ||
                             a.appRole ||
@@ -701,7 +678,10 @@ export default function AdminAkunPage() {
                         {a.additionalRoles?.map((extra) => (
                           <span
                             key={extra.id}
-                            className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border bg-amber-50 text-amber-800 border-amber-200 transition-colors"
+                            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border transition-colors ${getRoleBadgeClass(
+                              extra.role,
+                              "light"
+                            )}`}
                           >
                             {formatExtraRoleBadge(extra)}
                           </span>

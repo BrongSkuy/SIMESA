@@ -71,6 +71,7 @@ import {
   getActionBadgeStyle,
   getModuleBadgeStyle,
 } from "@/lib/audit";
+import { getRoleBadgeClass } from "@/lib/rbac";
 
 export function ActivityLogView() {
   const [logs, setLogs] = useState<ActivityLogItem[]>([]);
@@ -739,9 +740,14 @@ export function ActivityLogView() {
                             <div className="font-semibold text-xs text-slate-900 truncate transition-colors">
                               {log.userName}
                             </div>
-                            <div className="text-[11px] text-slate-500">
+                            <span
+                              className={`inline-flex items-center mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold border ${getRoleBadgeClass(
+                                log.userRole,
+                                "light"
+                              )}`}
+                            >
                               {formatRoleLabel(log.userRole)}
-                            </div>
+                            </span>
                           </div>
                         </div>
                       </TableCell>
@@ -912,9 +918,19 @@ export function ActivityLogView() {
 
                 <div className="space-y-1">
                   <span className="text-[11px] text-slate-400 font-medium">Pelaksana</span>
-                  <p className="font-semibold text-slate-800">
-                    {selectedLog.userName} ({formatRoleLabel(selectedLog.userRole)})
-                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-semibold text-slate-800">
+                      {selectedLog.userName}
+                    </span>
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${getRoleBadgeClass(
+                        selectedLog.userRole,
+                        "light"
+                      )}`}
+                    >
+                      {formatRoleLabel(selectedLog.userRole)}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="space-y-1">

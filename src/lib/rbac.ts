@@ -36,6 +36,7 @@ export interface RoleConfig {
   portal: "/admin" | "/guru" | "/siswa";
   description: string;
   badgeColor: string;
+  darkBadgeColor: string;
 }
 
 export const ROLE_CONFIGS: Record<AppRole, RoleConfig> = {
@@ -45,7 +46,8 @@ export const ROLE_CONFIGS: Record<AppRole, RoleConfig> = {
     category: "Manajemen",
     portal: "/admin",
     description: "Akses penuh konfigurasi sistem, database, dan seluruh modul sekolah.",
-    badgeColor: "bg-red-500/10 text-red-500 border-red-500/20",
+    badgeColor: "bg-rose-50 text-rose-700 border-rose-200",
+    darkBadgeColor: "bg-rose-500/15 text-rose-200 border-rose-400/30",
   },
   ADMIN: {
     code: "ADMIN",
@@ -53,7 +55,8 @@ export const ROLE_CONFIGS: Record<AppRole, RoleConfig> = {
     category: "Manajemen",
     portal: "/admin",
     description: "Pengelolaan data master, jadwal, kurikulum, dan administrasi sekolah.",
-    badgeColor: "bg-amber-500/10 text-amber-500 border-amber-500/20",
+    badgeColor: "bg-amber-50 text-amber-800 border-amber-200",
+    darkBadgeColor: "bg-amber-400/15 text-amber-200 border-amber-400/30",
   },
   KEPALA_SEKOLAH: {
     code: "KEPALA_SEKOLAH",
@@ -61,7 +64,8 @@ export const ROLE_CONFIGS: Record<AppRole, RoleConfig> = {
     category: "Manajemen",
     portal: "/admin",
     description: "Monitoring eksekutif, rekapitulasi kehadiran, hasil SPK, dan laporan evaluasi.",
-    badgeColor: "bg-purple-500/10 text-purple-500 border-purple-500/20",
+    badgeColor: "bg-purple-50 text-purple-700 border-purple-200",
+    darkBadgeColor: "bg-purple-500/15 text-purple-200 border-purple-400/30",
   },
   GURU: {
     code: "GURU",
@@ -69,7 +73,8 @@ export const ROLE_CONFIGS: Record<AppRole, RoleConfig> = {
     category: "Akademik",
     portal: "/guru",
     description: "Input absensi mata pelajaran yang diampu dan pengisian nilai siswa.",
-    badgeColor: "bg-blue-500/10 text-blue-500 border-blue-500/20",
+    badgeColor: "bg-blue-50 text-blue-700 border-blue-200",
+    darkBadgeColor: "bg-blue-500/15 text-blue-200 border-blue-400/30",
   },
   WALI_KELAS: {
     code: "WALI_KELAS",
@@ -77,7 +82,8 @@ export const ROLE_CONFIGS: Record<AppRole, RoleConfig> = {
     category: "Akademik",
     portal: "/guru",
     description: "Monitoring kelas binaan, approval izin siswa, dan pengesahan rapor.",
-    badgeColor: "bg-cyan-500/10 text-cyan-500 border-cyan-500/20",
+    badgeColor: "bg-cyan-50 text-cyan-800 border-cyan-200",
+    darkBadgeColor: "bg-cyan-400/15 text-cyan-200 border-cyan-400/30",
   },
   GURU_PIKET: {
     code: "GURU_PIKET",
@@ -85,7 +91,8 @@ export const ROLE_CONFIGS: Record<AppRole, RoleConfig> = {
     category: "Akademik",
     portal: "/guru",
     description: "Pencatatan kedatangan gerbang harian dan perizinan meninggalkan kelas.",
-    badgeColor: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20",
+    badgeColor: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    darkBadgeColor: "bg-emerald-400/15 text-emerald-200 border-emerald-400/30",
   },
   GURU_BK: {
     code: "GURU_BK",
@@ -93,7 +100,8 @@ export const ROLE_CONFIGS: Record<AppRole, RoleConfig> = {
     category: "Akademik",
     portal: "/guru",
     description: "Layanan konseling privat kesiswaan dan pencatatan buku poin pelanggaran.",
-    badgeColor: "bg-pink-500/10 text-pink-500 border-pink-500/20",
+    badgeColor: "bg-pink-50 text-pink-700 border-pink-200",
+    darkBadgeColor: "bg-pink-400/15 text-pink-200 border-pink-400/30",
   },
   PEMBINA_EKSKUL: {
     code: "PEMBINA_EKSKUL",
@@ -101,7 +109,8 @@ export const ROLE_CONFIGS: Record<AppRole, RoleConfig> = {
     category: "Akademik",
     portal: "/guru",
     description: "Pengelolaan kegiatan, presensi, dan penilaian anggota ekstrakurikuler.",
-    badgeColor: "bg-orange-500/10 text-orange-500 border-orange-500/20",
+    badgeColor: "bg-orange-50 text-orange-800 border-orange-200",
+    darkBadgeColor: "bg-orange-400/15 text-orange-200 border-orange-400/30",
   },
   SISWA: {
     code: "SISWA",
@@ -109,7 +118,8 @@ export const ROLE_CONFIGS: Record<AppRole, RoleConfig> = {
     category: "Siswa",
     portal: "/siswa",
     description: "Portal pantau kehadiran, riwayat nilai pelajaran, e-rapor, dan mading.",
-    badgeColor: "bg-indigo-500/10 text-indigo-500 border-indigo-500/20",
+    badgeColor: "bg-indigo-50 text-indigo-700 border-indigo-200",
+    darkBadgeColor: "bg-indigo-500/15 text-indigo-200 border-indigo-400/30",
   },
   STAF_PERPUS: {
     code: "STAF_PERPUS",
@@ -117,7 +127,8 @@ export const ROLE_CONFIGS: Record<AppRole, RoleConfig> = {
     category: "Layanan",
     portal: "/admin",
     description: "Katalog buku, peminjaman, pengembalian, cetak barcode, dan denda.",
-    badgeColor: "bg-teal-500/10 text-teal-500 border-teal-500/20",
+    badgeColor: "bg-teal-50 text-teal-700 border-teal-200",
+    darkBadgeColor: "bg-teal-400/15 text-teal-200 border-teal-400/30",
   },
   STAF_SARPRAS: {
     code: "STAF_SARPRAS",
@@ -125,9 +136,54 @@ export const ROLE_CONFIGS: Record<AppRole, RoleConfig> = {
     category: "Layanan",
     portal: "/admin",
     description: "Manajemen fasilitas, inventaris alat praktik, dan peminjaman ruangan.",
-    badgeColor: "bg-yellow-500/10 text-yellow-500 border-yellow-500/20",
+    badgeColor: "bg-lime-50 text-lime-800 border-lime-200",
+    darkBadgeColor: "bg-lime-400/15 text-lime-200 border-lime-400/30",
   },
 };
+
+const ROLE_CODE_ALIASES: Record<string, AppRole> = {
+  SUPER_ADMIN: "SUPERADMIN",
+  KEPSEK: "KEPALA_SEKOLAH",
+  WALIKELAS: "WALI_KELAS",
+  GURUBK: "GURU_BK",
+  GURUPIKET: "GURU_PIKET",
+  PERPUS: "STAF_PERPUS",
+  SARPRAS: "STAF_SARPRAS",
+};
+
+/**
+ * Menormalkan kode peran (termasuk variasi penulisan lama/lowercase) ke AppRole standar.
+ */
+export function normalizeAppRoleCode(role?: string | null): AppRole | null {
+  if (!role) return null;
+  const cleaned = String(role)
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, "_");
+  if ((APP_ROLES as readonly string[]).includes(cleaned)) {
+    return cleaned as AppRole;
+  }
+  return ROLE_CODE_ALIASES[cleaned] ?? null;
+}
+
+/**
+ * Mengembalikan kelas warna badge konsisten untuk setiap role di seluruh halaman SIMESA.
+ * - variant="light": untuk latar putih/terang (tabel, kartu, profil, dialog)
+ * - variant="dark" : untuk latar gelap (hero header beranda)
+ */
+export function getRoleBadgeClass(
+  role?: string | null,
+  variant: "light" | "dark" = "light"
+): string {
+  const code = normalizeAppRoleCode(role);
+  if (code) {
+    const cfg = ROLE_CONFIGS[code];
+    return variant === "dark" ? cfg.darkBadgeColor : cfg.badgeColor;
+  }
+  return variant === "dark"
+    ? "bg-white/[0.10] text-slate-200 border-white/20"
+    : "bg-slate-100 text-slate-700 border-slate-200";
+}
 
 export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   SUPERADMIN: [

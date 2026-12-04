@@ -35,6 +35,7 @@ import {
   ADDITIONAL_TEACHER_ROLES,
   STAFF_CREATABLE_ROLES,
   isTeacherCategoryRole,
+  getRoleBadgeClass,
   type AppRole,
 } from "@/lib/rbac";
 
@@ -172,10 +173,15 @@ export function TeacherExtraRolesPanel({
                   onChange={(e) => toggleRole(extraRole, e.target.checked)}
                   className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-slate-800">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${getRoleBadgeClass(
+                      extraRole,
+                      "light"
+                    )}`}
+                  >
                     {cfg?.label || extraRole}
-                  </p>
+                  </span>
                   <p className="text-[11px] text-slate-500">
                     {cfg?.description}
                   </p>

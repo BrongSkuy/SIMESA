@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { formatRoleAssignmentSuffix } from "@/components/shared/role-badges-strip";
+import {
+  APP_ROLES,
+  ROLE_CONFIGS,
+  getRoleBadgeClass,
+  normalizeAppRoleCode,
+} from "@/lib/rbac";
 
 describe("formatRoleAssignmentSuffix", () => {
   it("merges homeroomClasses with WALI_KELAS metadata without duplicates", () => {
@@ -62,5 +68,39 @@ describe("formatRoleAssignmentSuffix", () => {
         ekskul: "Pramuka",
       })
     ).toBe("Pramuka");
+  });
+});
+
+describe("Consistent 11-Role Badge Palette", () => {
+  it("assigns a unique non-gray light and dark badge color to every AppRole", () => {
+    const lightClasses = new Set<string>();
+    const darkClasses = new Set<string>();
+
+    for (const role of APP_ROLES) {
+      const cfg = ROLE_CONFIGS[role];
+      expect(cfg.badgeColor).not.toContain("slate");
+      expect(cfg.darkBadgeColor).not.toContain("slate");
+      lightClasses.add(cfg.badgeColor);
+      darkClasses.add(cfg.darkBadgeColor);
+    }
+
+    expect(lightClasses.size).toBe(APP_ROLES.length);
+    expect(darkClasses.size).toBe(APP_ROLES.length);
+  });
+
+  it("resolves aliases and casing consistently via getRoleBadgeClass", () => {
+    expect(normalizeAppRoleCode("super_admin")).toBe("SUPERADMIN");
+    expect(normalizeAppRoleCode("wali_kelas")).toBe("WALI_KELAS");
+    expect(normalizeAppRoleCode("kepsek")).toBe("KEPALA_SEKOLAH");
+
+    expect(getRoleBadgeClass("super_admin", "light")).toBe(
+      ROLE_CONFIGS.SUPERADMIN.badgeColor
+    );
+    expect(getRoleBadgeClass("KEPALA_SEKOLAH", "dark")).toBe(
+      ROLE_CONFIGS.KEPALA_SEKOLAH.darkBadgeColor
+    );
+    expect(getRoleBadgeClass("guru_bk", "light")).toBe(
+      ROLE_CONFIGS.GURU_BK.badgeColor
+    );
   });
 });

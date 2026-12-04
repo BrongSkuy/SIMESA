@@ -2,22 +2,8 @@
 
 import { GraduationCap, ShieldCheck, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ROLE_CONFIGS, type AppRole } from "@/lib/rbac";
+import { ROLE_CONFIGS, getRoleBadgeClass, type AppRole } from "@/lib/rbac";
 import type { RoleAssignmentDetail } from "@/components/layout/module-access-context";
-
-const LIGHT_EXTRA_BADGE: Partial<Record<AppRole, string>> = {
-  WALI_KELAS: "bg-cyan-50 text-cyan-800 border-cyan-200",
-  GURU_BK: "bg-pink-50 text-pink-800 border-pink-200",
-  GURU_PIKET: "bg-emerald-50 text-emerald-800 border-emerald-200",
-  PEMBINA_EKSKUL: "bg-orange-50 text-orange-800 border-orange-200",
-};
-
-const DARK_EXTRA_BADGE: Partial<Record<AppRole, string>> = {
-  WALI_KELAS: "bg-cyan-400/15 text-cyan-200 border-cyan-400/25",
-  GURU_BK: "bg-pink-400/15 text-pink-200 border-pink-400/25",
-  GURU_PIKET: "bg-emerald-400/15 text-emerald-200 border-emerald-400/25",
-  PEMBINA_EKSKUL: "bg-orange-400/15 text-orange-200 border-orange-400/25",
-};
 
 interface RoleBadgesStripProps {
   primaryRole: AppRole;
@@ -134,16 +120,20 @@ export function RoleBadgesStrip({
       >
         <span
           title={primaryTitle}
-          className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.10] border border-white/20 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-xs"
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold backdrop-blur-xs",
+            getRoleBadgeClass(primaryRole, "dark")
+          )}
         >
-          <PrimaryIcon className="h-3 w-3 text-blue-300 shrink-0" />
+          <PrimaryIcon className="h-3 w-3 opacity-90 shrink-0" />
           <span>{primaryLabel}</span>
           {primarySuffix && (
             <>
-              <span className="h-3 w-px bg-white/25 mx-0.5" aria-hidden="true" />
-              <span className="text-blue-200/90 font-medium">
-                {primarySuffix}
-              </span>
+              <span
+                className="h-3 w-px bg-current opacity-30 mx-0.5"
+                aria-hidden="true"
+              />
+              <span className="opacity-85 font-medium">{primarySuffix}</span>
             </>
           )}
         </span>
@@ -160,8 +150,7 @@ export function RoleBadgesStrip({
               key={extraRole}
               className={cn(
                 "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold backdrop-blur-xs",
-                DARK_EXTRA_BADGE[extraRole] ||
-                  "bg-white/[0.08] text-slate-200 border-white/15"
+                getRoleBadgeClass(extraRole, "dark")
               )}
             >
               <span>+{cfg?.label || extraRole}</span>
@@ -183,16 +172,20 @@ export function RoleBadgesStrip({
       <div className="flex flex-wrap items-center justify-start gap-1.5">
         <span
           title={primaryTitle}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-50 text-[#1e3a8a] border border-blue-200"
+          className={cn(
+            "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border",
+            getRoleBadgeClass(primaryRole, "light")
+          )}
         >
-          <PrimaryIcon className="h-3.5 w-3.5 shrink-0" />
+          <PrimaryIcon className="h-3.5 w-3.5 shrink-0 opacity-90" />
           <span>{primaryLabel}</span>
           {primarySuffix && (
             <>
-              <span className="h-3 w-px bg-blue-300/80 mx-0.5" aria-hidden="true" />
-              <span className="text-blue-700/80 font-medium">
-                {primarySuffix}
-              </span>
+              <span
+                className="h-3 w-px bg-current opacity-30 mx-0.5"
+                aria-hidden="true"
+              />
+              <span className="opacity-80 font-medium">{primarySuffix}</span>
             </>
           )}
         </span>
@@ -209,8 +202,7 @@ export function RoleBadgesStrip({
               key={extraRole}
               className={cn(
                 "inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold border",
-                LIGHT_EXTRA_BADGE[extraRole] ||
-                  "bg-slate-100 text-slate-700 border-slate-200"
+                getRoleBadgeClass(extraRole, "light")
               )}
             >
               <span>+{cfg?.label || extraRole}</span>
