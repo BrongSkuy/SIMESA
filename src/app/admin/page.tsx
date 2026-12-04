@@ -475,17 +475,13 @@ export default function AdminDashboard() {
           </span>
         }
         roleContent={
-          additionalRoles.length > 0 ||
-          additionalRoleDetails.length > 0 ||
-          homeroomClasses.length > 0 ? (
-            <RoleBadgesStrip
-              primaryRole={primaryRole}
-              additionalRoles={additionalRoles}
-              additionalRoleDetails={additionalRoleDetails}
-              homeroomClasses={homeroomClasses}
-              variant="dark"
-            />
-          ) : undefined
+          <RoleBadgesStrip
+            primaryRole={primaryRole}
+            additionalRoles={additionalRoles}
+            additionalRoleDetails={additionalRoleDetails}
+            homeroomClasses={homeroomClasses}
+            variant="dark"
+          />
         }
         bottomContent={
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
