@@ -3,6 +3,7 @@ import { parseJsonBody, eraporPublishClassSchema } from "@/lib/api-validation";
 import { db } from "@/db";
 import {
   academicYears,
+  classes,
   spkScores,
   studentReportNotes,
   students,
@@ -43,8 +44,36 @@ export async function POST(request: NextRequest) {
     const parsed = await parseJsonBody(request, eraporPublishClassSchema);
     if (!parsed.success) return parsed.response;
     const { kelas, targetStatus } = parsed.data;
+    const isAllScope = kelas.trim().toUpperCase() === "ALL";
 
-    if (!canAccessEraporClass(eraporAccess, kelas)) {
+    let targetClasses: string[] = [];
+    if (isAllScope) {
+      if (eraporAccess.scope === "all") {
+        targetClasses = (
+          await db.select({ namaKelas: classes.namaKelas }).from(classes).all()
+        ).map((c) => c.namaKelas);
+      } else if (
+        eraporAccess.scope === "homeroom" &&
+        eraporAccess.allowedClasses.length > 0
+      ) {
+        targetClasses = eraporAccess.allowedClasses;
+      } else {
+        return NextResponse.json(
+          {
+            error:
+              "Akses ditolak: Anda tidak berwenang menerbitkan rapor untuk seluruh kelas",
+          },
+          { status: 403 }
+        );
+      }
+
+      if (targetClasses.length === 0) {
+        return NextResponse.json(
+          { error: "Belum ada kelas terdaftar untuk diterbitkan" },
+          { status: 404 }
+        );
+      }
+    } else if (!canAccessEraporClass(eraporAccess, kelas)) {
       return NextResponse.json(
         {
           error: `Akses ditolak: Anda hanya berwenang menerbitkan rapor untuk kelas binaan Anda`,
@@ -52,6 +81,13 @@ export async function POST(request: NextRequest) {
         { status: 403 }
       );
     }
+
+    const scopeLabel = isAllScope
+      ? eraporAccess.scope === "all"
+        ? `Seluruh Kelas (${targetClasses.length} kelas)`
+        : `${targetClasses.length} Kelas Binaan`
+      : `Kelas ${kelas}`;
+
     let periode = parsed.data.periode || "";
 
     if (!periode) {
@@ -67,12 +103,19 @@ export async function POST(request: NextRequest) {
     const activeStudents = await db
       .select({ id: students.id, namaLengkap: students.namaLengkap })
       .from(students)
-      .where(and(eq(students.kelas, kelas), eq(students.status, "aktif")))
+      .where(
+        isAllScope
+          ? and(
+              inArray(students.kelas, targetClasses),
+              eq(students.status, "aktif")
+            )
+          : and(eq(students.kelas, kelas), eq(students.status, "aktif"))
+      )
       .all();
 
     if (activeStudents.length === 0) {
       return NextResponse.json(
-        { error: `Tidak ada siswa aktif di Kelas ${kelas}` },
+        { error: `Tidak ada siswa aktif di ${scopeLabel}` },
         { status: 404 }
       );
     }
@@ -119,7 +162,13 @@ export async function POST(request: NextRequest) {
     );
 
     const now = new Date().toISOString();
-    let updatedCount = 0;
+    const existingIdsToUpdate: string[] = [];
+    const newNotesToInsert: Array<{
+      studentId: string;
+      periode: string;
+      statusRapor: typeof targetStatus;
+      updatedAt: string;
+    }> = [];
     let skippedNoScoreCount = 0;
 
     for (const s of activeStudents) {
@@ -130,31 +179,40 @@ export async function POST(request: NextRequest) {
 
       const existing = existingNoteByStudent.get(s.id);
       if (existing) {
-        await db
-          .update(studentReportNotes)
-          .set({
-            statusRapor: targetStatus,
-            updatedAt: now,
-          })
-          .where(eq(studentReportNotes.id, existing.id));
+        existingIdsToUpdate.push(existing.id);
       } else {
-        await db.insert(studentReportNotes).values({
+        newNotesToInsert.push({
           studentId: s.id,
           periode,
           statusRapor: targetStatus,
           updatedAt: now,
         });
       }
-      updatedCount += 1;
     }
+
+    const updatedCount = existingIdsToUpdate.length + newNotesToInsert.length;
 
     if (targetStatus === "Diterbitkan" && updatedCount === 0) {
       return NextResponse.json(
         {
-          error: `Belum ada siswa di Kelas ${kelas} yang memiliki nilai mata pelajaran untuk diterbitkan.`,
+          error: `Belum ada siswa di ${scopeLabel} yang memiliki nilai mata pelajaran untuk diterbitkan.`,
         },
         { status: 400 }
       );
+    }
+
+    if (existingIdsToUpdate.length > 0) {
+      await db
+        .update(studentReportNotes)
+        .set({
+          statusRapor: targetStatus,
+          updatedAt: now,
+        })
+        .where(inArray(studentReportNotes.id, existingIdsToUpdate));
+    }
+
+    if (newNotesToInsert.length > 0) {
+      await db.insert(studentReportNotes).values(newNotesToInsert);
     }
 
     const ipAddress =
@@ -168,11 +226,12 @@ export async function POST(request: NextRequest) {
       userRole: appRole || "guru",
       action: "UPDATE",
       module: "E_RAPOR",
-      targetId: kelas,
-      targetName: `Kelas ${kelas}`,
-      description: `Mengubah status E-Rapor Kelas ${kelas} menjadi ${targetStatus} (${updatedCount} siswa diperbarui${skippedNoScoreCount > 0 ? `, ${skippedNoScoreCount} siswa dilewati karena belum ada nilai` : ""})`,
+      targetId: isAllScope ? "ALL" : kelas,
+      targetName: scopeLabel,
+      description: `Mengubah status E-Rapor ${scopeLabel} menjadi ${targetStatus} (${updatedCount} siswa diperbarui${skippedNoScoreCount > 0 ? `, ${skippedNoScoreCount} siswa dilewati karena belum ada nilai` : ""})`,
       details: {
-        kelas,
+        kelas: isAllScope ? "ALL" : kelas,
+        targetClasses: isAllScope ? targetClasses : [kelas],
         periode,
         targetStatus,
         updatedCount,
@@ -184,9 +243,9 @@ export async function POST(request: NextRequest) {
     const message =
       targetStatus === "Diterbitkan"
         ? skippedNoScoreCount > 0
-          ? `${updatedCount} rapor Kelas ${kelas} diterbitkan (${skippedNoScoreCount} siswa dilewati karena belum ada nilai).`
-          : `${updatedCount} rapor Kelas ${kelas} berhasil diterbitkan.`
-        : `Status rapor ${updatedCount} siswa Kelas ${kelas} diubah menjadi ${targetStatus}.`;
+          ? `${updatedCount} rapor ${scopeLabel} diterbitkan (${skippedNoScoreCount} siswa dilewati karena belum ada nilai).`
+          : `${updatedCount} rapor ${scopeLabel} berhasil diterbitkan.`
+        : `Status rapor ${updatedCount} siswa ${scopeLabel} diubah menjadi ${targetStatus}.`;
 
     return NextResponse.json({
       success: true,

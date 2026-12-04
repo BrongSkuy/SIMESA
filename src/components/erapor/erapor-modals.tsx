@@ -325,6 +325,7 @@ interface EraporPublishClassModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   selectedKelas: string;
+  totalClasses?: number;
   stats: {
     total: number;
     siapTerbit: number;
@@ -338,21 +339,27 @@ export function EraporPublishClassModal({
   open,
   onOpenChange,
   selectedKelas,
+  totalClasses,
   stats,
   publishingClass,
   onPublishClass,
 }: EraporPublishClassModalProps) {
+  const isAllClasses = selectedKelas === "ALL";
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base">
             <Send className="w-4 h-4 text-emerald-600" />
-            Penerbitan Rapor Kelas {selectedKelas}
+            {isAllClasses
+              ? `Penerbitan Rapor Seluruh Kelas${totalClasses ? ` (${totalClasses} Kelas)` : ""}`
+              : `Penerbitan Rapor Kelas ${selectedKelas}`}
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Rapor berstatus Diterbitkan akan langsung dapat dibuka dan dicetak
-            oleh siswa.
+            {isAllClasses
+              ? "Tindakan ini berlaku untuk seluruh kelas sekaligus. Rapor berstatus Diterbitkan akan langsung dapat dibuka dan diunduh (PDF) oleh siswa."
+              : "Rapor berstatus Diterbitkan akan langsung dapat dibuka dan diunduh (PDF) oleh siswa."}
           </DialogDescription>
         </DialogHeader>
 
@@ -395,7 +402,7 @@ export function EraporPublishClassModal({
                 disabled={publishingClass}
                 className="text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50"
               >
-                Tarik ke Draf
+                {isAllClasses ? "Tarik Semua ke Draf" : "Tarik ke Draf"}
               </Button>
             )}
           </div>
@@ -425,7 +432,9 @@ export function EraporPublishClassModal({
               )}
               {stats.siapTerbit > 0 && stats.diterbitkan >= stats.siapTerbit
                 ? "Semua Sudah Terbit"
-                : "Terbitkan Sekarang"}
+                : isAllClasses
+                  ? "Terbitkan Semua Kelas"
+                  : "Terbitkan Sekarang"}
             </Button>
           </div>
         </DialogFooter>

@@ -460,9 +460,9 @@ export function EraporManagementView({
     return { total, tuntas, remidi, disahkan, diterbitkan, siapTerbit, adaCatatan };
   }, [summaryData]);
 
-  // Handler Terbitkan / Tarik Status Rapor Satu Kelas
+  // Handler Terbitkan / Tarik Status Rapor (Satu Kelas atau Seluruh Kelas)
   const handlePublishClass = async (targetStatus: "Diterbitkan" | "Draf") => {
-    if (!selectedKelas || selectedKelas === "ALL") return;
+    if (!selectedKelas) return;
     setPublishingClass(true);
     try {
       const res = await fetch("/api/erapor/publish-class", {
@@ -818,19 +818,11 @@ export function EraporManagementView({
           {canEditAndPublish ? (
             <button
               type="button"
-              onClick={() => {
-                if (isAllClassesMode) {
-                  toast.info(
-                    "Pilih salah satu kelas terlebih dahulu untuk menerbitkan rapor per kelas."
-                  );
-                  return;
-                }
-                setPublishModalOpen(true);
-              }}
+              onClick={() => setPublishModalOpen(true)}
               disabled={!selectedKelas || loadingSummary || stats.total === 0}
               title={
                 isAllClassesMode
-                  ? "Pilih satu kelas spesifik untuk menerbitkan rapor per kelas"
+                  ? "Terbitkan atau tarik status rapor seluruh kelas sekaligus"
                   : "Terbitkan atau tarik status rapor kelas"
               }
               className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/30 rounded-xl px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-all cursor-pointer disabled:opacity-50"
@@ -871,12 +863,13 @@ export function EraporManagementView({
             onExecuteBulkPrint={handleExecuteBulkPrint}
           />
 
-          {/* MODAL TERBITKAN RAPOR KELAS */}
+          {/* MODAL TERBITKAN RAPOR KELAS / SELURUH KELAS */}
           {canEditAndPublish && (
             <EraporPublishClassModal
               open={publishModalOpen}
               onOpenChange={setPublishModalOpen}
               selectedKelas={selectedKelas}
+              totalClasses={kelasList.length}
               stats={stats}
               publishingClass={publishingClass}
               onPublishClass={handlePublishClass}
