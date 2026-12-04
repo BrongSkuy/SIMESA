@@ -1227,36 +1227,36 @@ export function EraporManagementView({
               <Table>
                 <TableHeader>
                   <TableRow className="bg-slate-50/75 ">
-                    <TableHead className="pl-6 text-center w-12 whitespace-nowrap text-xs">
+                    <TableHead className="pl-3 pr-2 text-center w-10 whitespace-nowrap text-xs">
                       No
                     </TableHead>
-                    <TableHead className="whitespace-nowrap w-28 text-xs">
+                    <TableHead className="px-2 whitespace-nowrap w-20 text-xs">
                       NIS
                     </TableHead>
                     {isAllClassesMode && (
-                      <TableHead className="text-center whitespace-nowrap w-24 text-xs">
+                      <TableHead className="px-2 text-center whitespace-nowrap w-16 text-xs">
                         Kelas
                       </TableHead>
                     )}
-                    <TableHead className="whitespace-nowrap min-w-[220px] text-xs">
+                    <TableHead className="px-2 whitespace-nowrap min-w-[175px] text-xs">
                       Nama Siswa
                     </TableHead>
-                    <TableHead className="text-center whitespace-nowrap w-28 text-xs">
+                    <TableHead className="px-2 text-center whitespace-nowrap w-20 text-xs">
                       Rata-rata
                     </TableHead>
-                    <TableHead className="text-center whitespace-nowrap w-32 text-xs">
-                      Mapel Terisi
+                    <TableHead className="px-2 text-center whitespace-nowrap w-24 text-xs">
+                      Mapel
                     </TableHead>
-                    <TableHead className="text-center whitespace-nowrap w-32 text-xs">
+                    <TableHead className="px-2 text-center whitespace-nowrap w-28 text-xs">
                       Status Nilai
                     </TableHead>
-                    <TableHead className="text-center whitespace-nowrap w-32 text-xs">
-                      Catatan Wali
+                    <TableHead className="px-2 text-center whitespace-nowrap w-24 text-xs">
+                      Catatan
                     </TableHead>
-                    <TableHead className="text-center whitespace-nowrap w-28 text-xs">
+                    <TableHead className="px-2 text-center whitespace-nowrap w-24 text-xs">
                       Status Rapor
                     </TableHead>
-                    <TableHead className="text-right pr-6 whitespace-nowrap w-36 text-xs">
+                    <TableHead className="pl-2 pr-3 text-right whitespace-nowrap w-36 text-xs">
                       Aksi
                     </TableHead>
                   </TableRow>
@@ -1272,37 +1272,38 @@ export function EraporManagementView({
                         key={`${s.studentId}-${idx}`}
                         className="group/row transition-all duration-200 hover:bg-slate-50/90 border-b border-slate-100 last:border-0"
                       >
-                        <TableCell className="pl-6 text-center font-mono text-xs text-slate-500 whitespace-nowrap">
+                        <TableCell className="pl-3 pr-2 text-center font-mono text-xs text-slate-500 whitespace-nowrap">
                           {idx + 1}
                         </TableCell>
-                        <TableCell className="font-mono text-xs font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+                        <TableCell className="px-2 font-mono text-xs font-semibold text-slate-700 tabular-nums whitespace-nowrap">
                           {s.nis}
                         </TableCell>
                         {isAllClassesMode && (
-                          <TableCell className="text-center whitespace-nowrap">
+                          <TableCell className="px-2 text-center whitespace-nowrap">
                             <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
                               {s.kelas || "-"}
                             </span>
                           </TableCell>
                         )}
-                        <TableCell className="whitespace-nowrap">
-                          <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-md bg-slate-100 text-slate-700 font-semibold flex items-center justify-center text-xs border border-slate-200 shrink-0 transition-colors">
+                        <TableCell className="px-2 whitespace-nowrap">
+                          <div className="flex items-center gap-2">
+                            <div className="w-7 h-7 rounded-md bg-slate-100 text-slate-700 font-semibold flex items-center justify-center text-[11px] border border-slate-200 shrink-0 transition-colors">
                               {getInitials(s.namaLengkap || "")}
                             </div>
-                            <div>
-                              <span className="text-xs font-bold text-slate-900 transition-colors block">
+                            <div className="min-w-0">
+                              <span className="text-xs font-bold text-slate-900 transition-colors block truncate max-w-[180px]">
                                 {s.namaLengkap}
                               </span>
-                              <span className="text-[11px] text-slate-500 transition-colors">
-                                {s.jenisKelamin === "L" ? "Siswa" : "Siswi"} | Hadir:{" "}
-                                {s.presensi.hadir}, Sakit: {s.presensi.sakit}, Izin:{" "}
-                                {s.presensi.izin}, Alfa: {s.presensi.alfa}
+                              <span
+                                className="text-[11px] text-slate-500 transition-colors"
+                                title={`Hadir: ${s.presensi.hadir}, Sakit: ${s.presensi.sakit}, Izin: ${s.presensi.izin}, Alfa: ${s.presensi.alfa}`}
+                              >
+                                {s.jenisKelamin === "L" ? "Siswa" : "Siswi"} · H:{s.presensi.hadir} S:{s.presensi.sakit} I:{s.presensi.izin} A:{s.presensi.alfa}
                               </span>
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell className="text-center font-mono font-bold text-sm tabular-nums whitespace-nowrap">
+                        <TableCell className="px-2 text-center font-mono font-bold text-sm tabular-nums whitespace-nowrap">
                           {s.rataRata !== null ? (
                             <span
                               className={avgColor.textClass}
@@ -1314,12 +1315,12 @@ export function EraporManagementView({
                             <span className="text-slate-400">-</span>
                           )}
                         </TableCell>
-                        <TableCell className="text-center font-mono text-xs font-medium text-slate-700 whitespace-nowrap tabular-nums">
-                          {s.jumlahMapelTerisi} dari {s.totalMapel} Mapel
+                        <TableCell className="px-2 text-center font-mono text-xs font-medium text-slate-700 whitespace-nowrap tabular-nums">
+                          {s.jumlahMapelTerisi}/{s.totalMapel} Mapel
                         </TableCell>
-                        <TableCell className="text-center whitespace-nowrap">
+                        <TableCell className="px-2 text-center whitespace-nowrap">
                           <span
-                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border transition-colors ${
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border transition-colors ${
                               s.statusKetuntasan === "Semua Tuntas"
                                 ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                                 : s.statusKetuntasan === "Perlu Perbaikan"
@@ -1330,7 +1331,7 @@ export function EraporManagementView({
                             {s.statusKetuntasan}
                           </span>
                         </TableCell>
-                        <TableCell className="text-center whitespace-nowrap">
+                        <TableCell className="px-2 text-center whitespace-nowrap">
                           {s.hasCatatan ? (
                             <span className="inline-flex items-center gap-1 text-xs text-emerald-600 font-semibold">
                               <CheckCircle2 className="w-3.5 h-3.5" /> Terisi
@@ -1341,9 +1342,9 @@ export function EraporManagementView({
                             </span>
                           )}
                         </TableCell>
-                        <TableCell className="text-center whitespace-nowrap">
+                        <TableCell className="px-2 text-center whitespace-nowrap">
                           <span
-                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium border transition-colors ${
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border transition-colors ${
                               s.statusRapor === "Diterbitkan"
                                 ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                                 : s.statusRapor === "Disahkan"
@@ -1354,14 +1355,14 @@ export function EraporManagementView({
                             {s.statusRapor}
                           </span>
                         </TableCell>
-                        <TableCell className="text-right pr-6 whitespace-nowrap">
+                        <TableCell className="pl-2 pr-3 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">
                             {canEditAndPublish && (
                               <Button
                                 variant="outline"
                                 size="xs"
                                 onClick={() => handleOpenNoteModal(s)}
-                                className="h-7 px-2.5 text-xs gap-1 border-blue-200 bg-blue-50/80 text-[#1e3a8a] hover:bg-[#1e3a8a] hover:text-white hover:border-[#1e3a8a] transition-colors cursor-pointer"
+                                className="h-7 px-2 text-xs gap-1 border-blue-200 bg-blue-50/80 text-[#1e3a8a] hover:bg-[#1e3a8a] hover:text-white hover:border-[#1e3a8a] transition-colors cursor-pointer"
                                 title="Input Catatan Wali Kelas dan Ekstrakurikuler"
                               >
                                 <Edit3 className="w-3.5 h-3.5" />
@@ -1372,7 +1373,7 @@ export function EraporManagementView({
                               size="xs"
                               onClick={() => handlePreviewReport(s.studentId)}
                               disabled={loadingPrint}
-                              className="h-7 px-2.5 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-600 shadow-2xs transition-colors cursor-pointer"
+                              className="h-7 px-2 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-600 shadow-2xs transition-colors cursor-pointer"
                               title="Pratinjau dan Cetak Rapor"
                             >
                               <Printer className="w-3.5 h-3.5" />
