@@ -725,34 +725,12 @@ export function EraporManagementView({
               {
                 key: "ALL",
                 label: "Semua Kelas",
-                badge: (
-                  <span
-                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold leading-none ${
-                      selectedTingkat === "ALL"
-                        ? "bg-emerald-100 text-emerald-700"
-                        : "bg-white/15 text-emerald-100"
-                    }`}
-                  >
-                    {kelasList.length}
-                  </span>
-                ),
               },
             ]
           : []),
         ...tingkatGroups.map((g) => ({
           key: g.tingkat,
           label: g.tingkat === "Lainnya" ? "Lainnya" : `Tingkat ${g.tingkat}`,
-          badge: (
-            <span
-              className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold leading-none ${
-                selectedTingkat === g.tingkat
-                  ? "bg-emerald-100 text-emerald-700"
-                  : "bg-white/15 text-emerald-100"
-              }`}
-            >
-              {g.classes.length}
-            </span>
-          ),
         })),
       ]}
       activeTab={selectedTingkat}
