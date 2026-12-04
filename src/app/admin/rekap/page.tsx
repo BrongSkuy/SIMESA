@@ -36,7 +36,7 @@ interface StudentRekap {
   sakit: number;
   alfa: number;
   persen: number;
-  nilai?: Record<string, number>;
+  nilai?: Record<string, number | null>;
 }
 
 interface ClassData {
@@ -271,7 +271,8 @@ export default function AdminRekapPage() {
         Persentase: `${s.persen}%`,
       };
       criteriaKeys.forEach((k) => {
-        baseRow[`Nilai ${k}`] = s.nilai?.[k] || 0;
+        const val = s.nilai?.[k];
+        baseRow[`Nilai ${k}`] = val !== null && val !== undefined ? val : "-";
       });
       return baseRow;
     });
@@ -285,7 +286,7 @@ export default function AdminRekapPage() {
     const summaryRow: Record<string, string | number> = {
       No: "",
       NIS: "",
-      NamaSiswa: `Total / Rata-rata (${rekapData.length} Siswa)`,
+      NamaSiswa: `Total dan Rata-rata (${rekapData.length} Siswa)`,
       Hadir: rekapData.reduce((a, r) => a + r.hadir, 0),
       Izin: rekapData.reduce((a, r) => a + r.izin, 0),
       Sakit: rekapData.reduce((a, r) => a + r.sakit, 0),
@@ -293,11 +294,13 @@ export default function AdminRekapPage() {
       Persentase: `${avgPersen}%`,
     };
     criteriaKeys.forEach((k) => {
-      const vals = rekapData.map((r) => Number(r.nilai?.[k] || 0));
+      const vals = rekapData
+        .map((r) => r.nilai?.[k])
+        .filter((v): v is number => v !== null && v !== undefined);
       summaryRow[`Nilai ${k}`] =
         vals.length > 0
           ? Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1))
-          : 0;
+          : "-";
     });
 
     try {
@@ -593,14 +596,23 @@ export default function AdminRekapPage() {
                                   </span>
                                 </div>
                               </TableCell>
-                              {criteriaKeys.map((k) => (
-                                <TableCell
-                                  key={k}
-                                  className="text-right pr-5 font-mono font-semibold text-slate-700 transition-colors"
-                                >
-                                  {r.nilai?.[k] || 0}
-                                </TableCell>
-                              ))}
+                              {criteriaKeys.map((k) => {
+                                const scoreVal = r.nilai?.[k];
+                                return (
+                                  <TableCell
+                                    key={k}
+                                    className={`text-right pr-5 font-mono font-semibold transition-colors ${
+                                      scoreVal !== null && scoreVal !== undefined
+                                        ? "text-slate-700"
+                                        : "text-slate-400"
+                                    }`}
+                                  >
+                                    {scoreVal !== null && scoreVal !== undefined
+                                      ? scoreVal
+                                      : "-"}
+                                  </TableCell>
+                                );
+                              })}
                             </TableRow>
                           ))
                         ) : (

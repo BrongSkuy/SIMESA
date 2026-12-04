@@ -292,7 +292,7 @@ export default function SiswaLeaderboardPage() {
                     ✓
                   </span>
                   <span className="text-slate-700 font-medium transition-colors">
-                    Rekapitulasi Absensi Harian (Sistem Otomatis)
+                    Rekapitulasi Absensi &amp; Poin Kedisiplinan (Sistem Otomatis)
                   </span>
                 </div>
                 <div className="flex items-center gap-2.5 text-xs">

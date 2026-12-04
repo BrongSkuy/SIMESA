@@ -167,7 +167,7 @@ export default function AdminNilaiPage() {
     const list = [
       {
         value: "Umum",
-        label: "Umum / Semua Mapel",
+        label: "Umum (Semua Mapel)",
         sublabel: "Seluruh Mata Pelajaran",
       },
     ];
@@ -767,7 +767,7 @@ export default function AdminNilaiPage() {
           {
             label: "Mapel",
             value:
-              selectedMapel === "Umum" ? "Umum / Semua Mapel" : selectedMapel,
+              selectedMapel === "Umum" ? "Umum (Semua Mapel)" : selectedMapel,
           },
           {
             label: "Kriteria",

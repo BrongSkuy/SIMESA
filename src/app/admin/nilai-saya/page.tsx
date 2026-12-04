@@ -1433,7 +1433,17 @@ export default function AdminNilaiSayaPage() {
                               {DISCIPLINE_SCORING_EXPLANATION}
                             </p>
                             <div className="pt-0.5 flex items-center justify-between gap-2">
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              <span
+                                className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
+                                  data.kedisiplinan.levelSanksi === "aman"
+                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                    : data.kedisiplinan.levelSanksi === "pembinaan"
+                                      ? "bg-amber-50 text-amber-700 border-amber-200"
+                                      : data.kedisiplinan.levelSanksi === "sp1"
+                                        ? "bg-orange-50 text-orange-700 border-orange-200"
+                                        : "bg-rose-50 text-rose-700 border-rose-200"
+                                }`}
+                              >
                                 {data.kedisiplinan.statusSanksi}
                               </span>
                               <Link

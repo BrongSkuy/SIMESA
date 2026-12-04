@@ -206,11 +206,12 @@ export default function AdminDashboard() {
           setLeaderboard(data.results);
           if (data.validation) {
             setSpkValid(Boolean(data.validation.isValid));
-            setMissingDataCount(
-              Array.isArray(data.validation.missingData)
-                ? data.validation.missingData.length
-                : 0
-            );
+            const missingList = Array.isArray(data.validation.missing)
+              ? data.validation.missing
+              : Array.isArray(data.validation.missingData)
+                ? data.validation.missingData
+                : [];
+            setMissingDataCount(missingList.length);
           }
         }
       })
