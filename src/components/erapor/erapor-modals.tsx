@@ -517,18 +517,18 @@ export function EraporNoteModal({
                 <SelectTrigger className="text-xs">
                   <SelectValue placeholder="Pilih Nilai">
                     {(val) => {
-                      if (val === "Sangat Baik") return "Sangat Baik (A)";
-                      if (val === "Baik") return "Baik (B)";
-                      if (val === "Cukup") return "Cukup (C)";
+                      if (val === "Sangat Baik") return "Sangat Baik";
+                      if (val === "Baik") return "Baik";
+                      if (val === "Cukup") return "Cukup";
                       return "Belum diisi";
                     }}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">Belum diisi</SelectItem>
-                  <SelectItem value="Sangat Baik">Sangat Baik (A)</SelectItem>
-                  <SelectItem value="Baik">Baik (B)</SelectItem>
-                  <SelectItem value="Cukup">Cukup (C)</SelectItem>
+                  <SelectItem value="Sangat Baik">Sangat Baik</SelectItem>
+                  <SelectItem value="Baik">Baik</SelectItem>
+                  <SelectItem value="Cukup">Cukup</SelectItem>
                 </SelectContent>
               </Select>
             </div>
