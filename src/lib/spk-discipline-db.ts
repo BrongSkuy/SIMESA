@@ -3,6 +3,21 @@ import { sql } from "drizzle-orm";
 
 let ensurePromise: Promise<void> | null = null;
 
+function collectErrorText(err: unknown): string {
+  const parts: string[] = [];
+  let current: unknown = err;
+  for (let depth = 0; depth < 5 && current; depth++) {
+    if (current instanceof Error) {
+      parts.push(current.message);
+      current = (current as Error & { cause?: unknown }).cause;
+    } else {
+      parts.push(String(current));
+      break;
+    }
+  }
+  return parts.join(" | ");
+}
+
 /**
  * Memastikan kolom `periode` pada `student_violations` serta status `Otomatis`
  * pada kriteria `Kedisiplinan` di `spk_criteria` tersedia secara idempoten
@@ -11,14 +26,21 @@ let ensurePromise: Promise<void> | null = null;
 export async function ensureSpkDisciplineSchema(): Promise<void> {
   if (!ensurePromise) {
     ensurePromise = (async () => {
-      try {
-        await db.run(
-          sql`ALTER TABLE student_violations ADD COLUMN periode TEXT`
-        );
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : String(err);
-        if (!/duplicate column/i.test(msg)) {
-          throw err;
+      const tableInfo = await db.all<{ name: string }>(
+        sql`PRAGMA table_info(student_violations)`
+      );
+      const hasPeriode = tableInfo.some((col) => col.name === "periode");
+
+      if (!hasPeriode) {
+        try {
+          await db.run(
+            sql`ALTER TABLE student_violations ADD COLUMN periode TEXT`
+          );
+        } catch (err: unknown) {
+          const fullMsg = collectErrorText(err);
+          if (!/duplicate column|already exists/i.test(fullMsg)) {
+            throw err;
+          }
         }
       }
 
