@@ -18,6 +18,7 @@ import {
   formatLetterDateIndonesia,
   printIsolatedHtmlDocument,
 } from "@/lib/school-letterhead";
+import { resolveCreatorSignerBlock } from "@/lib/document-signer";
 import { OfficialLetterheadPreview } from "@/components/shared/official-letterhead-preview";
 
 interface HomeVisitPrintModalProps {
@@ -51,6 +52,13 @@ export function HomeVisitPrintModal({
   const tanggalDisplay = formatLetterDateIndonesia(data.tanggal);
   const waliDisplay = data.waliKelasNama?.trim() || "";
   const ortuDisplay = data.namaOrangTua?.trim() || "";
+  const rightSigner = resolveCreatorSignerBlock({
+    creatorName: data.dibuatOleh,
+    creatorRole: data.dibuatOlehRole,
+    waliKelasNama: waliDisplay,
+    context: "home_visit",
+  });
+  const showWksMengetahui = rightSigner.roleCode !== "KEPALA_SEKOLAH";
 
   const handlePrint = () => {
     const htmlContent = `
@@ -223,7 +231,7 @@ export function HomeVisitPrintModal({
                       ? escapeLetterHtml(tanggalDisplay)
                       : "........................ 20...."
                   }<br />
-                  Wali Kelas
+                  ${escapeLetterHtml(rightSigner.jabatan)}
                 </td>
               </tr>
               <tr>
@@ -242,8 +250,8 @@ export function HomeVisitPrintModal({
                 <td class="ttd-col-gap"></td>
                 <td class="ttd-col-half">
                   ${
-                    waliDisplay
-                      ? `<span class="nama-pejabat">${escapeLetterHtml(waliDisplay)}</span>`
+                    rightSigner.nama
+                      ? `<span class="nama-pejabat">${escapeLetterHtml(rightSigner.nama)}</span>`
                       : `( ....................................... )`
                   }
                 </td>
@@ -251,12 +259,16 @@ export function HomeVisitPrintModal({
             </tbody>
           </table>
 
-          <div class="ttd-center">
+          ${
+            showWksMengetahui
+              ? `<div class="ttd-center">
             <div>Mengetahui,</div>
             <div>${escapeLetterHtml(SCHOOL_IDENTITY.pejabat.wksKesiswaan.jabatan)}</div>
             <div class="ttd-space-sm"></div>
             <div class="nama-pejabat">${escapeLetterHtml(SCHOOL_IDENTITY.pejabat.wksKesiswaan.nama)}</div>
-          </div>
+          </div>`
+              : ""
+          }
         </body>
       </html>
     `;
@@ -434,7 +446,7 @@ export function HomeVisitPrintModal({
                     {SCHOOL_IDENTITY.kota},{" "}
                     {tanggalDisplay || "........................ 20...."}
                     <br />
-                    Wali Kelas
+                    {rightSigner.jabatan}
                   </td>
                 </tr>
                 <tr>
@@ -452,8 +464,8 @@ export function HomeVisitPrintModal({
                   </td>
                   <td />
                   <td className="text-center">
-                    {waliDisplay ? (
-                      <span className="font-bold underline">{waliDisplay}</span>
+                    {rightSigner.nama ? (
+                      <span className="font-bold underline">{rightSigner.nama}</span>
                     ) : (
                       <span>( ....................................... )</span>
                     )}
@@ -462,16 +474,18 @@ export function HomeVisitPrintModal({
               </tbody>
             </table>
 
-            <div className="text-center mt-4 leading-[1.3]">
-              <p className="m-0">Mengetahui,</p>
-              <p className="m-0">
-                {SCHOOL_IDENTITY.pejabat.wksKesiswaan.jabatan}
-              </p>
-              <div className="h-12" />
-              <p className="m-0 font-bold underline">
-                {SCHOOL_IDENTITY.pejabat.wksKesiswaan.nama}
-              </p>
-            </div>
+            {showWksMengetahui && (
+              <div className="text-center mt-4 leading-[1.3]">
+                <p className="m-0">Mengetahui,</p>
+                <p className="m-0">
+                  {SCHOOL_IDENTITY.pejabat.wksKesiswaan.jabatan}
+                </p>
+                <div className="h-12" />
+                <p className="m-0 font-bold underline">
+                  {SCHOOL_IDENTITY.pejabat.wksKesiswaan.nama}
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </DialogContent>

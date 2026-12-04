@@ -183,6 +183,7 @@ export const warningLetters = sqliteTable("warning_letters", {
   totalPoinSaatSp: integer("total_poin_saat_sp").notNull(),
   tanggalTerbit: text("tanggal_terbit").notNull(), // YYYY-MM-DD
   diterbitkanOleh: text("diterbitkan_oleh").notNull(), // User ID / Nama Penerbit (Guru BK / Kepala Sekolah)
+  penerbitRole: text("penerbit_role"), // Role pembuat dokumen (GURU_BK, WALI_KELAS, ADMIN, dll.)
   statusPanggilan: text("status_panggilan", { enum: ["Menunggu Panggilan", "Hadir", "Tidak Hadir"] }).notNull().default("Menunggu Panggilan"),
   catatanMediasi: text("catatan_mediasi"),
   createdAt: integer("created_at").$defaultFn(() => Date.now()),
@@ -201,6 +202,7 @@ export const studentStatementLetters = sqliteTable("student_statement_letters", 
   tahunPelajaran: text("tahun_pelajaran").notNull(), // e.g. "2025/2026"
   waliKelasNama: text("wali_kelas_nama"),
   diterbitkanOleh: text("diterbitkan_oleh").notNull(),
+  penerbitRole: text("penerbit_role"), // Role pembuat dokumen
   catatan: text("catatan"),
   createdAt: integer("created_at").$defaultFn(() => Date.now()),
 }, (table) => [
@@ -272,6 +274,7 @@ export const dispensationLetters = sqliteTable("dispensation_letters", {
   }).notNull(),
   keterangan: text("keterangan"),
   diterbitkanOleh: text("diterbitkan_oleh").notNull(), // User ID atau nama Guru BK atau Guru Piket
+  penerbitRole: text("penerbit_role"), // Role pembuat surat dispensasi
   statusDispensasi: text("status_dispensasi", {
     enum: ["Aktif", "Selesai", "Dibatalkan"],
   }).notNull().default("Aktif"),
@@ -300,6 +303,7 @@ export const homeVisitLetters = sqliteTable("home_visit_letters", {
     enum: ["Dijadwalkan", "Terlaksana"],
   }).notNull().default("Dijadwalkan"),
   dibuatOleh: text("dibuat_oleh").notNull(),
+  dibuatOlehRole: text("dibuat_oleh_role"), // Role pembuat laporan kunjungan rumah
   createdAt: integer("created_at").$defaultFn(() => Date.now()),
 }, (table) => [
   index("home_visit_letters_student_idx").on(table.studentId),

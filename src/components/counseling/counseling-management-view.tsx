@@ -1653,6 +1653,10 @@ export function CounselingManagementView() {
         editingSession={editingSession}
         editingMonitoring={editingMonitoring}
         onSuccess={fetchData}
+        onDispensationCreated={(created) => {
+          setSelectedDispensation(created);
+          setPrintModalOpen(true);
+        }}
       />
 
       {/* Modal Cetak Dispensasi */}

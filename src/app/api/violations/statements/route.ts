@@ -11,6 +11,11 @@ import { ensureKesiswaanLettersTables } from "@/lib/letters-db";
 import { logActivity } from "@/lib/audit-server";
 import { getRequestAuth } from "@/lib/rbac-server";
 import { getLocalIsoDate } from "@/lib/counseling";
+import { resolveDocumentCreatorRole } from "@/lib/document-signer";
+import {
+  buildUserRoleLookupMap,
+  resolveStoredOrInferredRole,
+} from "@/lib/document-signer-server";
 import {
   parseJsonBody,
   statementLetterPostSchema,
@@ -42,6 +47,7 @@ export async function GET(req: NextRequest) {
         tahunPelajaran: studentStatementLetters.tahunPelajaran,
         waliKelasNama: studentStatementLetters.waliKelasNama,
         diterbitkanOleh: studentStatementLetters.diterbitkanOleh,
+        penerbitRole: studentStatementLetters.penerbitRole,
         catatan: studentStatementLetters.catatan,
         createdAt: studentStatementLetters.createdAt,
         namaSiswa: students.namaLengkap,
@@ -59,7 +65,10 @@ export async function GET(req: NextRequest) {
       query = query.where(eq(studentStatementLetters.studentId, studentId));
     }
 
-    const rows = await query.orderBy(desc(studentStatementLetters.createdAt));
+    const [rows, roleLookup] = await Promise.all([
+      query.orderBy(desc(studentStatementLetters.createdAt)),
+      buildUserRoleLookupMap(),
+    ]);
 
     const statements = rows.map((row) => ({
       id: row.id,
@@ -70,6 +79,12 @@ export async function GET(req: NextRequest) {
       tahunPelajaran: row.tahunPelajaran,
       waliKelasNama: row.waliKelasNama || row.waliKelasKelas || "",
       diterbitkanOleh: row.diterbitkanOleh,
+      penerbitRole: resolveStoredOrInferredRole(
+        row.penerbitRole,
+        row.diterbitkanOleh,
+        roleLookup,
+        "statement_letter"
+      ),
       catatan: row.catatan,
       createdAt: row.createdAt,
       namaSiswa: row.namaSiswa,
@@ -98,8 +113,13 @@ export async function POST(req: NextRequest) {
     if (!authCtx.access.canManageViolations) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
-    const { session, primaryRole } = authCtx;
+    const { session, primaryRole, allRoles } = authCtx;
     const appRole = primaryRole.toLowerCase();
+    const penerbitRole = resolveDocumentCreatorRole(
+      primaryRole,
+      allRoles,
+      "statement_letter"
+    );
 
     await ensureKesiswaanLettersTables();
 
@@ -165,6 +185,7 @@ export async function POST(req: NextRequest) {
         tahunPelajaran: resolvedYear,
         waliKelasNama: resolvedWaliKelas || null,
         diterbitkanOleh: issuer,
+        penerbitRole,
         catatan: catatan?.trim() || null,
       })
       .returning();

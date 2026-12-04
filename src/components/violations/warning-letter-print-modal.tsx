@@ -22,6 +22,10 @@ import {
   formatLetterDateIndonesia,
   printIsolatedHtmlDocument,
 } from "@/lib/school-letterhead";
+import {
+  resolveCreatorSignerBlock,
+  resolveHeavySanctionSigners,
+} from "@/lib/document-signer";
 import { OfficialLetterheadPreview } from "@/components/shared/official-letterhead-preview";
 
 export interface WarningLetterData {
@@ -31,6 +35,7 @@ export interface WarningLetterData {
   tanggalTerbit: string;
   totalPoinSaatSp: number;
   diterbitkanOleh: string;
+  penerbitRole?: string | null;
   statusPanggilan?: string;
   catatanMediasi?: string;
   waliKelasNama?: string;
@@ -111,6 +116,18 @@ export function WarningLetterPrintModal({
   const spUrutanKata = tingkat === 2 ? "Kedua" : "Pertama";
   const spLanjutanKata = tingkat === 2 ? "Ketiga" : "Kedua";
 
+  const sp12RightSigner = resolveCreatorSignerBlock({
+    creatorName: letterData.diterbitkanOleh,
+    creatorRole: letterData.penerbitRole,
+    waliKelasNama: waliKelasDisplay,
+    context: "warning_letter",
+  });
+  const sp3Signers = resolveHeavySanctionSigners({
+    creatorName: letterData.diterbitkanOleh,
+    creatorRole: letterData.penerbitRole,
+    context: "warning_letter",
+  });
+
   const handlePrint = () => {
     const bodyHtml = isSp3
       ? `
@@ -140,7 +157,7 @@ export function WarningLetterPrintModal({
             <tr>
               <td class="meta-label">Nama</td>
               <td class="meta-sep">:</td>
-              <td>${escapeLetterHtml(SCHOOL_IDENTITY.pejabat.kepalaSekolah.nama)}</td>
+              <td>${escapeLetterHtml(sp3Signers.kepalaSekolahNama)}</td>
             </tr>
             <tr>
               <td class="meta-label">Jabatan</td>
@@ -224,7 +241,7 @@ export function WarningLetterPrintModal({
             <tr>
               <td style="width: 34%; text-align: left; vertical-align: top;">
                 Mengetahui,<br />
-                ${escapeLetterHtml(SCHOOL_IDENTITY.pejabat.wksKesiswaan.jabatan)}
+                ${escapeLetterHtml(sp3Signers.leftJabatan)}
               </td>
               <td style="width: 32%; text-align: center; vertical-align: top;">
                 &nbsp;<br />
@@ -242,13 +259,13 @@ export function WarningLetterPrintModal({
             </tr>
             <tr>
               <td style="text-align: left; vertical-align: bottom;">
-                <span class="nama-pejabat">${escapeLetterHtml(SCHOOL_IDENTITY.pejabat.wksKesiswaan.nama)}</span>
+                <span class="nama-pejabat">${escapeLetterHtml(sp3Signers.leftNama)}</span>
               </td>
               <td style="text-align: center; vertical-align: bottom;">
                 <span class="ttd-line-solid"></span>
               </td>
               <td style="text-align: center; vertical-align: bottom;">
-                <span class="nama-pejabat">${escapeLetterHtml(SCHOOL_IDENTITY.pejabat.kepalaSekolah.nama)}</span>
+                <span class="nama-pejabat">${escapeLetterHtml(sp3Signers.kepalaSekolahNama)}</span>
               </td>
             </tr>
           </tbody>
@@ -336,7 +353,7 @@ export function WarningLetterPrintModal({
             <tr>
               <td class="ttd-col-half">${escapeLetterHtml(SCHOOL_IDENTITY.pejabat.wksKesiswaan.jabatan)}</td>
               <td class="ttd-col-gap"></td>
-              <td class="ttd-col-half">Wali Kelas</td>
+              <td class="ttd-col-half">${escapeLetterHtml(sp12RightSigner.jabatan)}</td>
             </tr>
             <tr>
               <td style="height: 66px;"></td>
@@ -350,8 +367,8 @@ export function WarningLetterPrintModal({
               <td class="ttd-col-gap"></td>
               <td class="ttd-col-half">
                 ${
-                  waliKelasDisplay
-                    ? `<span class="nama-pejabat">${escapeLetterHtml(waliKelasDisplay)}</span>`
+                  sp12RightSigner.nama
+                    ? `<span class="nama-pejabat">${escapeLetterHtml(sp12RightSigner.nama)}</span>`
                     : `( ....................................... )`
                 }
               </td>
@@ -555,7 +572,7 @@ export function WarningLetterPrintModal({
                       <td className="w-[100px] align-top">Nama</td>
                       <td className="w-[14px] align-top">:</td>
                       <td className="align-top">
-                        {SCHOOL_IDENTITY.pejabat.kepalaSekolah.nama}
+                        {sp3Signers.kepalaSekolahNama}
                       </td>
                     </tr>
                     <tr>
@@ -666,7 +683,7 @@ export function WarningLetterPrintModal({
                       <td className="w-[34%] text-left align-top">
                         Mengetahui,
                         <br />
-                        {SCHOOL_IDENTITY.pejabat.wksKesiswaan.jabatan}
+                        {sp3Signers.leftJabatan}
                       </td>
                       <td className="w-[32%] text-center align-top">
                         &nbsp;
@@ -687,7 +704,7 @@ export function WarningLetterPrintModal({
                     <tr>
                       <td className="text-left align-bottom">
                         <span className="font-bold underline">
-                          {SCHOOL_IDENTITY.pejabat.wksKesiswaan.nama}
+                          {sp3Signers.leftNama}
                         </span>
                       </td>
                       <td className="text-center align-bottom">
@@ -695,7 +712,7 @@ export function WarningLetterPrintModal({
                       </td>
                       <td className="text-center align-bottom">
                         <span className="font-bold underline">
-                          {SCHOOL_IDENTITY.pejabat.kepalaSekolah.nama}
+                          {sp3Signers.kepalaSekolahNama}
                         </span>
                       </td>
                     </tr>
@@ -815,7 +832,7 @@ export function WarningLetterPrintModal({
                         {SCHOOL_IDENTITY.pejabat.wksKesiswaan.jabatan}
                       </td>
                       <td />
-                      <td className="text-center">Wali Kelas</td>
+                      <td className="text-center">{sp12RightSigner.jabatan}</td>
                     </tr>
                     <tr>
                       <td className="h-[66px]" />
@@ -830,9 +847,9 @@ export function WarningLetterPrintModal({
                       </td>
                       <td />
                       <td className="text-center">
-                        {waliKelasDisplay ? (
+                        {sp12RightSigner.nama ? (
                           <span className="font-bold underline">
-                            {waliKelasDisplay}
+                            {sp12RightSigner.nama}
                           </span>
                         ) : (
                           <span>

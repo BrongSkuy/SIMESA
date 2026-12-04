@@ -200,6 +200,7 @@ interface WarningLetterRow {
   totalPoinSaatSp: number;
   tanggalTerbit: string;
   diterbitkanOleh: string;
+  penerbitRole?: string | null;
   statusPanggilan: string;
   catatanMediasi?: string;
   waliKelasNama?: string;
@@ -651,6 +652,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
       tanggalTerbit: letter.tanggalTerbit,
       totalPoinSaatSp: letter.totalPoinSaatSp,
       diterbitkanOleh: letter.diterbitkanOleh,
+      penerbitRole: letter.penerbitRole,
       statusPanggilan: letter.statusPanggilan,
       catatanMediasi: letter.catatanMediasi,
       waliKelasNama: letter.waliKelasNama,
@@ -877,6 +879,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
           totalPoinSaatSp: data.letter.totalPoinSaatSp,
           tanggalTerbit: data.letter.tanggalTerbit,
           diterbitkanOleh: data.letter.diterbitkanOleh,
+          penerbitRole: data.letter.penerbitRole,
           statusPanggilan: data.letter.statusPanggilan,
           catatanMediasi: data.letter.catatanMediasi,
           waliKelasNama: data.letter.waliKelasNama,
