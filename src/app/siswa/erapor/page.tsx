@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import {
-  Printer,
+  Download,
   Loader2,
   AlertCircle,
   ArrowLeft,
@@ -20,10 +20,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  ReportCardPrintView,
-  printReportCards,
-} from "@/components/erapor/report-card-print-view";
+import { ReportCardPrintView } from "@/components/erapor/report-card-print-view";
+import { downloadStudentReportPdf } from "@/lib/erapor-pdf";
 import type { StudentReportCardData } from "@/lib/erapor";
 import {
   DEFAULT_KKM_FALLBACK,
@@ -55,6 +53,7 @@ export default function SiswaEraporPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"summary" | "preview">("summary");
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -198,11 +197,16 @@ export default function SiswaEraporPage() {
   const data = response;
   const activeKkm = data.defaultKkm ?? DEFAULT_KKM_FALLBACK;
 
-  const handlePrint = () => {
-    printReportCards(
-      [data],
-      `E-Rapor - ${data.student.namaLengkap} (${data.student.nis})`
-    );
+  const handleDownloadPdf = async () => {
+    setDownloadingPdf(true);
+    try {
+      await downloadStudentReportPdf(data);
+      toast.success("Berkas PDF E-Rapor berhasil diunduh.");
+    } catch {
+      toast.error("Gagal mengunduh berkas PDF E-Rapor.");
+    } finally {
+      setDownloadingPdf(false);
+    }
   };
 
   return (
@@ -249,18 +253,23 @@ export default function SiswaEraporPage() {
           </Link>
 
           <Button
-            onClick={handlePrint}
+            onClick={handleDownloadPdf}
+            disabled={downloadingPdf}
             size="sm"
             className="gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer"
           >
-            <Printer className="h-3.5 w-3.5" />
-            Cetak Rapor (A4)
+            {downloadingPdf ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Download className="h-3.5 w-3.5" />
+            )}
+            {downloadingPdf ? "Menyiapkan PDF..." : "Unduh PDF"}
           </Button>
         </>
       }
       tabs={[
         { key: "summary", label: "Ringkasan Rapor" },
-        { key: "preview", label: "Pratinjau Lembar A4" },
+        { key: "preview", label: "Pratinjau Rapor" },
       ]}
       activeTab={viewMode}
       onTabChange={(key) => setViewMode(key as "summary" | "preview")}
