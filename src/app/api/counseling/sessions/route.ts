@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestAuth } from "@/lib/rbac-server";
+import { resolveDocumentCreatorRole } from "@/lib/document-signer";
 import { db } from "@/db";
 import { students } from "@/db/schema";
 import { eq, or } from "drizzle-orm";
@@ -116,10 +117,14 @@ export async function POST(req: NextRequest) {
     const counselorId = isCounselor
       ? counselorNameCustom || session.user.name || "Guru BK"
       : "Guru BK Sekolah";
+    const counselorRole = isCounselor
+      ? resolveDocumentCreatorRole(primaryRole, allRoles, "dispensation")
+      : null;
 
     const result = await createCounselingSession({
       studentId: resolvedStudentId,
       counselorId,
+      counselorRole,
       tanggal,
       waktuMulai,
       waktuSelesai,

@@ -548,7 +548,7 @@ export default function AdminSiswaPage() {
       if (!res.ok) {
         if (result.details && result.details.length > 0) {
           toast.error(result.error, {
-            description: result.details.join(" | "),
+            description: result.details.join(", "),
             duration: 10000,
           });
           return;

@@ -6,6 +6,11 @@ import { ensureKesiswaanLettersTables } from "@/lib/letters-db";
 import { logActivity } from "@/lib/audit-server";
 import { getRequestAuth } from "@/lib/rbac-server";
 import { getLocalIsoDate } from "@/lib/counseling";
+import { resolveDocumentCreatorRole } from "@/lib/document-signer";
+import {
+  buildUserRoleLookupMap,
+  resolveStoredOrInferredRole,
+} from "@/lib/document-signer-server";
 import {
   parseJsonBody,
   homeVisitCreateSchema,
@@ -30,31 +35,35 @@ export async function GET(req: NextRequest) {
     const kelas = searchParams.get("kelas") || undefined;
     const statusKunjungan = searchParams.get("statusKunjungan") || undefined;
 
-    const rows = await db
-      .select({
-        id: homeVisitLetters.id,
-        studentId: homeVisitLetters.studentId,
-        tanggal: homeVisitLetters.tanggal,
-        namaOrangTua: homeVisitLetters.namaOrangTua,
-        pekerjaanOrangTua: homeVisitLetters.pekerjaanOrangTua,
-        alamatRumah: homeVisitLetters.alamatRumah,
-        teleponOrangTua: homeVisitLetters.teleponOrangTua,
-        tujuanKunjungan: homeVisitLetters.tujuanKunjungan,
-        hasilWawancara: homeVisitLetters.hasilWawancara,
-        kesimpulan: homeVisitLetters.kesimpulan,
-        waliKelasNama: homeVisitLetters.waliKelasNama,
-        statusKunjungan: homeVisitLetters.statusKunjungan,
-        dibuatOleh: homeVisitLetters.dibuatOleh,
-        createdAt: homeVisitLetters.createdAt,
-        studentName: students.namaLengkap,
-        studentNis: students.nis,
-        studentKelas: students.kelas,
-        waliKelasKelas: classes.waliKelas,
-      })
-      .from(homeVisitLetters)
-      .innerJoin(students, eq(homeVisitLetters.studentId, students.id))
-      .leftJoin(classes, eq(students.kelas, classes.namaKelas))
-      .orderBy(desc(homeVisitLetters.tanggal), desc(homeVisitLetters.createdAt));
+    const [rows, roleLookup] = await Promise.all([
+      db
+        .select({
+          id: homeVisitLetters.id,
+          studentId: homeVisitLetters.studentId,
+          tanggal: homeVisitLetters.tanggal,
+          namaOrangTua: homeVisitLetters.namaOrangTua,
+          pekerjaanOrangTua: homeVisitLetters.pekerjaanOrangTua,
+          alamatRumah: homeVisitLetters.alamatRumah,
+          teleponOrangTua: homeVisitLetters.teleponOrangTua,
+          tujuanKunjungan: homeVisitLetters.tujuanKunjungan,
+          hasilWawancara: homeVisitLetters.hasilWawancara,
+          kesimpulan: homeVisitLetters.kesimpulan,
+          waliKelasNama: homeVisitLetters.waliKelasNama,
+          statusKunjungan: homeVisitLetters.statusKunjungan,
+          dibuatOleh: homeVisitLetters.dibuatOleh,
+          dibuatOlehRole: homeVisitLetters.dibuatOlehRole,
+          createdAt: homeVisitLetters.createdAt,
+          studentName: students.namaLengkap,
+          studentNis: students.nis,
+          studentKelas: students.kelas,
+          waliKelasKelas: classes.waliKelas,
+        })
+        .from(homeVisitLetters)
+        .innerJoin(students, eq(homeVisitLetters.studentId, students.id))
+        .leftJoin(classes, eq(students.kelas, classes.namaKelas))
+        .orderBy(desc(homeVisitLetters.tanggal), desc(homeVisitLetters.createdAt)),
+      buildUserRoleLookupMap(),
+    ]);
 
     const filtered = rows
       .filter((row) => {
@@ -83,6 +92,12 @@ export async function GET(req: NextRequest) {
         waliKelasNama: row.waliKelasNama || row.waliKelasKelas || "",
         statusKunjungan: row.statusKunjungan,
         dibuatOleh: row.dibuatOleh,
+        dibuatOlehRole: resolveStoredOrInferredRole(
+          row.dibuatOlehRole,
+          row.dibuatOleh,
+          roleLookup,
+          "home_visit"
+        ),
         createdAt: row.createdAt,
         studentName: row.studentName,
         studentNis: row.studentNis,
@@ -109,8 +124,13 @@ export async function POST(req: NextRequest) {
     if (!authCtx.access.canManageCounseling && !authCtx.access.canManageViolations) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
-    const { session, primaryRole } = authCtx;
+    const { session, primaryRole, allRoles } = authCtx;
     const appRole = primaryRole.toLowerCase();
+    const dibuatOlehRole = resolveDocumentCreatorRole(
+      primaryRole,
+      allRoles,
+      "home_visit"
+    );
 
     await ensureKesiswaanLettersTables();
 
@@ -178,6 +198,7 @@ export async function POST(req: NextRequest) {
         waliKelasNama: resolvedWaliKelas || null,
         statusKunjungan: resolvedStatus,
         dibuatOleh: creator,
+        dibuatOlehRole,
       })
       .returning();
 

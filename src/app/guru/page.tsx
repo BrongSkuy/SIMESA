@@ -351,12 +351,16 @@ export default function GuruDashboard() {
                           {kelas.statusAbsensiHariIni}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500 mb-3 transition-colors">
-                        Tingkat {kelas.tingkat} | Wali Kelas:{" "}
-                        <span className="font-medium text-slate-700 transition-colors">
-                          {kelas.waliKelas || "-"}
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-500 mb-3 transition-colors">
+                        <span>Tingkat {kelas.tingkat}</span>
+                        <span className="h-3 w-px bg-slate-200" aria-hidden="true" />
+                        <span>
+                          Wali Kelas:{" "}
+                          <span className="font-medium text-slate-700 transition-colors">
+                            {kelas.waliKelas || "-"}
+                          </span>
                         </span>
-                      </p>
+                      </div>
 
                       {hasTeachingSubjects ? (
                         <div className="flex flex-wrap gap-1.5 mb-4">

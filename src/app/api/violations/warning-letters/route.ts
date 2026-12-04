@@ -16,6 +16,12 @@ import {
 import { logActivity } from "@/lib/audit-server";
 import { getRequestAuth } from "@/lib/rbac-server";
 import { getLocalIsoDate } from "@/lib/counseling";
+import { ensureKesiswaanLettersTables } from "@/lib/letters-db";
+import { resolveDocumentCreatorRole } from "@/lib/document-signer";
+import {
+  buildUserRoleLookupMap,
+  resolveStoredOrInferredRole,
+} from "@/lib/document-signer-server";
 import {
   parseJsonBody,
   warningLetterPostSchema,
@@ -33,6 +39,8 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
+    await ensureKesiswaanLettersTables();
+
     const { searchParams } = new URL(req.url);
     const studentId = searchParams.get("studentId");
 
@@ -45,6 +53,7 @@ export async function GET(req: NextRequest) {
         totalPoinSaatSp: warningLetters.totalPoinSaatSp,
         tanggalTerbit: warningLetters.tanggalTerbit,
         diterbitkanOleh: warningLetters.diterbitkanOleh,
+        penerbitRole: warningLetters.penerbitRole,
         statusPanggilan: warningLetters.statusPanggilan,
         catatanMediasi: warningLetters.catatanMediasi,
         createdAt: warningLetters.createdAt,
@@ -62,12 +71,21 @@ export async function GET(req: NextRequest) {
       query = query.where(eq(warningLetters.studentId, studentId));
     }
 
-    const rows = await query.orderBy(desc(warningLetters.createdAt));
+    const [rows, roleLookup] = await Promise.all([
+      query.orderBy(desc(warningLetters.createdAt)),
+      buildUserRoleLookupMap(),
+    ]);
 
     const enriched = rows.map((row) => {
       const meta = parseWarningLetterMetadata(row.catatanMediasi);
       return {
         ...row,
+        penerbitRole: resolveStoredOrInferredRole(
+          row.penerbitRole,
+          row.diterbitkanOleh,
+          roleLookup,
+          "warning_letter"
+        ),
         waliKelasNama: meta.waliKelasNama || row.waliKelasKelas || "",
         meta,
       };
@@ -93,8 +111,15 @@ export async function POST(req: NextRequest) {
     if (!authCtx.access.canManageViolations) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
-    const { session, primaryRole } = authCtx;
+    const { session, primaryRole, allRoles } = authCtx;
     const appRole = primaryRole.toLowerCase();
+    const penerbitRole = resolveDocumentCreatorRole(
+      primaryRole,
+      allRoles,
+      "warning_letter"
+    );
+
+    await ensureKesiswaanLettersTables();
 
     const parsed = await parseJsonBody(req, warningLetterPostSchema);
     if (!parsed.success) return parsed.response;
@@ -214,6 +239,7 @@ export async function POST(req: NextRequest) {
         totalPoinSaatSp: totalPoints,
         tanggalTerbit: dateStr,
         diterbitkanOleh: issuer,
+        penerbitRole,
         statusPanggilan: statusPanggilan || "Menunggu Panggilan",
         catatanMediasi: serializedCatatan,
       })
@@ -273,6 +299,8 @@ export async function PATCH(req: NextRequest) {
     const parsed = await parseJsonBody(req, warningLetterPatchSchema);
     if (!parsed.success) return parsed.response;
     const { id, statusPanggilan } = parsed.data;
+
+    await ensureKesiswaanLettersTables();
 
     const [existing] = await db
       .select({
@@ -350,6 +378,8 @@ export async function DELETE(req: NextRequest) {
     if (!id) {
       return NextResponse.json({ error: "ID surat wajib diisi" }, { status: 400 });
     }
+
+    await ensureKesiswaanLettersTables();
 
     const [existing] = await db
       .select({

@@ -23,6 +23,11 @@ import {
   CounselingService,
 } from "./counseling";
 import { calculateActiveViolationPoints } from "./violations";
+import { ensureKesiswaanLettersTables } from "./letters-db";
+import {
+  buildUserRoleLookupMap,
+  resolveStoredOrInferredRole,
+} from "./document-signer-server";
 
 /**
  * Mengambil ringkasan statistik layanan konseling (menghormati asas kerahasiaan peran pengguna)
@@ -30,6 +35,7 @@ import { calculateActiveViolationPoints } from "./violations";
 export async function getCounselingOverviewSummary(
   canViewConfidential: boolean = true
 ): Promise<CounselingOverviewSummary> {
+  await ensureKesiswaanLettersTables();
   const allSessions = await db.select().from(counselingSessions);
   const allDispensations = await db.select().from(dispensationLetters);
 
@@ -190,6 +196,7 @@ export async function createCounselingSession(data: {
   tindakLanjut?: string;
   statusKasus?: CaseStatus;
   createDispensation?: boolean;
+  counselorRole?: string | null;
 }) {
   const [created] = await db
     .insert(counselingSessions)
@@ -220,6 +227,7 @@ export async function createCounselingSession(data: {
       keperluan: "Bimbingan Konseling",
       keterangan: `Mengikuti sesi bimbingan konseling di Ruang BK (${data.kategori})`,
       diterbitkanOleh: data.counselorId,
+      penerbitRole: data.counselorRole || null,
     });
   }
 
@@ -451,26 +459,32 @@ export async function getDispensationLetters(filters: {
   statusDispensasi?: string;
   tanggal?: string;
 }): Promise<DispensationLetterItem[]> {
-  const rows = await db
-    .select({
-      id: dispensationLetters.id,
-      studentId: dispensationLetters.studentId,
-      nomorSurat: dispensationLetters.nomorSurat,
-      tanggal: dispensationLetters.tanggal,
-      jamMulai: dispensationLetters.jamMulai,
-      jamSelesai: dispensationLetters.jamSelesai,
-      keperluan: dispensationLetters.keperluan,
-      keterangan: dispensationLetters.keterangan,
-      diterbitkanOleh: dispensationLetters.diterbitkanOleh,
-      statusDispensasi: dispensationLetters.statusDispensasi,
-      createdAt: dispensationLetters.createdAt,
-      studentName: students.namaLengkap,
-      studentNis: students.nis,
-      studentKelas: students.kelas,
-    })
-    .from(dispensationLetters)
-    .innerJoin(students, eq(dispensationLetters.studentId, students.id))
-    .orderBy(desc(dispensationLetters.tanggal), desc(dispensationLetters.createdAt));
+  await ensureKesiswaanLettersTables();
+
+  const [rows, roleLookup] = await Promise.all([
+    db
+      .select({
+        id: dispensationLetters.id,
+        studentId: dispensationLetters.studentId,
+        nomorSurat: dispensationLetters.nomorSurat,
+        tanggal: dispensationLetters.tanggal,
+        jamMulai: dispensationLetters.jamMulai,
+        jamSelesai: dispensationLetters.jamSelesai,
+        keperluan: dispensationLetters.keperluan,
+        keterangan: dispensationLetters.keterangan,
+        diterbitkanOleh: dispensationLetters.diterbitkanOleh,
+        penerbitRole: dispensationLetters.penerbitRole,
+        statusDispensasi: dispensationLetters.statusDispensasi,
+        createdAt: dispensationLetters.createdAt,
+        studentName: students.namaLengkap,
+        studentNis: students.nis,
+        studentKelas: students.kelas,
+      })
+      .from(dispensationLetters)
+      .innerJoin(students, eq(dispensationLetters.studentId, students.id))
+      .orderBy(desc(dispensationLetters.tanggal), desc(dispensationLetters.createdAt)),
+    buildUserRoleLookupMap(),
+  ]);
 
   return rows
     .filter((row) => {
@@ -480,16 +494,26 @@ export async function getDispensationLetters(filters: {
       if (filters.tanggal && row.tanggal !== filters.tanggal) return false;
       return true;
     })
-    .map((row) => ({
-      ...row,
-      keperluan: row.keperluan as DispensationReason,
-      statusDispensasi: row.statusDispensasi as DispensationStatus,
-      issuerName: row.diterbitkanOleh,
-    }));
+    .map((row) => {
+      const resolvedRole = resolveStoredOrInferredRole(
+        row.penerbitRole,
+        row.diterbitkanOleh,
+        roleLookup,
+        "dispensation"
+      );
+      return {
+        ...row,
+        penerbitRole: resolvedRole,
+        keperluan: row.keperluan as DispensationReason,
+        statusDispensasi: row.statusDispensasi as DispensationStatus,
+        issuerName: row.diterbitkanOleh,
+        issuerRole: resolvedRole,
+      };
+    });
 }
 
 /**
- * Menerbitkan surat dispensasi resmi baru
+ * Menerbitkan surat dispensasi resmi baru dan mengembalikan item lengkap siap cetak
  */
 export async function createDispensationLetter(data: {
   studentId: string;
@@ -499,9 +523,12 @@ export async function createDispensationLetter(data: {
   keperluan: DispensationReason;
   keterangan?: string;
   diterbitkanOleh: string;
+  penerbitRole?: string | null;
   statusDispensasi?: DispensationStatus;
   nomorSurat?: string;
-}) {
+}): Promise<DispensationLetterItem> {
+  await ensureKesiswaanLettersTables();
+
   let docNumber = data.nomorSurat;
   if (!docNumber) {
     const existingRows = await db
@@ -532,11 +559,31 @@ export async function createDispensationLetter(data: {
       keperluan: data.keperluan,
       keterangan: data.keterangan || null,
       diterbitkanOleh: data.diterbitkanOleh,
+      penerbitRole: data.penerbitRole || null,
       statusDispensasi: data.statusDispensasi || "Aktif",
     })
     .returning();
 
-  return created;
+  const [studentRow] = await db
+    .select({
+      namaLengkap: students.namaLengkap,
+      nis: students.nis,
+      kelas: students.kelas,
+    })
+    .from(students)
+    .where(eq(students.id, data.studentId))
+    .limit(1);
+
+  return {
+    ...created,
+    keperluan: created.keperluan as DispensationReason,
+    statusDispensasi: created.statusDispensasi as DispensationStatus,
+    studentName: studentRow?.namaLengkap || "",
+    studentNis: studentRow?.nis || "",
+    studentKelas: studentRow?.kelas || "",
+    issuerName: created.diterbitkanOleh,
+    issuerRole: created.penerbitRole || null,
+  };
 }
 
 /**
@@ -585,6 +632,7 @@ export async function deleteDispensationLetter(id: string) {
  * Profil pembinaan bimbingan konseling dan kesiswaan per siswa
  */
 export async function getStudentCounselingProfile(studentId: string, canViewConfidential: boolean = false) {
+  await ensureKesiswaanLettersTables();
   const [student] = await db
     .select()
     .from(students)

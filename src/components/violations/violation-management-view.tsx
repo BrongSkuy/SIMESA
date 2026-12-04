@@ -200,6 +200,7 @@ interface WarningLetterRow {
   totalPoinSaatSp: number;
   tanggalTerbit: string;
   diterbitkanOleh: string;
+  penerbitRole?: string | null;
   statusPanggilan: string;
   catatanMediasi?: string;
   waliKelasNama?: string;
@@ -651,6 +652,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
       tanggalTerbit: letter.tanggalTerbit,
       totalPoinSaatSp: letter.totalPoinSaatSp,
       diterbitkanOleh: letter.diterbitkanOleh,
+      penerbitRole: letter.penerbitRole,
       statusPanggilan: letter.statusPanggilan,
       catatanMediasi: letter.catatanMediasi,
       waliKelasNama: letter.waliKelasNama,
@@ -877,6 +879,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
           totalPoinSaatSp: data.letter.totalPoinSaatSp,
           tanggalTerbit: data.letter.tanggalTerbit,
           diterbitkanOleh: data.letter.diterbitkanOleh,
+          penerbitRole: data.letter.penerbitRole,
           statusPanggilan: data.letter.statusPanggilan,
           catatanMediasi: data.letter.catatanMediasi,
           waliKelasNama: data.letter.waliKelasNama,
@@ -1481,11 +1484,11 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                               <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
                                 {s.namaLengkap}
                               </p>
-                              <p className="text-[11px] text-slate-600 truncate">
+                              <div className="flex items-center gap-2 text-[11px] text-slate-600 truncate">
                                 <span>{s.kelas}</span>
-                                <span className="mx-1 text-slate-400">|</span>
+                                <span className="h-2.5 w-px bg-slate-300 shrink-0" aria-hidden="true" />
                                 <span className="font-mono">NIS {s.nis}</span>
-                              </p>
+                              </div>
                             </div>
                           </div>
 
@@ -1524,9 +1527,11 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                         <h3 className="text-xl font-extrabold tracking-tight text-slate-900">
                           {activeStudent.namaLengkap}
                         </h3>
-                        <p className="text-xs font-mono text-slate-600">
-                          NIS {activeStudent.nis} | Kelas {activeStudent.kelas}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs font-mono text-slate-600">
+                          <span>NIS {activeStudent.nis}</span>
+                          <span className="h-3 w-px bg-slate-300" aria-hidden="true" />
+                          <span>Kelas {activeStudent.kelas}</span>
+                        </div>
                       </div>
 
                       {/* Stempel Tinta Persegi Miring Halus */}

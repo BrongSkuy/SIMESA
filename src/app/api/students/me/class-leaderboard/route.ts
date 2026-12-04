@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { students, spkPublishStatus, academicYears } from "@/db/schema";
+import {
+  students,
+  spkPublishStatus,
+  spkResults,
+  academicYears,
+} from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
-import { calculateSPK } from "@/lib/spk";
 import { DEFAULT_PERIODE } from "@/lib/utils";
 
 export async function GET() {
@@ -46,16 +50,33 @@ export async function GET() {
     });
   }
 
-  // Fetch from REAL SPK Calculator
-  const spkResults = await calculateSPK(student.kelas, activePeriode);
+  // Read locked snapshot from spkResults (consistent with /api/spk/calculate)
+  const publishedRows = await db
+    .select({
+      studentId: spkResults.studentId,
+      namaLengkap: students.namaLengkap,
+      kelas: spkResults.kelas,
+      rawScore: spkResults.rawScore,
+      persentase: spkResults.persentase,
+    })
+    .from(spkResults)
+    .innerJoin(students, eq(spkResults.studentId, students.id))
+    .where(eq(spkResults.periode, activePeriode))
+    .all();
 
-  const leaderboard = spkResults.map((r) => ({
-    rank: r.rank,
-    studentId: r.studentId,
-    namaLengkap: r.namaLengkap,
-    kelas: r.kelas,
-    skorSPK: r.persentase,
-  }));
+  const leaderboard = publishedRows
+    .filter((r) => r.kelas.toLowerCase() === student.kelas.toLowerCase())
+    .sort(
+      (a, b) =>
+        b.rawScore - a.rawScore || a.namaLengkap.localeCompare(b.namaLengkap)
+    )
+    .map((r, idx) => ({
+      rank: idx + 1,
+      studentId: r.studentId,
+      namaLengkap: r.namaLengkap,
+      kelas: r.kelas,
+      skorSPK: r.persentase,
+    }));
 
   return NextResponse.json({
     isPublished: true,

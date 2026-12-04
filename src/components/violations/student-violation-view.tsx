@@ -149,9 +149,11 @@ export function StudentViolationView() {
                     <h2 className="text-lg sm:text-xl font-bold text-white">
                       {profile.student.namaLengkap}
                     </h2>
-                    <p className="text-xs text-slate-300 font-mono">
-                      NIS {profile.student.nis} | Kelas {profile.student.kelas}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-300 font-mono">
+                      <span>NIS {profile.student.nis}</span>
+                      <span className="h-3 w-px bg-white/25" aria-hidden="true" />
+                      <span>Kelas {profile.student.kelas}</span>
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-4 sm:text-right">
@@ -181,7 +183,7 @@ export function StudentViolationView() {
                         {profile.tier.status}
                       </span>
                       <p className="text-[11px] text-slate-300">
-                        {profile.violations.length} catatan |{" "}
+                        {profile.violations.length} catatan,{" "}
                         {profile.breakdown.selesaiDibina} selesai dibina
                       </p>
                     </div>

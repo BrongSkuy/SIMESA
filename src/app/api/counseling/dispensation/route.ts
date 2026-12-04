@@ -11,6 +11,7 @@ import {
 import { logActivity } from "@/lib/audit-server";
 import { getRequestAuth } from "@/lib/rbac-server";
 import { getLocalIsoDate } from "@/lib/counseling";
+import { resolveDocumentCreatorRole } from "@/lib/document-signer";
 import {
   parseJsonBody,
   dispensationCreateSchema,
@@ -61,8 +62,13 @@ export async function POST(req: NextRequest) {
     if (!authCtx.access.canManageCounseling) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
-    const { session, primaryRole } = authCtx;
+    const { session, primaryRole, allRoles } = authCtx;
     const appRole = primaryRole.toLowerCase();
+    const penerbitRole = resolveDocumentCreatorRole(
+      primaryRole,
+      allRoles,
+      "dispensation"
+    );
 
     const parsed = await parseJsonBody(req, dispensationCreateSchema);
     if (!parsed.success) return parsed.response;
@@ -87,6 +93,7 @@ export async function POST(req: NextRequest) {
       keperluan,
       keterangan,
       diterbitkanOleh,
+      penerbitRole,
     });
 
     // Catat ke riwayat aktivitas (audit trail)

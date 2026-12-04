@@ -4,9 +4,12 @@ import {
   studentViolations,
   violationTypes,
   students,
+  academicYears,
 } from "@/db/schema";
 import { eq, desc, and, like, or } from "drizzle-orm";
 import { getClassDisciplineSummary } from "@/lib/violations-server";
+import { ensureSpkDisciplineSchema } from "@/lib/spk-discipline-db";
+import { DEFAULT_PERIODE } from "@/lib/utils";
 import { logActivity } from "@/lib/audit-server";
 import { getRequestAuth } from "@/lib/rbac-server";
 import { parseJsonBody, violationCreateSchema } from "@/lib/api-validation";
@@ -155,6 +158,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    await ensureSpkDisciplineSchema();
+
+    // Tentukan periode aktif untuk isolasi perhitungan SPK per semester
+    const [activeYear] = await db
+      .select()
+      .from(academicYears)
+      .where(eq(academicYears.isActive, true))
+      .limit(1);
+    const activePeriode = activeYear
+      ? `${activeYear.tahunAjaran}-${activeYear.semester}`
+      : DEFAULT_PERIODE;
+
     // Tentukan poin: jika diinput manual pakai input, jika tidak pakai poinDefault
     const realPoint = typeof poin === "number" && poin >= 0 ? poin : vType.poinDefault;
     const realDate = tanggal || new Date().toISOString().split("T")[0];
@@ -171,6 +186,7 @@ export async function POST(req: NextRequest) {
         lokasi: lokasi || "Lingkungan Sekolah",
         keterangan: keterangan || "",
         status: "Tercatat",
+        periode: activePeriode,
       })
       .returning();
 

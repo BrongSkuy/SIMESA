@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
 import {
   ClipboardList,
   TrendingUp,
@@ -17,7 +18,14 @@ import {
   RotateCcw,
   ChevronLeft,
   ChevronRight,
+  ShieldCheck,
+  ArrowUpRight,
 } from "lucide-react";
+import {
+  DISCIPLINE_SCORING_EXPLANATION,
+  isAttendanceCriteria,
+  isDisciplineCriteria,
+} from "@/lib/spk-utils";
 import {
   downloadStyledExcel,
   scoreCellStyle,
@@ -113,6 +121,17 @@ interface SubjectTranscriptItem {
   statusPenilaian: "Lengkap" | "Sebagian" | "Belum Dinilai";
 }
 
+interface KedisiplinanData {
+  poinAktif: number;
+  batasSp3: number;
+  skorKedisiplinan: number;
+  kasusAktif: number;
+  selesaiDibina: number;
+  totalKasus: number;
+  statusSanksi: string;
+  levelSanksi: string;
+}
+
 interface ScoreData {
   student: {
     id: string;
@@ -124,6 +143,7 @@ interface ScoreData {
   criteria: CriteriaScore[];
   subjectsTranscript?: SubjectTranscriptItem[];
   kehadiran: KehadiranData | null;
+  kedisiplinan?: KedisiplinanData | null;
   totalSkorSPK: number;
 }
 
@@ -1319,6 +1339,8 @@ export default function AdminNilaiSayaPage() {
                 {data.criteria.map((c) => {
                   const tone = getScoreTone(c.nilaiRataRata);
                   const pct = Math.min(100, Math.max(0, c.nilaiRataRata));
+                  const isAttendanceCrit = isAttendanceCriteria(c);
+                  const isDisciplineCrit = isDisciplineCriteria(c);
                   return (
                     <div
                       key={c.id}
@@ -1328,7 +1350,9 @@ export default function AdminNilaiSayaPage() {
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex-1 min-w-0">
                             <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2 transition-colors">
-                              {c.tipe === "Otomatis" ? (
+                              {isDisciplineCrit ? (
+                                <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0 transition-colors" />
+                              ) : isAttendanceCrit ? (
                                 <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0 transition-colors" />
                               ) : (
                                 <BookOpen className="h-4 w-4 text-indigo-600 shrink-0 transition-colors" />
@@ -1348,7 +1372,7 @@ export default function AdminNilaiSayaPage() {
                         <div className="flex items-end justify-between">
                           <div>
                             <p className="text-xs text-slate-500 mb-0.5 transition-colors">
-                              Nilai Rata-Rata
+                              {isDisciplineCrit ? "Skor Kedisiplinan" : "Nilai Rata-Rata"}
                             </p>
                             <div className="flex items-center gap-2">
                               <p
@@ -1384,8 +1408,67 @@ export default function AdminNilaiSayaPage() {
                           />
                         </div>
 
+                        {/* Rincian Otomatis Buku Poin untuk Kriteria Kedisiplinan */}
+                        {isDisciplineCrit && data.kedisiplinan && (
+                          <div className="mt-4 pt-3 border-t border-slate-100 space-y-2.5">
+                            <div className="flex items-center justify-between gap-2 text-xs">
+                              <span className="text-slate-600 font-medium">
+                                Poin Pelanggaran Aktif
+                              </span>
+                              <span className="font-mono font-semibold text-slate-900 tabular-nums">
+                                {data.kedisiplinan.poinAktif} dari{" "}
+                                {data.kedisiplinan.batasSp3} (batas SP 3)
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2 text-xs">
+                              <span className="text-slate-600 font-medium">
+                                Catatan Semester
+                              </span>
+                              <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                <span
+                                  className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border tabular-nums ${
+                                    data.kedisiplinan.kasusAktif > 0
+                                      ? "bg-amber-50 text-amber-700 border-amber-200"
+                                      : "bg-slate-50 text-slate-600 border-slate-200"
+                                  }`}
+                                >
+                                  {data.kedisiplinan.kasusAktif} aktif
+                                </span>
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border tabular-nums bg-emerald-50 text-emerald-700 border-emerald-200">
+                                  {data.kedisiplinan.selesaiDibina} selesai dibina
+                                </span>
+                              </div>
+                            </div>
+                            <p className="text-[11px] text-slate-500 leading-relaxed">
+                              {DISCIPLINE_SCORING_EXPLANATION}
+                            </p>
+                            <div className="pt-0.5 flex items-center justify-between gap-2">
+                              <span
+                                className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
+                                  data.kedisiplinan.levelSanksi === "aman"
+                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                    : data.kedisiplinan.levelSanksi === "pembinaan"
+                                      ? "bg-amber-50 text-amber-700 border-amber-200"
+                                      : data.kedisiplinan.levelSanksi === "sp1"
+                                        ? "bg-orange-50 text-orange-700 border-orange-200"
+                                        : "bg-rose-50 text-rose-700 border-rose-200"
+                                }`}
+                              >
+                                {data.kedisiplinan.statusSanksi}
+                              </span>
+                              <Link
+                                href="/admin/pelanggaran"
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 transition-colors"
+                              >
+                                Buka Buku Poin
+                                <ArrowUpRight className="h-3.5 w-3.5" />
+                              </Link>
+                            </div>
+                          </div>
+                        )}
+
                         {/* Per-Mapel detail if any (with bounded max-height scroll for 20+ mapels) */}
-                        {Object.keys(c.detailMapel).length > 0 && (
+                        {!isDisciplineCrit && Object.keys(c.detailMapel).length > 0 && (
                           <div className="mt-4 pt-3 border-t border-slate-100 transition-colors">
                             <div className="flex items-center justify-between mb-2">
                               <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 transition-colors">
@@ -1418,15 +1501,20 @@ export default function AdminNilaiSayaPage() {
                                           className={`font-mono font-semibold tabular-nums ${getScoreTone(nilai).text
                                             }`}
                                         >
-                                          {c.tipe === "Otomatis" ? `${nilai}%` : nilai}
+                                          {isAttendanceCrit ? `${nilai}%` : nilai}
                                         </span>
                                       </div>
                                       {katEntries.length > 0 && (
-                                        <p className="text-[11px] text-slate-400 font-mono truncate transition-colors">
-                                          {katEntries
-                                            .map(([k, v]) => `${k}: ${v}`)
-                                            .join(" · ")}
-                                        </p>
+                                        <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                                          {katEntries.map(([k, v]) => (
+                                            <span
+                                              key={k}
+                                              className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200/80 text-[10.5px] text-slate-500 font-mono tabular-nums"
+                                            >
+                                              {k}: {v}
+                                            </span>
+                                          ))}
+                                        </div>
                                       )}
                                     </div>
                                   );

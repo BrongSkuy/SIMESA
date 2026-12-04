@@ -21,6 +21,7 @@ import {
   OFFICIAL_LETTERHEAD_PRINT_CSS,
   printIsolatedHtmlDocument,
 } from "@/lib/school-letterhead";
+import { resolveCreatorSignerBlock } from "@/lib/document-signer";
 import { OfficialLetterheadPreview } from "@/components/shared/official-letterhead-preview";
 
 interface DispensationPrintModalProps {
@@ -40,8 +41,13 @@ export function DispensationPrintModal({
 
   const tanggalDisplay = formatTanggalIndonesia(data.tanggal);
   const waktuDisplay = formatRentangWaktu(data.jamMulai, data.jamSelesai);
-  const issuerDisplay =
-    data.issuerName || data.diterbitkanOleh || "Petugas BK dan Kesiswaan";
+  const signer = resolveCreatorSignerBlock({
+    creatorName: data.issuerName || data.diterbitkanOleh,
+    creatorRole: data.issuerRole || data.penerbitRole,
+    context: "dispensation",
+  });
+  const issuerDisplay = signer.nama;
+  const issuerRoleTitle = signer.jabatan;
 
   const handlePrint = () => {
     const htmlContent = `
@@ -150,7 +156,7 @@ export function DispensationPrintModal({
           </div>
 
           <p class="paragraf">
-            Yang bertanda tangan di bawah ini, Petugas Bimbingan Konseling dan Kesiswaan ${escapeLetterHtml(SCHOOL_IDENTITY.namaSekolahTitle)} menerangkan bahwa :
+            Yang bertanda tangan di bawah ini, ${escapeLetterHtml(issuerRoleTitle)} ${escapeLetterHtml(SCHOOL_IDENTITY.namaSekolahTitle)} menerangkan bahwa :
           </p>
 
           <table class="biodata">
@@ -213,7 +219,7 @@ export function DispensationPrintModal({
           <div class="tanda-tangan-wrapper">
             <div class="tanda-tangan-box">
               <p style="margin: 0;">${escapeLetterHtml(SCHOOL_IDENTITY.kota)}, ${escapeLetterHtml(tanggalDisplay)}</p>
-              <p style="margin: 2px 0 0 0;">Petugas Penerbit Dispensasi,</p>
+              <p style="margin: 2px 0 0 0;">${escapeLetterHtml(issuerRoleTitle)},</p>
               <div class="stempel-space"></div>
               <p class="nama-pejabat">${escapeLetterHtml(issuerDisplay)}</p>
               <p class="instansi-pejabat">${escapeLetterHtml(SCHOOL_IDENTITY.namaSekolahTitle)}</p>
@@ -290,8 +296,8 @@ export function DispensationPrintModal({
             </div>
 
             <p className="mb-3">
-              Yang bertanda tangan di bawah ini, Petugas Bimbingan Konseling dan
-              Kesiswaan {SCHOOL_IDENTITY.namaSekolahTitle} menerangkan bahwa :
+              Yang bertanda tangan di bawah ini, {issuerRoleTitle}{" "}
+              {SCHOOL_IDENTITY.namaSekolahTitle} menerangkan bahwa :
             </p>
 
             <table className="w-full mb-4 text-black border-collapse">
@@ -375,7 +381,7 @@ export function DispensationPrintModal({
                 <p className="m-0">
                   {SCHOOL_IDENTITY.kota}, {tanggalDisplay}
                 </p>
-                <p className="m-0">Petugas Penerbit Dispensasi,</p>
+                <p className="m-0">{issuerRoleTitle},</p>
                 <div className="h-16" />
                 <p className="font-bold underline m-0">{issuerDisplay}</p>
                 <p className="text-[13px] m-0">

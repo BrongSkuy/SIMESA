@@ -315,6 +315,7 @@ export interface StatementLetterItem {
   tahunPelajaran: string;
   waliKelasNama?: string | null;
   diterbitkanOleh: string;
+  penerbitRole?: string | null;
   catatan?: string | null;
   createdAt?: number | null;
   // Relational student info

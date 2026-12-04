@@ -86,6 +86,7 @@ export interface HomeVisitLetterItem {
   waliKelasNama?: string | null;
   statusKunjungan: HomeVisitStatus;
   dibuatOleh: string;
+  dibuatOlehRole?: string | null;
   createdAt?: number | null;
   // Relational student info
   studentName?: string;
@@ -142,6 +143,7 @@ export interface DispensationLetterItem {
   keperluan: DispensationReason;
   keterangan?: string | null;
   diterbitkanOleh: string;
+  penerbitRole?: string | null;
   statusDispensasi: DispensationStatus;
   createdAt?: number | null;
   // Relational data
@@ -149,6 +151,7 @@ export interface DispensationLetterItem {
   studentNis?: string;
   studentKelas?: string;
   issuerName?: string;
+  issuerRole?: string | null;
 }
 
 export interface CounselingOverviewSummary {

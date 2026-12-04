@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
-import { attendance, students, academicYears, spkScores, spkCriteria } from "@/db/schema";
-import { eq, inArray, and } from "drizzle-orm";
+import { attendance, students, academicYears, spkScores, spkCriteria, studentViolations } from "@/db/schema";
+import { eq, inArray, and, or, isNull } from "drizzle-orm";
 import { verifyTeacherClassAccess } from "@/lib/teacher-auth";
 import { getRequestAuth } from "@/lib/rbac-server";
+import { ensureSpkDisciplineSchema } from "@/lib/spk-discipline-db";
+import { getSanctionThresholds } from "@/lib/violations-server";
+import { calculateActiveViolationPoints } from "@/lib/violations";
+import { calculateDisciplineScore, isDisciplineCriteria } from "@/lib/spk-utils";
 
 // GET /api/attendance/rekap?kelas=X-A
 export async function GET(request: NextRequest) {
@@ -118,11 +122,42 @@ export async function GET(request: NextRequest) {
         )
       )
       .all();
-    const mCriteria = await db
-      .select()
-      .from(spkCriteria)
-      .where(eq(spkCriteria.tipe, "Manual"))
-      .all();
+    await ensureSpkDisciplineSchema();
+    const allCriteria = await db.select().from(spkCriteria).all();
+    const mCriteria = allCriteria.filter(
+      (c) => c.tipe === "Manual" || isDisciplineCriteria(c)
+    );
+    const [periodViolations, thresholds] = await Promise.all([
+      db
+        .select({
+          studentId: studentViolations.studentId,
+          poin: studentViolations.poin,
+          status: studentViolations.status,
+        })
+        .from(studentViolations)
+        .where(
+          and(
+            inArray(studentViolations.studentId, studentIds),
+            or(
+              eq(studentViolations.periode, periode),
+              isNull(studentViolations.periode),
+              eq(studentViolations.periode, "")
+            )
+          )
+        )
+        .all(),
+      getSanctionThresholds(),
+    ]);
+
+    const violationsByStudent = new Map<string, typeof periodViolations>();
+    for (const v of periodViolations) {
+      let list = violationsByStudent.get(v.studentId);
+      if (!list) {
+        list = [];
+        violationsByStudent.set(v.studentId, list);
+      }
+      list.push(v);
+    }
 
     if (mapel && mapel !== "Semua Mata Pelajaran") {
       existingRecords = existingRecords.filter((a) => a.mapel === mapel);
@@ -194,6 +229,15 @@ export async function GET(request: NextRequest) {
       // Extract specific scores logic (null when ungraded so UI can distinguish null vs 0)
       const studentScores: Record<string, number | null> = {};
       mCriteria.forEach((c) => {
+        if (isDisciplineCriteria(c)) {
+          const activePoints = calculateActiveViolationPoints(
+            violationsByStudent.get(siswa.id) || []
+          );
+          studentScores[c.namaKriteria] = Math.round(
+            calculateDisciplineScore(activePoints, thresholds.SP_3)
+          );
+          return;
+        }
         const crScores =
           scoresByStudentAndCriteria.get(`${siswa.id}-${c.id}`) || [];
         if (crScores.length > 0) {

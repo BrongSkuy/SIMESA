@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { academicYears, spkCriteria, spkPublishStatus, spkResults } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { calculateSPK } from "@/lib/spk";
+import { ensureSpkDisciplineSchema } from "@/lib/spk-discipline-db";
 import { DEFAULT_PERIODE } from "@/lib/utils";
 import { getRequestAuth } from "@/lib/rbac-server";
 
@@ -14,6 +15,7 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  await ensureSpkDisciplineSchema();
   const result = await db.select().from(spkCriteria).all();
   return NextResponse.json(result);
 }

@@ -13,6 +13,11 @@ import {
 import { toast } from "sonner";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
 import { useModuleAccess } from "@/components/layout/module-access-context";
+import {
+  DISCIPLINE_SCORING_EXPLANATION,
+  isAttendanceCriteria,
+  isDisciplineCriteria,
+} from "@/lib/spk-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -275,9 +280,19 @@ export default function AdminSpkPage() {
                   {c.tipe}
                 </span>
               </div>
-              <p className="text-xs text-slate-500 mb-4 transition-colors">
+              <p className="text-xs text-slate-500 mb-3 transition-colors">
                 {c.deskripsi || "Parameter evaluasi kinerja & prestasi siswa"}
               </p>
+              {isAttendanceCriteria(c) && (
+                <p className="text-[11px] text-blue-700 bg-blue-50/70 border border-blue-100 rounded-lg px-2.5 py-1.5 mb-3">
+                  Sumber otomatis: Rekapitulasi Presensi Harian (0 sampai 100%).
+                </p>
+              )}
+              {isDisciplineCriteria(c) && (
+                <p className="text-[11px] text-emerald-800 bg-emerald-50/70 border border-emerald-200/80 rounded-lg px-2.5 py-1.5 mb-3 leading-relaxed">
+                  Sumber otomatis: Buku Poin Pelanggaran. {DISCIPLINE_SCORING_EXPLANATION}
+                </p>
+              )}
             </div>
             <div className="pt-2">
               <div className="space-y-3">
@@ -331,8 +346,11 @@ export default function AdminSpkPage() {
             <strong className="text-slate-800 font-semibold transition-colors">
               Otomatis
             </strong>{" "}
-            dihitung langsung dari rekapitulasi presensi sistem, sedangkan
-            kriteria{" "}
+            dihitung langsung oleh sistem dari rekapitulasi presensi (Kehadiran)
+            dan akumulasi poin pelanggaran aktif Buku Poin (Kedisiplinan:{" "}
+            {DISCIPLINE_SCORING_EXPLANATION.charAt(0).toLowerCase() +
+              DISCIPLINE_SCORING_EXPLANATION.slice(1)}
+            ), sedangkan kriteria{" "}
             <strong className="text-slate-800 font-semibold transition-colors">
               Manual
             </strong>{" "}

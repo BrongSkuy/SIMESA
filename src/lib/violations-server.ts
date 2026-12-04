@@ -14,6 +14,7 @@ import {
   validateSanctionThresholds,
   type SanctionThresholds,
 } from "./violations";
+import { ensureKesiswaanLettersTables } from "./letters-db";
 
 /**
  * Membaca konfigurasi ambang batas meter poin dari database (fallback ke default 30/50/75/100).
@@ -43,6 +44,7 @@ export async function getSanctionThresholds(): Promise<SanctionThresholds> {
  * Mengambil profil kedisiplinan dan riwayat lengkap buku poin siswa (Server Only)
  */
 export async function getStudentDisciplinaryProfile(studentId: string) {
+  await ensureKesiswaanLettersTables();
   const [student] = await db
     .select()
     .from(students)
@@ -116,6 +118,7 @@ export async function getStudentDisciplinaryProfile(studentId: string) {
  * Ringkasan kedisiplinan dan buku poin per kelas (Server Only)
  */
 export async function getClassDisciplineSummary(kelas?: string) {
+  await ensureKesiswaanLettersTables();
   let query = db.select().from(students);
   if (kelas && kelas !== "all") {
     // @ts-expect-error drizzle query builder condition

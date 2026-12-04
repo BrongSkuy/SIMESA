@@ -4,6 +4,7 @@ import { studentViolations, students } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getRequestAuth } from "@/lib/rbac-server";
 import { logActivity } from "@/lib/audit-server";
+import { ensureSpkDisciplineSchema } from "@/lib/spk-discipline-db";
 import { parseJsonBody, violationPatchSchema } from "@/lib/api-validation";
 
 const ALLOWED_STATUSES = ["Tercatat", "Diproses BK", "Selesai Dibina"] as const;
@@ -29,6 +30,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const parsed = await parseJsonBody(req, violationPatchSchema);
     if (!parsed.success) return parsed.response;
     const { status, tindakLanjut, poin, keterangan, lokasi } = parsed.data;
+
+    await ensureSpkDisciplineSchema();
 
     const [existing] = await db
       .select()
@@ -123,6 +126,8 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
     const appRole = primaryRole.toLowerCase();
 
     const { id } = await params;
+
+    await ensureSpkDisciplineSchema();
 
     const [existing] = await db
       .select()

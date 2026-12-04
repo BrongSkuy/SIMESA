@@ -1075,7 +1075,7 @@ export function CounselingManagementView() {
                     <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
                         <span>Layanan: {activeSession.jenisLayanan}</span>
-                        <span className="text-slate-300">|</span>
+                        <span className="h-3 w-px bg-slate-200" aria-hidden="true" />
                         <span className="font-mono">NIS {activeDisplayNis}</span>
                       </div>
 
@@ -1230,9 +1230,11 @@ export function CounselingManagementView() {
                               <span className="font-bold text-slate-900 block">
                                 {log.studentName}
                               </span>
-                              <span className="text-[11px] text-slate-500">
-                                Kelas {log.studentKelas} | Pengamat: {log.recorderName}
-                              </span>
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 mt-0.5">
+                                <span>Kelas {log.studentKelas}</span>
+                                <span className="h-2.5 w-px bg-slate-200" aria-hidden="true" />
+                                <span>Pengamat: {log.recorderName}</span>
+                              </div>
                             </TableCell>
                             <TableCell className="align-top">
                               <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-50 text-teal-800 border border-teal-200 whitespace-nowrap">
@@ -1361,9 +1363,11 @@ export function CounselingManagementView() {
                               <span className="font-bold text-slate-900 block">
                                 {disp.studentName}
                               </span>
-                              <span className="text-[11px] text-slate-600">
-                                Kelas {disp.studentKelas} | <span className="font-mono">NIS {disp.studentNis}</span>
-                              </span>
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-600 mt-0.5">
+                                <span>Kelas {disp.studentKelas}</span>
+                                <span className="h-2.5 w-px bg-slate-200" aria-hidden="true" />
+                                <span className="font-mono">NIS {disp.studentNis}</span>
+                              </div>
                             </TableCell>
                             <TableCell className="text-xs align-top whitespace-nowrap">
                               <span className="font-semibold text-slate-900 block">
@@ -1543,9 +1547,11 @@ export function CounselingManagementView() {
                                 <span className="font-bold text-slate-900 block">
                                   {visit.studentName}
                                 </span>
-                                <span className="text-[11px] text-slate-600">
-                                  Kelas {visit.studentKelas} | <span className="font-mono">NIS {visit.studentNis}</span>
-                                </span>
+                                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-600 mt-0.5">
+                                  <span>Kelas {visit.studentKelas}</span>
+                                  <span className="h-2.5 w-px bg-slate-200" aria-hidden="true" />
+                                  <span className="font-mono">NIS {visit.studentNis}</span>
+                                </div>
                               </TableCell>
                               <TableCell className="text-xs align-top max-w-[200px]">
                                 <span className="font-semibold text-slate-800 block">
@@ -1653,6 +1659,10 @@ export function CounselingManagementView() {
         editingSession={editingSession}
         editingMonitoring={editingMonitoring}
         onSuccess={fetchData}
+        onDispensationCreated={(created) => {
+          setSelectedDispensation(created);
+          setPrintModalOpen(true);
+        }}
       />
 
       {/* Modal Cetak Dispensasi */}

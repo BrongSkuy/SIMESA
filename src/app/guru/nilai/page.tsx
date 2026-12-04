@@ -927,6 +927,10 @@ export default function GuruNilaiPage() {
                   ))}
                 </SelectContent>
               </Select>
+              <p className="text-[11px] text-slate-500">
+                Kriteria <span className="font-medium text-slate-700">Kehadiran</span> dan{" "}
+                <span className="font-medium text-slate-700">Kedisiplinan</span> dihitung otomatis dari modul Absensi dan Buku Poin Pelanggaran.
+              </p>
             </div>
           </SessionSetup>
 

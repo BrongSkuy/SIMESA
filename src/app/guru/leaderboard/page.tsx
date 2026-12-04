@@ -399,7 +399,7 @@ export default function GuruLeaderboardPage() {
                     ✓
                   </span>
                   <span className="text-slate-700 font-medium transition-colors">
-                    Rekapitulasi Presensi Harian (Otomatis)
+                    Rekapitulasi Presensi Harian &amp; Poin Kedisiplinan (Otomatis)
                   </span>
                 </div>
                 <div className="flex items-center gap-2.5 text-xs">

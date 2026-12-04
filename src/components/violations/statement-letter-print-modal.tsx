@@ -18,6 +18,10 @@ import {
   formatLetterDateIndonesia,
   printIsolatedHtmlDocument,
 } from "@/lib/school-letterhead";
+import {
+  resolveCreatorSignerBlock,
+  resolveHeavySanctionSigners,
+} from "@/lib/document-signer";
 import { OfficialLetterheadPreview } from "@/components/shared/official-letterhead-preview";
 
 interface StatementLetterPrintModalProps {
@@ -40,6 +44,17 @@ export function StatementLetterPrintModal({
   const genderDisplay = data.jenisKelamin === "P" ? "Perempuan" : "Laki-laki";
   const ttlDisplay = data.tempatTanggalLahir?.trim() || "";
   const waliDisplay = data.waliKelasNama?.trim() || "";
+  const pembinaanRightSigner = resolveCreatorSignerBlock({
+    creatorName: data.diterbitkanOleh,
+    creatorRole: data.penerbitRole,
+    waliKelasNama: waliDisplay,
+    context: "statement_letter",
+  });
+  const doSigners = resolveHeavySanctionSigners({
+    creatorName: data.diterbitkanOleh,
+    creatorRole: data.penerbitRole,
+    context: "statement_letter",
+  });
 
   const handlePrint = () => {
     const consequenceHtml = isDo
@@ -76,7 +91,7 @@ export function StatementLetterPrintModal({
               </td>
             </tr>
             <tr>
-              <td class="ttd-col-half">${escapeLetterHtml(SCHOOL_IDENTITY.pejabat.wksKesiswaan.jabatan)}</td>
+              <td class="ttd-col-half">${escapeLetterHtml(doSigners.leftJabatan)}</td>
               <td class="ttd-col-gap"></td>
               <td class="ttd-col-half">Orang Tua/Wali Murid</td>
             </tr>
@@ -89,7 +104,7 @@ export function StatementLetterPrintModal({
             </tr>
             <tr>
               <td class="ttd-col-half">
-                <span class="nama-pejabat">${escapeLetterHtml(SCHOOL_IDENTITY.pejabat.wksKesiswaan.nama)}</span>
+                <span class="nama-pejabat">${escapeLetterHtml(doSigners.leftNama)}</span>
               </td>
               <td class="ttd-col-gap"></td>
               <td class="ttd-col-half">( ....................................... )</td>
@@ -101,7 +116,7 @@ export function StatementLetterPrintModal({
           <p class="m0">Kepala Sekolah</p>
           <p class="m0">${escapeLetterHtml(SCHOOL_IDENTITY.namaSekolahTitle)}</p>
           <div class="ttd-space-sm"></div>
-          <p class="m0 nama-pejabat">${escapeLetterHtml(SCHOOL_IDENTITY.pejabat.kepalaSekolah.namaUpper)}</p>
+          <p class="m0 nama-pejabat">${escapeLetterHtml(doSigners.kepalaSekolahNamaUpper)}</p>
         </div>
       `
       : `
@@ -135,7 +150,7 @@ export function StatementLetterPrintModal({
             <tr>
               <td class="ttd-col-half">${escapeLetterHtml(SCHOOL_IDENTITY.pejabat.wksKesiswaan.jabatan)}</td>
               <td class="ttd-col-gap"></td>
-              <td class="ttd-col-half">Wali kelas/ BP</td>
+              <td class="ttd-col-half">${escapeLetterHtml(pembinaanRightSigner.jabatan)}</td>
             </tr>
             <tr>
               <td style="height: 64px;"></td>
@@ -149,8 +164,8 @@ export function StatementLetterPrintModal({
               <td class="ttd-col-gap"></td>
               <td class="ttd-col-half">
                 ${
-                  waliDisplay
-                    ? `<span class="nama-pejabat">${escapeLetterHtml(waliDisplay)}</span>`
+                  pembinaanRightSigner.nama
+                    ? `<span class="nama-pejabat">${escapeLetterHtml(pembinaanRightSigner.nama)}</span>`
                     : `( ....................................... )`
                 }
               </td>
@@ -458,7 +473,7 @@ export function StatementLetterPrintModal({
                   <>
                     <tr>
                       <td className="text-center">
-                        {SCHOOL_IDENTITY.pejabat.wksKesiswaan.jabatan}
+                        {doSigners.leftJabatan}
                       </td>
                       <td />
                       <td className="text-center">Orang Tua/Wali Murid</td>
@@ -473,7 +488,7 @@ export function StatementLetterPrintModal({
                     <tr>
                       <td className="text-center">
                         <span className="font-bold underline">
-                          {SCHOOL_IDENTITY.pejabat.wksKesiswaan.nama}
+                          {doSigners.leftNama}
                         </span>
                       </td>
                       <td />
@@ -489,7 +504,7 @@ export function StatementLetterPrintModal({
                         {SCHOOL_IDENTITY.pejabat.wksKesiswaan.jabatan}
                       </td>
                       <td />
-                      <td className="text-center">Wali kelas/ BP</td>
+                      <td className="text-center">{pembinaanRightSigner.jabatan}</td>
                     </tr>
                     <tr>
                       <td className="h-[64px]" />
@@ -504,9 +519,9 @@ export function StatementLetterPrintModal({
                       </td>
                       <td />
                       <td className="text-center">
-                        {waliDisplay ? (
+                        {pembinaanRightSigner.nama ? (
                           <span className="font-bold underline">
-                            {waliDisplay}
+                            {pembinaanRightSigner.nama}
                           </span>
                         ) : (
                           <span>
@@ -526,7 +541,7 @@ export function StatementLetterPrintModal({
                 <p className="m-0">{SCHOOL_IDENTITY.namaSekolahTitle}</p>
                 <div className="h-12" />
                 <p className="m-0 font-bold underline">
-                  {SCHOOL_IDENTITY.pejabat.kepalaSekolah.namaUpper}
+                  {doSigners.kepalaSekolahNamaUpper}
                 </p>
               </div>
             )}

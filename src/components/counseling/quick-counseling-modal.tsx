@@ -40,6 +40,7 @@ import {
   DispensationReason,
   CounselingSessionItem,
   StudentMonitoringLogItem,
+  DispensationLetterItem,
 } from "@/lib/counseling";
 
 function getLocalIsoDate(): string {
@@ -66,6 +67,7 @@ interface QuickCounselingModalProps {
   editingSession?: CounselingSessionItem | null;
   editingMonitoring?: StudentMonitoringLogItem | null;
   onSuccess: () => void;
+  onDispensationCreated?: (dispensation: DispensationLetterItem) => void;
 }
 
 export function QuickCounselingModal({
@@ -77,6 +79,7 @@ export function QuickCounselingModal({
   editingSession,
   editingMonitoring,
   onSuccess,
+  onDispensationCreated,
 }: QuickCounselingModalProps) {
   const isEditingSession = mode === "counseling" && Boolean(editingSession?.id);
   const isEditingMonitoring =
@@ -173,6 +176,7 @@ export function QuickCounselingModal({
     }
 
     setSubmitting(true);
+    let createdDispensationForPreview: DispensationLetterItem | null = null;
     try {
       if (mode === "counseling") {
         if (!pokokMasalah.trim()) {
@@ -232,6 +236,11 @@ export function QuickCounselingModal({
           if (!res.ok) {
             const errData = await res.json().catch(() => ({}));
             throw new Error(errData.error || "Gagal mencatat sesi konseling");
+          }
+          const createdPayload = await res.json().catch(() => null);
+          if (createDispensation && createdPayload?.dispensation) {
+            createdDispensationForPreview =
+              createdPayload.dispensation as DispensationLetterItem;
           }
           toast.success(
             createDispensation
@@ -302,14 +311,23 @@ export function QuickCounselingModal({
         });
 
         if (!res.ok) {
-          const errData = await res.json();
+          const errData = await res.json().catch(() => ({}));
           throw new Error(errData.error || "Gagal menerbitkan surat dispensasi");
+        }
+        const createdDisp = (await res.json().catch(() => null)) as
+          | DispensationLetterItem
+          | null;
+        if (createdDisp?.id) {
+          createdDispensationForPreview = createdDisp;
         }
         toast.success("Surat dispensasi kelas resmi berhasil diterbitkan");
       }
 
       onSuccess();
       onOpenChange(false);
+      if (createdDispensationForPreview) {
+        onDispensationCreated?.(createdDispensationForPreview);
+      }
     } catch (err: unknown) {
       if (err instanceof Error) {
         setErrorMessage(err.message);
@@ -385,11 +403,11 @@ export function QuickCounselingModal({
                     if (!val) return "Pilih nama siswa atau nomor induk siswa...";
                     const student = studentsList.find((s) => s.id === val);
                     if (student) {
-                      return `${student.namaLengkap} | NIS ${student.nis} | Kelas ${student.kelas}`;
+                      return `${student.namaLengkap} (${student.kelas}, NIS ${student.nis})`;
                     }
                     const fallback = editingSession || editingMonitoring;
                     if (fallback?.studentName) {
-                      return `${fallback.studentName} | NIS ${fallback.studentNis || "-"} | Kelas ${fallback.studentKelas || "-"}`;
+                      return `${fallback.studentName} (${fallback.studentKelas || "-"}, NIS ${fallback.studentNis || "-"})`;
                     }
                     return "Pilih nama siswa atau nomor induk siswa...";
                   }}
@@ -398,7 +416,7 @@ export function QuickCounselingModal({
               <SelectContent className="max-h-56">
                 {studentsList.map((s) => (
                   <SelectItem key={s.id} value={s.id} className="text-xs">
-                    {s.namaLengkap} | NIS {s.nis} | Kelas {s.kelas}
+                    {s.namaLengkap} ({s.kelas}, NIS {s.nis})
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -742,6 +760,8 @@ export function QuickCounselingModal({
                 </>
               ) : isEditing ? (
                 "Perbarui Data"
+              ) : mode === "dispensation" ? (
+                "Terbitkan & Pratinjau Cetak"
               ) : (
                 "Simpan Data"
               )}

@@ -265,11 +265,11 @@ export function DashboardShell({ children, role }: DashboardShellProps) {
 
             {/* Institutional SIMESA Footer */}
             <footer className="max-w-7xl mx-auto w-full pt-4 pb-2 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between text-center sm:text-left text-xs text-slate-500 gap-2">
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-0.5">
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2.5 gap-y-0.5">
                 <span className="font-semibold text-slate-700">SIMESA</span>
-                <span className="text-slate-300">|</span>
+                <span className="h-3 w-px bg-slate-200" aria-hidden="true" />
                 <span>SMK Penerbangan Dirgantara</span>
-                <span className="hidden md:inline text-slate-300">|</span>
+                <span className="hidden md:inline-block h-3 w-px bg-slate-200" aria-hidden="true" />
                 <span className="hidden md:inline">Sistem Informasi Manajemen Elektronik Sekolah dan Administrasi</span>
               </div>
               <span className="shrink-0">

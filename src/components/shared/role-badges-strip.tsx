@@ -139,9 +139,12 @@ export function RoleBadgesStrip({
           <PrimaryIcon className="h-3 w-3 text-blue-300 shrink-0" />
           <span>{primaryLabel}</span>
           {primarySuffix && (
-            <span className="text-blue-200/90 font-medium">
-              | {primarySuffix}
-            </span>
+            <>
+              <span className="h-3 w-px bg-white/25 mx-0.5" aria-hidden="true" />
+              <span className="text-blue-200/90 font-medium">
+                {primarySuffix}
+              </span>
+            </>
           )}
         </span>
 
@@ -163,7 +166,10 @@ export function RoleBadgesStrip({
             >
               <span>+{cfg?.label || extraRole}</span>
               {suffix && (
-                <span className="opacity-85 font-medium">| {suffix}</span>
+                <>
+                  <span className="h-3 w-px bg-current opacity-25 mx-0.5" aria-hidden="true" />
+                  <span className="opacity-85 font-medium">{suffix}</span>
+                </>
               )}
             </span>
           );
@@ -182,9 +188,12 @@ export function RoleBadgesStrip({
           <PrimaryIcon className="h-3.5 w-3.5 shrink-0" />
           <span>{primaryLabel}</span>
           {primarySuffix && (
-            <span className="text-blue-700/80 font-medium">
-              | {primarySuffix}
-            </span>
+            <>
+              <span className="h-3 w-px bg-blue-300/80 mx-0.5" aria-hidden="true" />
+              <span className="text-blue-700/80 font-medium">
+                {primarySuffix}
+              </span>
+            </>
           )}
         </span>
 
@@ -206,7 +215,10 @@ export function RoleBadgesStrip({
             >
               <span>+{cfg?.label || extraRole}</span>
               {suffix && (
-                <span className="opacity-80 font-medium">| {suffix}</span>
+                <>
+                  <span className="h-3 w-px bg-current opacity-25 mx-0.5" aria-hidden="true" />
+                  <span className="opacity-80 font-medium">{suffix}</span>
+                </>
               )}
             </span>
           );
