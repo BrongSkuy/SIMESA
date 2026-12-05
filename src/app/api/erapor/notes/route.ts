@@ -125,16 +125,23 @@ export async function POST(request: NextRequest) {
     const studentId = body.studentId;
     let periode = body.periode;
     const catatanWaliKelas = body.catatanWaliKelas || null;
-    const serializedEkskul = Array.isArray(body.ekskulList)
-      ? serializeEkskulList(body.ekskulList)
-      : serializeEkskulList([
-          {
-            nama: body.ekskulNama || "",
-            nilai: body.ekskulNilai || "",
-            keterangan: body.ekskulKeterangan || "",
-          },
-        ]);
-    const { ekskulNama, ekskulNilai, ekskulKeterangan } = serializedEkskul;
+    const hasEkskulPayload =
+      Array.isArray(body.ekskulList) ||
+      body.ekskulNama !== undefined ||
+      body.ekskulNilai !== undefined ||
+      body.ekskulKeterangan !== undefined;
+
+    const serializedEkskul = hasEkskulPayload
+      ? Array.isArray(body.ekskulList)
+        ? serializeEkskulList(body.ekskulList)
+        : serializeEkskulList([
+            {
+              nama: body.ekskulNama || "",
+              nilai: body.ekskulNilai || "",
+              keterangan: body.ekskulKeterangan || "",
+            },
+          ])
+      : null;
     const statusRapor = (body.statusRapor || "Draf") as "Draf" | "Disahkan" | "Diterbitkan";
 
     const [existingStudent] = await db
@@ -230,9 +237,13 @@ export async function POST(request: NextRequest) {
         .update(studentReportNotes)
         .set({
           catatanWaliKelas,
-          ekskulNama,
-          ekskulNilai,
-          ekskulKeterangan,
+          ...(serializedEkskul
+            ? {
+                ekskulNama: serializedEkskul.ekskulNama,
+                ekskulNilai: serializedEkskul.ekskulNilai,
+                ekskulKeterangan: serializedEkskul.ekskulKeterangan,
+              }
+            : {}),
           statusRapor,
           updatedAt: new Date().toISOString(),
         })
@@ -247,9 +258,9 @@ export async function POST(request: NextRequest) {
         studentId,
         periode,
         catatanWaliKelas,
-        ekskulNama,
-        ekskulNilai,
-        ekskulKeterangan,
+        ekskulNama: serializedEkskul?.ekskulNama ?? null,
+        ekskulNilai: serializedEkskul?.ekskulNilai ?? null,
+        ekskulKeterangan: serializedEkskul?.ekskulKeterangan ?? null,
         statusRapor,
         updatedAt: new Date().toISOString(),
       });
@@ -278,16 +289,22 @@ export async function POST(request: NextRequest) {
       details: {
         periode,
         statusRapor,
-        ekskulNama,
-        ekskulNilai,
-        ekskulCount: serializedEkskul.normalizedList.length,
+        ...(serializedEkskul
+          ? {
+              ekskulNama: serializedEkskul.ekskulNama,
+              ekskulNilai: serializedEkskul.ekskulNilai,
+              ekskulCount: serializedEkskul.normalizedList.length,
+            }
+          : {}),
       },
       ipAddress,
     });
 
     return NextResponse.json({
       success: true,
-      message: "Catatan wali kelas dan kegiatan ekstrakurikuler berhasil disimpan",
+      message: hasEkskulPayload
+        ? "Catatan wali kelas dan kegiatan ekstrakurikuler berhasil disimpan"
+        : "Catatan dan status pengesahan rapor berhasil disimpan",
     });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Gagal menyimpan catatan rapor";

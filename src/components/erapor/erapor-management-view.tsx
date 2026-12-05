@@ -60,9 +60,7 @@ import type {
 import {
   DEFAULT_KKM_FALLBACK,
   getKkmAverageColorInfo,
-  parseEkskulList,
   type EraporAccessInfo,
-  type EraporEkskulItem,
 } from "@/lib/erapor-utils";
 
 function getInitials(name: string): string {
@@ -176,11 +174,9 @@ export function EraporManagementView({
     useState<ClassReportSummaryItem | null>(null);
   const [noteForm, setNoteForm] = useState<{
     catatanWaliKelas: string;
-    ekskulList: EraporEkskulItem[];
     statusRapor: "Draf" | "Disahkan" | "Diterbitkan";
   }>({
     catatanWaliKelas: "",
-    ekskulList: [{ nama: "", nilai: "", keterangan: "" }],
     statusRapor: "Draf",
   });
   const [savingNote, setSavingNote] = useState(false);
@@ -608,7 +604,6 @@ export function EraporManagementView({
     setSelectedStudentForNote(student);
     setNoteForm({
       catatanWaliKelas: "",
-      ekskulList: [{ nama: "", nilai: "", keterangan: "" }],
       statusRapor: student.statusRapor || "Draf",
     });
     try {
@@ -621,17 +616,8 @@ export function EraporManagementView({
         return;
       }
       if (json?.data) {
-        const parsedEkskul: EraporEkskulItem[] = Array.isArray(
-          json.data.ekskulList
-        )
-          ? json.data.ekskulList
-          : parseEkskulList(json.data);
         setNoteForm({
           catatanWaliKelas: json.data.catatanWaliKelas || "",
-          ekskulList:
-            parsedEkskul.length > 0
-              ? parsedEkskul
-              : [{ nama: "", nilai: "", keterangan: "" }],
           statusRapor: json.data.statusRapor || student.statusRapor || "Draf",
         });
       }
@@ -653,7 +639,6 @@ export function EraporManagementView({
           studentId: selectedStudentForNote.studentId,
           periode: summaryData?.periode,
           catatanWaliKelas: noteForm.catatanWaliKelas,
-          ekskulList: noteForm.ekskulList,
           statusRapor: noteForm.statusRapor,
         }),
       });

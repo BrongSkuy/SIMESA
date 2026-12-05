@@ -1,9 +1,8 @@
 "use client";
 
 import React from "react";
-import { Loader2, Plus, Printer, Save, Send, Trash2 } from "lucide-react";
+import { Loader2, Printer, Save, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -21,7 +20,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { ClassReportSummaryItem } from "@/lib/erapor";
-import type { EraporEkskulItem } from "@/lib/erapor-utils";
 import { cn } from "@/lib/utils";
 
 export interface EraporKelasOption {
@@ -33,7 +31,6 @@ export interface EraporKelasOption {
 
 export interface EraporNoteFormState {
   catatanWaliKelas: string;
-  ekskulList: EraporEkskulItem[];
   statusRapor: "Draf" | "Disahkan" | "Diterbitkan";
 }
 
@@ -474,52 +471,15 @@ export function EraporNoteModal({
   savingNote,
   onSaveNote,
 }: EraporNoteModalProps) {
-  const ekskulItems: EraporEkskulItem[] =
-    noteForm.ekskulList.length > 0
-      ? noteForm.ekskulList
-      : [{ nama: "", nilai: "", keterangan: "" }];
-
-  const updateEkskulItem = (
-    index: number,
-    patch: Partial<EraporEkskulItem>
-  ) => {
-    const next = ekskulItems.map((item, idx) =>
-      idx === index ? { ...item, ...patch } : item
-    );
-    onNoteFormChange({ ...noteForm, ekskulList: next });
-  };
-
-  const addEkskulItem = () => {
-    if (ekskulItems.length >= 10) return;
-    onNoteFormChange({
-      ...noteForm,
-      ekskulList: [...ekskulItems, { nama: "", nilai: "", keterangan: "" }],
-    });
-  };
-
-  const removeEkskulItem = (index: number) => {
-    if (ekskulItems.length <= 1) {
-      onNoteFormChange({
-        ...noteForm,
-        ekskulList: [{ nama: "", nilai: "", keterangan: "" }],
-      });
-      return;
-    }
-    onNoteFormChange({
-      ...noteForm,
-      ekskulList: ekskulItems.filter((_, idx) => idx !== index),
-    });
-  };
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Catatan Wali Kelas dan Ekstrakurikuler</DialogTitle>
+          <DialogTitle>Catatan dan Pengesahan Wali Kelas</DialogTitle>
           <DialogDescription>
             {selectedStudent
               ? `${selectedStudent.namaLengkap} (${selectedStudent.nis}) - Kelas ${selectedKelas}`
-              : "Pengisian catatan evaluasi siswa"}
+              : "Pengisian catatan evaluasi dan pengesahan rapor siswa"}
           </DialogDescription>
         </DialogHeader>
 
@@ -529,7 +489,7 @@ export function EraporNoteModal({
               Catatan Perkembangan Karakter dan Kedisiplinan:
             </Label>
             <textarea
-              rows={3}
+              rows={4}
               className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-xs shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               placeholder="Tuliskan catatan motivasi, kedisiplinan, dan perkembangan sikap siswa atau siswi..."
               value={noteForm.catatanWaliKelas}
@@ -540,114 +500,6 @@ export function EraporNoteModal({
                 })
               }
             />
-          </div>
-
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <Label className="text-xs font-semibold block">
-                Kegiatan Ekstrakurikuler ({ekskulItems.length}):
-              </Label>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={addEkskulItem}
-                disabled={ekskulItems.length >= 10}
-                className="h-7 px-2.5 text-[11px] gap-1"
-              >
-                <Plus className="w-3 h-3" />
-                Tambah Ekskul
-              </Button>
-            </div>
-
-            <div className="space-y-2.5">
-              {ekskulItems.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 space-y-2.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-slate-600">
-                      Ekskul #{idx + 1}
-                    </span>
-                    {ekskulItems.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeEkskulItem(idx)}
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-rose-600 hover:text-rose-700 cursor-pointer"
-                        title="Hapus ekstrakurikuler ini"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                        Hapus
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div>
-                      <Label className="text-[11px] font-medium text-slate-600 mb-1 block">
-                        Nama Kegiatan:
-                      </Label>
-                      <Input
-                        className="text-xs bg-white"
-                        placeholder="Misal: Pramuka Dirgantara"
-                        value={item.nama}
-                        onChange={(e) =>
-                          updateEkskulItem(idx, { nama: e.target.value })
-                        }
-                      />
-                    </div>
-
-                    <div>
-                      <Label className="text-[11px] font-medium text-slate-600 mb-1 block">
-                        Predikat Nilai:
-                      </Label>
-                      <Select
-                        value={item.nilai || "none"}
-                        onValueChange={(val) => {
-                          updateEkskulItem(idx, {
-                            nilai: !val || val === "none" ? "" : val,
-                          });
-                        }}
-                      >
-                        <SelectTrigger className="text-xs bg-white">
-                          <SelectValue placeholder="Pilih Nilai">
-                            {(val) => {
-                              if (val === "Sangat Baik") return "Sangat Baik";
-                              if (val === "Baik") return "Baik";
-                              if (val === "Cukup") return "Cukup";
-                              return "Belum diisi";
-                            }}
-                          </SelectValue>
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">Belum diisi</SelectItem>
-                          <SelectItem value="Sangat Baik">
-                            Sangat Baik
-                          </SelectItem>
-                          <SelectItem value="Baik">Baik</SelectItem>
-                          <SelectItem value="Cukup">Cukup</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-
-                  <div>
-                    <Label className="text-[11px] font-medium text-slate-600 mb-1 block">
-                      Keterangan Capaian:
-                    </Label>
-                    <Input
-                      className="text-xs bg-white"
-                      placeholder="Misal: Aktif dalam kegiatan baris-berbaris dan upacara bendera."
-                      value={item.keterangan}
-                      onChange={(e) =>
-                        updateEkskulItem(idx, { keterangan: e.target.value })
-                      }
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
           </div>
 
           <div>
