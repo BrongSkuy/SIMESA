@@ -8,6 +8,7 @@ import { headers } from "next/headers";
 import { resolveEraporAccessForUser } from "@/lib/erapor-auth";
 import {
   canAccessEraporClass,
+  canTransitionEraporStatus,
   hasValidMapelScore,
   parseEkskulList,
   serializeEkskulList,
@@ -170,6 +171,31 @@ export async function POST(request: NextRequest) {
         : DEFAULT_PERIODE;
     }
 
+    const existing = await db
+      .select()
+      .from(studentReportNotes)
+      .where(
+        and(
+          eq(studentReportNotes.studentId, studentId),
+          eq(studentReportNotes.periode, periode)
+        )
+      )
+      .all();
+
+    // Validasi alur berjenjang: Draf wajib Disahkan dulu sebelum Diterbitkan
+    const currentStatus = existing[0]?.statusRapor || "Draf";
+    const transition = canTransitionEraporStatus(currentStatus, statusRapor);
+    if (!transition.allowed) {
+      return NextResponse.json(
+        {
+          error:
+            transition.reason ||
+            "Rapor harus disahkan oleh Wali Kelas terlebih dahulu sebelum diterbitkan.",
+        },
+        { status: 400 }
+      );
+    }
+
     // Validasi: jangan izinkan menerbitkan rapor bila belum ada nilai mapel yang valid
     if (statusRapor === "Diterbitkan") {
       const studentScores = await db
@@ -198,17 +224,6 @@ export async function POST(request: NextRequest) {
         );
       }
     }
-
-    const existing = await db
-      .select()
-      .from(studentReportNotes)
-      .where(
-        and(
-          eq(studentReportNotes.studentId, studentId),
-          eq(studentReportNotes.periode, periode)
-        )
-      )
-      .all();
 
     if (existing.length > 0) {
       await db

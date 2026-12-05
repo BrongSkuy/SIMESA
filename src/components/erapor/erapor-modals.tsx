@@ -206,8 +206,6 @@ export function EraporBulkPrintModal({
                 <SelectTrigger className="h-9 text-xs">
                   <SelectValue>
                     {(val) => {
-                      if (val === "disahkan_diterbitkan")
-                        return "Disahkan dan Diterbitkan";
                       if (val === "Diterbitkan") return "Hanya Diterbitkan";
                       if (val === "Disahkan") return "Hanya Disahkan";
                       if (val === "Draf") return "Hanya Draf";
@@ -217,12 +215,9 @@ export function EraporBulkPrintModal({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Semua Status Rapor</SelectItem>
-                  <SelectItem value="disahkan_diterbitkan">
-                    Disahkan dan Diterbitkan
-                  </SelectItem>
-                  <SelectItem value="Diterbitkan">Hanya Diterbitkan</SelectItem>
-                  <SelectItem value="Disahkan">Hanya Disahkan</SelectItem>
                   <SelectItem value="Draf">Hanya Draf</SelectItem>
+                  <SelectItem value="Disahkan">Hanya Disahkan</SelectItem>
+                  <SelectItem value="Diterbitkan">Hanya Diterbitkan</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -327,11 +322,14 @@ interface EraporPublishClassModalProps {
   totalClasses?: number;
   stats: {
     total: number;
+    draf: number;
+    disahkan: number;
     siapTerbit: number;
+    disahkanTanpaNilai: number;
     diterbitkan: number;
   };
   publishingClass: boolean;
-  onPublishClass: (status: "Diterbitkan" | "Draf") => void;
+  onPublishClass: (status: "Diterbitkan" | "Disahkan" | "Draf") => void;
 }
 
 export function EraporPublishClassModal({
@@ -344,6 +342,8 @@ export function EraporPublishClassModal({
   onPublishClass,
 }: EraporPublishClassModalProps) {
   const isAllClasses = selectedKelas === "ALL";
+  const allApprovedAlreadyPublished =
+    stats.siapTerbit === 0 && stats.diterbitkan > 0 && stats.draf === 0;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -357,8 +357,8 @@ export function EraporPublishClassModal({
           </DialogTitle>
           <DialogDescription className="text-xs">
             {isAllClasses
-              ? "Tindakan ini berlaku untuk seluruh kelas sekaligus. Rapor berstatus Diterbitkan akan langsung dapat dibuka dan diunduh (PDF) oleh siswa."
-              : "Rapor berstatus Diterbitkan akan langsung dapat dibuka dan diunduh (PDF) oleh siswa."}
+              ? "Hanya rapor yang sudah berstatus Disahkan Wali Kelas dan memiliki nilai yang akan diterbitkan sekaligus agar dapat dibuka & diunduh (PDF) oleh siswa."
+              : "Hanya rapor yang sudah berstatus Disahkan Wali Kelas dan memiliki nilai yang akan diterbitkan agar dapat dibuka & diunduh (PDF) oleh siswa."}
           </DialogDescription>
         </DialogHeader>
 
@@ -374,6 +374,7 @@ export function EraporPublishClassModal({
             <p className="text-base font-bold font-mono text-emerald-700">
               {stats.siapTerbit}
             </p>
+            <p className="text-[10px] text-emerald-600/80">Sudah Disahkan</p>
           </div>
           <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-2.5">
             <p className="text-[11px] text-blue-700">Sudah Terbit</p>
@@ -383,11 +384,22 @@ export function EraporPublishClassModal({
           </div>
         </div>
 
-        {stats.total - stats.siapTerbit > 0 && (
-          <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-            {stats.total - stats.siapTerbit} siswa belum memiliki nilai mapel
-            dan akan dilewati otomatis.
-          </p>
+        {(stats.draf > 0 || stats.disahkanTanpaNilai > 0) && (
+          <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 space-y-1">
+            {stats.draf > 0 && (
+              <p>
+                <strong>{stats.draf} siswa</strong> masih berstatus{" "}
+                <strong>Draf</strong> dan dilewati otomatis (wajib disahkan Wali
+                Kelas terlebih dahulu).
+              </p>
+            )}
+            {stats.disahkanTanpaNilai > 0 && (
+              <p>
+                <strong>{stats.disahkanTanpaNilai} siswa</strong> sudah Disahkan
+                namun belum memiliki nilai mapel sehingga dilewati otomatis.
+              </p>
+            )}
+          </div>
         )}
 
         <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-between gap-2 pt-2">
@@ -397,11 +409,12 @@ export function EraporPublishClassModal({
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => onPublishClass("Draf")}
+                onClick={() => onPublishClass("Disahkan")}
                 disabled={publishingClass}
                 className="text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+                title="Mengembalikan rapor yang sudah diterbitkan ke status Disahkan"
               >
-                {isAllClasses ? "Tarik Semua ke Draf" : "Tarik ke Draf"}
+                {isAllClasses ? "Batalkan Terbit Semua" : "Batalkan Terbit"}
               </Button>
             )}
           </div>
@@ -417,11 +430,7 @@ export function EraporPublishClassModal({
             <Button
               size="sm"
               onClick={() => onPublishClass("Diterbitkan")}
-              disabled={
-                publishingClass ||
-                stats.siapTerbit === 0 ||
-                stats.diterbitkan >= stats.siapTerbit
-              }
+              disabled={publishingClass || stats.siapTerbit === 0}
               className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
             >
               {publishingClass ? (
@@ -429,11 +438,13 @@ export function EraporPublishClassModal({
               ) : (
                 <Send className="w-3.5 h-3.5" />
               )}
-              {stats.siapTerbit > 0 && stats.diterbitkan >= stats.siapTerbit
+              {allApprovedAlreadyPublished
                 ? "Semua Sudah Terbit"
-                : isAllClasses
-                  ? "Terbitkan Semua Kelas"
-                  : "Terbitkan Sekarang"}
+                : stats.siapTerbit === 0
+                  ? "Belum Ada Siap Terbit"
+                  : isAllClasses
+                    ? `Terbitkan Semua (${stats.siapTerbit})`
+                    : `Terbitkan (${stats.siapTerbit})`}
             </Button>
           </div>
         </DialogFooter>
@@ -643,32 +654,63 @@ export function EraporNoteModal({
             <Label className="text-xs font-semibold mb-1 block">
               Status Pengesahan Rapor Siswa:
             </Label>
-            <Select
-              value={noteForm.statusRapor}
-              onValueChange={(val) => {
-                if (val) {
-                  onNoteFormChange({
-                    ...noteForm,
-                    statusRapor: val as "Draf" | "Disahkan" | "Diterbitkan",
-                  });
-                }
-              }}
-            >
-              <SelectTrigger className="text-xs">
-                <SelectValue placeholder="Pilih Status">
-                  {(val) => {
-                    if (val === "Disahkan") return "Disahkan Wali Kelas";
-                    if (val === "Diterbitkan") return "Diterbitkan (Resmi)";
-                    return "Draf (Masih Dapat Diubah)";
-                  }}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="Draf">Draf (Masih Dapat Diubah)</SelectItem>
-                <SelectItem value="Disahkan">Disahkan Wali Kelas</SelectItem>
-                <SelectItem value="Diterbitkan">Diterbitkan (Resmi)</SelectItem>
-              </SelectContent>
-            </Select>
+            {(() => {
+              const isCurrentlyDraft =
+                (selectedStudent?.statusRapor || "Draf") === "Draf";
+              return (
+                <>
+                  <Select
+                    value={noteForm.statusRapor}
+                    onValueChange={(val) => {
+                      if (val) {
+                        onNoteFormChange({
+                          ...noteForm,
+                          statusRapor: val as
+                            | "Draf"
+                            | "Disahkan"
+                            | "Diterbitkan",
+                        });
+                      }
+                    }}
+                  >
+                    <SelectTrigger className="text-xs">
+                      <SelectValue placeholder="Pilih Status">
+                        {(val) => {
+                          if (val === "Disahkan") return "Disahkan Wali Kelas";
+                          if (val === "Diterbitkan")
+                            return "Diterbitkan (Resmi)";
+                          return "Draf (Masih Dapat Diubah)";
+                        }}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Draf">
+                        Draf (Masih Dapat Diubah)
+                      </SelectItem>
+                      <SelectItem value="Disahkan">
+                        Disahkan Wali Kelas
+                      </SelectItem>
+                      <SelectItem
+                        value="Diterbitkan"
+                        disabled={isCurrentlyDraft}
+                      >
+                        {isCurrentlyDraft
+                          ? "Diterbitkan (Sahkan terlebih dahulu)"
+                          : "Diterbitkan (Resmi)"}
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {isCurrentlyDraft && (
+                    <p className="text-[11px] text-slate-500 mt-1.5">
+                      Alur status: <strong>Draf</strong> →{" "}
+                      <strong>Disahkan Wali Kelas</strong> →{" "}
+                      <strong>Diterbitkan</strong>. Simpan sebagai Disahkan dulu
+                      sebelum diterbitkan ke siswa.
+                    </p>
+                  )}
+                </>
+              );
+            })()}
           </div>
         </div>
 

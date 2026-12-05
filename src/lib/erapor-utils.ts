@@ -206,6 +206,31 @@ export function canStudentPrintErapor(
   return statusRapor === "Diterbitkan";
 }
 
+/**
+ * Memeriksa apakah transisi status rapor valid sesuai alur berjenjang:
+ * Draf -> Disahkan -> Diterbitkan.
+ * Rapor berstatus Draf wajib disahkan terlebih dahulu sebelum dapat diterbitkan ke siswa.
+ */
+export function canTransitionEraporStatus(
+  currentStatus: string | null | undefined,
+  targetStatus: EraporStatus
+): { allowed: boolean; reason?: string } {
+  const normalizedCurrent: EraporStatus =
+    currentStatus === "Disahkan" || currentStatus === "Diterbitkan"
+      ? currentStatus
+      : "Draf";
+
+  if (normalizedCurrent === "Draf" && targetStatus === "Diterbitkan") {
+    return {
+      allowed: false,
+      reason:
+        "Rapor harus disahkan oleh Wali Kelas terlebih dahulu (status Disahkan) sebelum dapat diterbitkan ke siswa.",
+    };
+  }
+
+  return { allowed: true };
+}
+
 export function getStudentEraporGateInfo(
   statusRapor: string | null | undefined
 ): {

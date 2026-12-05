@@ -7,6 +7,7 @@ import {
   deduplicateSubjectsForKkm,
   DEFAULT_KKM_KEY,
   canStudentPrintErapor,
+  canTransitionEraporStatus,
   getStudentEraporGateInfo,
   computeEraporAccessFromRoles,
   canAccessEraporClass,
@@ -350,5 +351,16 @@ describe("E-Rapor & KKM Utility Helpers (Input Leading Zero, 3-Color Zone, Dedup
         ekskul: { nama: "Pramuka", nilai: "Sangat Baik", keterangan: "Aktif" },
       })
     ).toHaveLength(2);
+  });
+
+  it("canTransitionEraporStatus blocks publishing directly from Draf without Disahkan first", () => {
+    expect(canTransitionEraporStatus("Draf", "Diterbitkan").allowed).toBe(false);
+    expect(canTransitionEraporStatus(null, "Diterbitkan").allowed).toBe(false);
+    expect(canTransitionEraporStatus("Draf", "Disahkan").allowed).toBe(true);
+    expect(canTransitionEraporStatus("Draf", "Draf").allowed).toBe(true);
+    expect(canTransitionEraporStatus("Disahkan", "Diterbitkan").allowed).toBe(true);
+    expect(canTransitionEraporStatus("Disahkan", "Draf").allowed).toBe(true);
+    expect(canTransitionEraporStatus("Diterbitkan", "Disahkan").allowed).toBe(true);
+    expect(canTransitionEraporStatus("Diterbitkan", "Draf").allowed).toBe(true);
   });
 });

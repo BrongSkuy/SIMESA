@@ -1319,15 +1319,9 @@ export async function getBulkStudentReportCards(params: {
     };
   });
 
-  // Filter status rapor
+  // Filter status rapor (Draf | Disahkan | Diterbitkan)
   if (statusRapor && statusRapor !== "all") {
-    if (statusRapor === "disahkan_diterbitkan") {
-      reports = reports.filter(
-        (r) => r.statusRapor === "Disahkan" || r.statusRapor === "Diterbitkan"
-      );
-    } else {
-      reports = reports.filter((r) => r.statusRapor === statusRapor);
-    }
+    reports = reports.filter((r) => r.statusRapor === statusRapor);
   }
 
   // Filter ketuntasan nilai

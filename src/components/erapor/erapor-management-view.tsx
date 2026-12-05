@@ -399,10 +399,7 @@ export function EraporManagementView({
         ketuntasanFilter === "all" || s.statusKetuntasan === ketuntasanFilter;
 
       const matchStatusRapor =
-        statusRaporFilter === "all" ||
-        (statusRaporFilter === "disahkan_diterbitkan"
-          ? s.statusRapor === "Disahkan" || s.statusRapor === "Diterbitkan"
-          : s.statusRapor === statusRaporFilter);
+        statusRaporFilter === "all" || s.statusRapor === statusRaporFilter;
 
       const matchCatatan =
         catatanFilter === "all" ||
@@ -453,19 +450,35 @@ export function EraporManagementView({
     const remidi = list.filter(
       (s) => s.statusKetuntasan === "Perlu Perbaikan"
     ).length;
-    const disahkan = list.filter(
-      (s) => s.statusRapor === "Disahkan" || s.statusRapor === "Diterbitkan"
-    ).length;
+    const draf = list.filter((s) => s.statusRapor === "Draf").length;
+    const disahkan = list.filter((s) => s.statusRapor === "Disahkan").length;
     const diterbitkan = list.filter(
       (s) => s.statusRapor === "Diterbitkan"
     ).length;
-    const siapTerbit = list.filter((s) => s.jumlahMapelTerisi > 0).length;
+    const siapTerbit = list.filter(
+      (s) => s.statusRapor === "Disahkan" && s.jumlahMapelTerisi > 0
+    ).length;
+    const disahkanTanpaNilai = list.filter(
+      (s) => s.statusRapor === "Disahkan" && s.jumlahMapelTerisi === 0
+    ).length;
     const adaCatatan = list.filter((s) => s.hasCatatan).length;
-    return { total, tuntas, remidi, disahkan, diterbitkan, siapTerbit, adaCatatan };
+    return {
+      total,
+      tuntas,
+      remidi,
+      draf,
+      disahkan,
+      diterbitkan,
+      siapTerbit,
+      disahkanTanpaNilai,
+      adaCatatan,
+    };
   }, [summaryData]);
 
-  // Handler Terbitkan / Tarik Status Rapor (Satu Kelas atau Seluruh Kelas)
-  const handlePublishClass = async (targetStatus: "Diterbitkan" | "Draf") => {
+  // Handler Terbitkan / Batalkan Terbit Status Rapor (Satu Kelas atau Seluruh Kelas)
+  const handlePublishClass = async (
+    targetStatus: "Diterbitkan" | "Disahkan" | "Draf"
+  ) => {
     if (!selectedKelas) return;
     setPublishingClass(true);
     try {
@@ -776,15 +789,15 @@ export function EraporManagementView({
           active: ketuntasanFilter === "Perlu Perbaikan",
         },
         {
-          label: "Rapor Disahkan",
-          value: `${stats.disahkan}/${stats.total}`,
-          sublabel: `${stats.diterbitkan} terbit • ${stats.adaCatatan} bercatatan`,
+          label: "Rapor Diterbitkan",
+          value: `${stats.diterbitkan}/${stats.total}`,
+          sublabel: `${stats.disahkan} disahkan • ${stats.draf} draf`,
           tone: "blue",
           onClick: () => {
-            setStatusRaporFilter("disahkan_diterbitkan");
+            setStatusRaporFilter("Diterbitkan");
             setKetuntasanFilter("all");
           },
-          active: statusRaporFilter === "disahkan_diterbitkan",
+          active: statusRaporFilter === "Diterbitkan",
         },
       ]}
       actions={
@@ -1102,17 +1115,12 @@ export function EraporManagementView({
                   <SelectValue placeholder="Status Rapor">
                     {(val) => {
                       if (!val || val === "all") return "Semua Status Rapor";
-                      if (val === "disahkan_diterbitkan")
-                        return "Disahkan & Diterbitkan";
                       return val;
                     }}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Semua Status Rapor</SelectItem>
-                  <SelectItem value="disahkan_diterbitkan">
-                    Disahkan &amp; Diterbitkan
-                  </SelectItem>
                   <SelectItem value="Draf">Draf</SelectItem>
                   <SelectItem value="Disahkan">Disahkan</SelectItem>
                   <SelectItem value="Diterbitkan">Diterbitkan</SelectItem>

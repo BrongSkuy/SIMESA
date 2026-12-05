@@ -170,35 +170,67 @@ export async function POST(request: NextRequest) {
       updatedAt: string;
     }> = [];
     let skippedNoScoreCount = 0;
+    let skippedUnapprovedCount = 0;
+    let alreadyPublishedCount = 0;
 
     for (const s of activeStudents) {
-      if (targetStatus === "Diterbitkan" && !studentsWithScores.has(s.id)) {
-        skippedNoScoreCount += 1;
+      const existing = existingNoteByStudent.get(s.id);
+      const currentStatus = existing?.statusRapor || "Draf";
+
+      if (targetStatus === "Diterbitkan") {
+        // Hanya rapor yang sudah Disahkan Wali Kelas & memiliki nilai mapel yang boleh diterbitkan
+        if (currentStatus === "Diterbitkan") {
+          alreadyPublishedCount += 1;
+          continue;
+        }
+        if (currentStatus !== "Disahkan") {
+          skippedUnapprovedCount += 1;
+          continue;
+        }
+        if (!studentsWithScores.has(s.id)) {
+          skippedNoScoreCount += 1;
+          continue;
+        }
+        if (existing) {
+          existingIdsToUpdate.push(existing.id);
+        }
         continue;
       }
 
-      const existing = existingNoteByStudent.get(s.id);
-      if (existing) {
+      if (targetStatus === "Disahkan") {
+        // Batalkan terbit: kembalikan hanya rapor Diterbitkan -> Disahkan (tanpa menyentuh Draf)
+        if (currentStatus === "Diterbitkan" && existing) {
+          existingIdsToUpdate.push(existing.id);
+        }
+        continue;
+      }
+
+      // targetStatus === "Draf": tarik kembali rapor yang sudah Disahkan/Diterbitkan ke Draf
+      if (existing && currentStatus !== "Draf") {
         existingIdsToUpdate.push(existing.id);
-      } else {
-        newNotesToInsert.push({
-          studentId: s.id,
-          periode,
-          statusRapor: targetStatus,
-          updatedAt: now,
-        });
       }
     }
 
     const updatedCount = existingIdsToUpdate.length + newNotesToInsert.length;
 
     if (targetStatus === "Diterbitkan" && updatedCount === 0) {
-      return NextResponse.json(
-        {
-          error: `Belum ada siswa di ${scopeLabel} yang memiliki nilai mata pelajaran untuk diterbitkan.`,
-        },
-        { status: 400 }
-      );
+      const errorMsg =
+        alreadyPublishedCount > 0 &&
+        skippedUnapprovedCount === 0 &&
+        skippedNoScoreCount === 0
+          ? `Seluruh rapor yang sudah disahkan di ${scopeLabel} telah berstatus Diterbitkan.`
+          : skippedUnapprovedCount > 0
+            ? `Belum ada rapor berstatus Disahkan di ${scopeLabel} untuk diterbitkan (${skippedUnapprovedCount} siswa masih Draf dan wajib disahkan Wali Kelas terlebih dahulu).`
+            : `Belum ada siswa di ${scopeLabel} yang siap diterbitkan (harus berstatus Disahkan dan memiliki nilai mapel).`;
+      return NextResponse.json({ error: errorMsg }, { status: 400 });
+    }
+
+    if (targetStatus !== "Diterbitkan" && updatedCount === 0) {
+      const errorMsg =
+        targetStatus === "Disahkan"
+          ? `Tidak ada rapor berstatus Diterbitkan di ${scopeLabel} untuk dibatalkan penerbitannya.`
+          : `Seluruh rapor di ${scopeLabel} sudah berstatus Draf.`;
+      return NextResponse.json({ error: errorMsg }, { status: 400 });
     }
 
     if (existingIdsToUpdate.length > 0) {
@@ -220,6 +252,14 @@ export async function POST(request: NextRequest) {
       reqHeaders.get("x-real-ip") ||
       "127.0.0.1";
 
+    const skipParts: string[] = [];
+    if (skippedUnapprovedCount > 0) {
+      skipParts.push(`${skippedUnapprovedCount} siswa masih Draf`);
+    }
+    if (skippedNoScoreCount > 0) {
+      skipParts.push(`${skippedNoScoreCount} siswa belum ada nilai`);
+    }
+
     await logActivity({
       userId: session.user.id,
       userName: session.user.name || "Wali Kelas",
@@ -228,29 +268,35 @@ export async function POST(request: NextRequest) {
       module: "E_RAPOR",
       targetId: isAllScope ? "ALL" : kelas,
       targetName: scopeLabel,
-      description: `Mengubah status E-Rapor ${scopeLabel} menjadi ${targetStatus} (${updatedCount} siswa diperbarui${skippedNoScoreCount > 0 ? `, ${skippedNoScoreCount} siswa dilewati karena belum ada nilai` : ""})`,
+      description: `Mengubah status E-Rapor ${scopeLabel} menjadi ${targetStatus} (${updatedCount} siswa diperbarui${skipParts.length > 0 ? `, dilewati: ${skipParts.join(", ")}` : ""})`,
       details: {
         kelas: isAllScope ? "ALL" : kelas,
         targetClasses: isAllScope ? targetClasses : [kelas],
         periode,
         targetStatus,
         updatedCount,
+        skippedUnapprovedCount,
         skippedNoScoreCount,
+        alreadyPublishedCount,
       },
       ipAddress,
     });
 
     const message =
       targetStatus === "Diterbitkan"
-        ? skippedNoScoreCount > 0
-          ? `${updatedCount} rapor ${scopeLabel} diterbitkan (${skippedNoScoreCount} siswa dilewati karena belum ada nilai).`
+        ? skipParts.length > 0
+          ? `${updatedCount} rapor ${scopeLabel} berhasil diterbitkan (${skipParts.join(", ")} dilewati).`
           : `${updatedCount} rapor ${scopeLabel} berhasil diterbitkan.`
-        : `Status rapor ${updatedCount} siswa ${scopeLabel} diubah menjadi ${targetStatus}.`;
+        : targetStatus === "Disahkan"
+          ? `Penerbitan ${updatedCount} rapor ${scopeLabel} dibatalkan dan dikembalikan ke status Disahkan.`
+          : `Status rapor ${updatedCount} siswa ${scopeLabel} dikembalikan menjadi Draf.`;
 
     return NextResponse.json({
       success: true,
       updatedCount,
+      skippedUnapprovedCount,
       skippedNoScoreCount,
+      alreadyPublishedCount,
       message,
     });
   } catch (err: unknown) {
