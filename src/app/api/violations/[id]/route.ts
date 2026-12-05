@@ -2,9 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { studentViolations, students } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { getRequestAuth } from "@/lib/rbac-server";
+import {
+  checkKesiswaanScope,
+  getRequestAuth,
+  getRequestIp,
+} from "@/lib/rbac-server";
 import { logActivity } from "@/lib/audit-server";
 import { ensureSpkDisciplineSchema } from "@/lib/spk-discipline-db";
+import { syncPublishedSpkSnapshotIfActive } from "@/lib/spk";
 import { parseJsonBody, violationPatchSchema } from "@/lib/api-validation";
 
 const ALLOWED_STATUSES = ["Tercatat", "Diproses BK", "Selesai Dibina"] as const;
@@ -46,6 +51,17 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       );
     }
 
+    const [targetStudent] = await db
+      .select({ namaLengkap: students.namaLengkap, kelas: students.kelas })
+      .from(students)
+      .where(eq(students.id, existing.studentId))
+      .limit(1);
+
+    const scopeCheck = await checkKesiswaanScope(authCtx, targetStudent?.kelas);
+    if (!scopeCheck.allowed) {
+      return NextResponse.json({ error: scopeCheck.error }, { status: 403 });
+    }
+
     const updateData: Partial<typeof studentViolations.$inferInsert> = {};
     if (status !== undefined) {
       if (!ALLOWED_STATUSES.includes(status)) {
@@ -69,17 +85,20 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     if (keterangan !== undefined) updateData.keterangan = keterangan;
     if (lokasi !== undefined) updateData.lokasi = lokasi;
 
+    if (Object.keys(updateData).length === 0) {
+      return NextResponse.json(
+        { error: "Tidak ada data pelanggaran yang diperbarui" },
+        { status: 400 }
+      );
+    }
+
     const [updated] = await db
       .update(studentViolations)
       .set(updateData)
       .where(eq(studentViolations.id, id))
       .returning();
 
-    const [targetStudent] = await db
-      .select({ namaLengkap: students.namaLengkap })
-      .from(students)
-      .where(eq(students.id, existing.studentId))
-      .limit(1);
+    await syncPublishedSpkSnapshotIfActive(existing.periode || undefined);
 
     await logActivity({
       userId: session.user.id,
@@ -96,6 +115,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         newStatus: updated.status,
         poin: updated.poin,
       },
+      ipAddress: getRequestIp(authCtx.reqHeaders),
     });
 
     return NextResponse.json({
@@ -142,13 +162,20 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
       );
     }
 
-    await db.delete(studentViolations).where(eq(studentViolations.id, id));
-
     const [targetStudent] = await db
-      .select({ namaLengkap: students.namaLengkap })
+      .select({ namaLengkap: students.namaLengkap, kelas: students.kelas })
       .from(students)
       .where(eq(students.id, existing.studentId))
       .limit(1);
+
+    const scopeCheck = await checkKesiswaanScope(authCtx, targetStudent?.kelas);
+    if (!scopeCheck.allowed) {
+      return NextResponse.json({ error: scopeCheck.error }, { status: 403 });
+    }
+
+    await db.delete(studentViolations).where(eq(studentViolations.id, id));
+
+    await syncPublishedSpkSnapshotIfActive(existing.periode || undefined);
 
     await logActivity({
       userId: session.user.id,
@@ -164,6 +191,7 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
         poin: existing.poin,
         status: existing.status,
       },
+      ipAddress: getRequestIp(authCtx.reqHeaders),
     });
 
     return NextResponse.json({

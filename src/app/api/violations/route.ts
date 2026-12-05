@@ -6,12 +6,14 @@ import {
   students,
   academicYears,
 } from "@/db/schema";
-import { eq, desc, and, like, or } from "drizzle-orm";
+import { eq, desc, and, like, or, type SQL } from "drizzle-orm";
 import { getClassDisciplineSummary } from "@/lib/violations-server";
 import { ensureSpkDisciplineSchema } from "@/lib/spk-discipline-db";
+import { syncPublishedSpkSnapshotIfActive } from "@/lib/spk";
+import { getLocalIsoDate } from "@/lib/counseling";
 import { DEFAULT_PERIODE } from "@/lib/utils";
 import { logActivity } from "@/lib/audit-server";
-import { getRequestAuth } from "@/lib/rbac-server";
+import { checkKesiswaanScope, getRequestAuth } from "@/lib/rbac-server";
 import { parseJsonBody, violationCreateSchema } from "@/lib/api-validation";
 
 // GET /api/violations — List violations with filters or class summary
@@ -42,7 +44,17 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(summary);
     }
 
-    // Default: List riwayat pelanggaran dengan relasi
+    // Default: List riwayat pelanggaran pada periode aktif
+    await ensureSpkDisciplineSchema();
+    const [activeYear] = await db
+      .select()
+      .from(academicYears)
+      .where(eq(academicYears.isActive, true))
+      .limit(1);
+    const activePeriode = activeYear
+      ? `${activeYear.tahunAjaran}-${activeYear.semester}`
+      : DEFAULT_PERIODE;
+
     let baseQuery = db
       .select({
         id: studentViolations.id,
@@ -71,7 +83,7 @@ export async function GET(req: NextRequest) {
       .innerJoin(violationTypes, eq(studentViolations.violationTypeId, violationTypes.id))
       .$dynamic();
 
-    const conditions = [];
+    const conditions: SQL[] = [eq(studentViolations.periode, activePeriode)];
 
     if (kelas && kelas !== "all") {
       conditions.push(eq(students.kelas, kelas));
@@ -87,14 +99,13 @@ export async function GET(req: NextRequest) {
     }
     if (search) {
       const s = `%${search}%`;
-      conditions.push(
-        or(
-          like(students.namaLengkap, s),
-          like(students.nis, s),
-          like(violationTypes.namaPelanggaran, s),
-          like(studentViolations.keterangan, s)
-        )
+      const searchCond = or(
+        like(students.namaLengkap, s),
+        like(students.nis, s),
+        like(violationTypes.namaPelanggaran, s),
+        like(studentViolations.keterangan, s)
       );
+      if (searchCond) conditions.push(searchCond);
     }
 
     if (conditions.length > 0) {
@@ -144,6 +155,29 @@ export async function POST(req: NextRequest) {
       reportedByCustom,
     } = parsed.data;
 
+    // Validasi keberadaan siswa & ruang lingkup kewenangan kelas
+    const [targetStudent] = await db
+      .select({
+        id: students.id,
+        namaLengkap: students.namaLengkap,
+        kelas: students.kelas,
+      })
+      .from(students)
+      .where(eq(students.id, studentId))
+      .limit(1);
+
+    if (!targetStudent) {
+      return NextResponse.json(
+        { error: "Data siswa tidak ditemukan" },
+        { status: 404 }
+      );
+    }
+
+    const scopeCheck = await checkKesiswaanScope(authCtx, targetStudent.kelas);
+    if (!scopeCheck.allowed) {
+      return NextResponse.json({ error: scopeCheck.error }, { status: 403 });
+    }
+
     // Cek master violation type
     const [vType] = await db
       .select()
@@ -172,7 +206,7 @@ export async function POST(req: NextRequest) {
 
     // Tentukan poin: jika diinput manual pakai input, jika tidak pakai poinDefault
     const realPoint = typeof poin === "number" && poin >= 0 ? poin : vType.poinDefault;
-    const realDate = tanggal || new Date().toISOString().split("T")[0];
+    const realDate = tanggal || getLocalIsoDate();
     const reporterName = reportedByCustom || session.user.name || "Petugas Tata Tertib";
 
     const [inserted] = await db
@@ -190,12 +224,7 @@ export async function POST(req: NextRequest) {
       })
       .returning();
 
-    // Catat ke riwayat aktivitas (audit trail)
-    const [targetStudent] = await db
-      .select({ namaLengkap: students.namaLengkap })
-      .from(students)
-      .where(eq(students.id, studentId))
-      .limit(1);
+    await syncPublishedSpkSnapshotIfActive(activePeriode);
 
     const ipAddress =
       reqHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ||

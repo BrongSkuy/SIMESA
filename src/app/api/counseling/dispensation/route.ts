@@ -9,7 +9,7 @@ import {
   deleteDispensationLetter,
 } from "@/lib/counseling-server";
 import { logActivity } from "@/lib/audit-server";
-import { getRequestAuth } from "@/lib/rbac-server";
+import { getRequestAuth, getRequestIp } from "@/lib/rbac-server";
 import { getLocalIsoDate } from "@/lib/counseling";
 import { resolveDocumentCreatorRole } from "@/lib/document-signer";
 import {
@@ -25,7 +25,10 @@ export async function GET(req: NextRequest) {
     if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    if (!authCtx.access.canViewCounseling) {
+    const canAccessDispensations =
+      authCtx.access.canViewCounseling ||
+      authCtx.allRoles.includes("GURU_PIKET");
+    if (!canAccessDispensations) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -59,7 +62,10 @@ export async function POST(req: NextRequest) {
     if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    if (!authCtx.access.canManageCounseling) {
+    const canManageDispensations =
+      authCtx.access.canManageCounseling ||
+      authCtx.allRoles.includes("GURU_PIKET");
+    if (!canManageDispensations) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
     const { session, primaryRole, allRoles } = authCtx;
@@ -82,6 +88,19 @@ export async function POST(req: NextRequest) {
       diterbitkanOlehCustom,
     } = parsed.data;
 
+    const [targetStudent] = await db
+      .select({ id: students.id, namaLengkap: students.namaLengkap })
+      .from(students)
+      .where(eq(students.id, studentId))
+      .limit(1);
+
+    if (!targetStudent) {
+      return NextResponse.json(
+        { error: "Data siswa tidak ditemukan" },
+        { status: 404 }
+      );
+    }
+
     const diterbitkanOleh = diterbitkanOlehCustom || session.user.name || "Petugas BK";
     const realDate = tanggal || getLocalIsoDate();
 
@@ -95,13 +114,6 @@ export async function POST(req: NextRequest) {
       diterbitkanOleh,
       penerbitRole,
     });
-
-    // Catat ke riwayat aktivitas (audit trail)
-    const [targetStudent] = await db
-      .select({ namaLengkap: students.namaLengkap })
-      .from(students)
-      .where(eq(students.id, studentId))
-      .limit(1);
 
     await logActivity({
       userId: session.user.id,
@@ -138,7 +150,10 @@ export async function PATCH(req: NextRequest) {
     if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    if (!authCtx.access.canManageCounseling) {
+    const canManageDispensations =
+      authCtx.access.canManageCounseling ||
+      authCtx.allRoles.includes("GURU_PIKET");
+    if (!canManageDispensations) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
     const { session, primaryRole } = authCtx;
@@ -170,6 +185,7 @@ export async function PATCH(req: NextRequest) {
       targetName: updated.nomorSurat,
       description: `Memperbarui status surat dispensasi ${updated.nomorSurat} menjadi ${statusDispensasi}`,
       details: { dispensationId: id, statusDispensasi },
+      ipAddress: getRequestIp(authCtx.reqHeaders),
     });
 
     return NextResponse.json(updated);
@@ -189,7 +205,10 @@ export async function DELETE(req: NextRequest) {
     if (!authCtx) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    if (!authCtx.access.canManageCounseling) {
+    const canManageDispensations =
+      authCtx.access.canManageCounseling ||
+      authCtx.allRoles.includes("GURU_PIKET");
+    if (!canManageDispensations) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
     const { session, primaryRole } = authCtx;
@@ -226,6 +245,7 @@ export async function DELETE(req: NextRequest) {
         nomorSurat: deleted.nomorSurat,
         keperluan: deleted.keperluan,
       },
+      ipAddress: getRequestIp(authCtx.reqHeaders),
     });
 
     return NextResponse.json({

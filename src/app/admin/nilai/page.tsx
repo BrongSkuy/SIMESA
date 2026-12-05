@@ -83,7 +83,7 @@ export default function AdminNilaiPage() {
   const [criteria, setCriteria] = useState<CriteriaRow[]>([]);
 
   const [selectedKelas, setSelectedKelas] = useState("");
-  const [selectedMapel, setSelectedMapel] = useState("Umum");
+  const [selectedMapel, setSelectedMapel] = useState("");
   const [selectedCriteria, setSelectedCriteria] = useState("");
 
   const [siswaList, setSiswaList] = useState<ScoreStudent[]>([]);
@@ -151,26 +151,18 @@ export default function AdminNilaiPage() {
         .map((k) => k.trim())
         .includes(selectedKelas);
     });
-    const isValid =
-      selectedMapel === "Umum" ||
-      validSubjects.some((s) => s.namaMapel === selectedMapel);
+    const isValid = validSubjects.some((s) => s.namaMapel === selectedMapel);
     if (!isValid) {
       if (validSubjects.length > 0) {
         setSelectedMapel(validSubjects[0].namaMapel);
       } else {
-        setSelectedMapel("Umum");
+        setSelectedMapel("");
       }
     }
   }, [selectedKelas, selectedMapel, subjects]);
 
   const mapelOptions = useMemo(() => {
-    const list = [
-      {
-        value: "Umum",
-        label: "Umum (Semua Mapel)",
-        sublabel: "Seluruh Mata Pelajaran",
-      },
-    ];
+    const list: Array<{ value: string; label: string; sublabel: string }> = [];
     subjects
       .filter((s) => {
         if (!s.kelasDiampu) return false;
@@ -191,6 +183,12 @@ export default function AdminNilaiPage() {
 
   const handleLoad = useCallback(async () => {
     if (!selectedKelas || !selectedCriteria) return;
+    if (!selectedMapel) {
+      toast.error(
+        `Kelas ${selectedKelas} belum memiliki alokasi mata pelajaran di Data Mapel.`
+      );
+      return;
+    }
     setLoading(true);
     try {
       const res = await fetch(
@@ -214,7 +212,12 @@ export default function AdminNilaiPage() {
       const init: Record<string, Record<string, number>> = {};
       data.students.forEach((s) => {
         let det = s.details || {};
-        if (!isAka && Object.keys(det).length === 0 && s.nilai > 0) {
+        if (
+          !isAka &&
+          Object.keys(det).length === 0 &&
+          s.scoreId !== null &&
+          Number.isFinite(s.nilai)
+        ) {
           det = { Nilai: s.nilai };
         }
         init[s.studentId] = det;
@@ -334,15 +337,21 @@ export default function AdminNilaiPage() {
     });
   };
 
-  // Helper to compute live average
-  const getAverage = (studentId: string) => {
-    if (categories.length === 0) return 0;
+  // Helper to compute live average (bagi rata hanya dari komponen yang terisi, selaras dengan /guru/nilai & backend)
+  const getAverage = (studentId: string): number | null => {
+    if (categories.length === 0) return null;
     const studsDetails = details[studentId] || {};
     let sum = 0;
+    let count = 0;
     categories.forEach((c) => {
-      sum += studsDetails[c] || 0;
+      const val = studsDetails[c];
+      if (val !== undefined && val !== null && Number.isFinite(val)) {
+        sum += val;
+        count += 1;
+      }
     });
-    return Math.round(sum / categories.length);
+    if (count === 0) return null;
+    return Number((sum / count).toFixed(2));
   };
 
   const activeCriteriaObj = criteria.find((c) => c.id === selectedCriteria);
@@ -465,7 +474,8 @@ export default function AdminNilaiPage() {
             ? details[s.studentId][c]
             : "";
       });
-      row["Rata-rata"] = getAverage(s.studentId);
+      const avg = getAverage(s.studentId);
+      row["Rata-rata"] = avg !== null ? avg : "";
       return row;
     });
 
@@ -476,16 +486,16 @@ export default function AdminNilaiPage() {
     };
     categories.forEach((c) => {
       const vals = dataToExport
-        .map((r) => Number(r[c]))
-        .filter((v) => Number.isFinite(v) && String(v) !== "");
+        .map((r) => r[c])
+        .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
       summaryRow[c] =
         vals.length > 0
           ? Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1))
           : "-";
     });
     const avgVals = dataToExport
-      .map((r) => Number(r["Rata-rata"]))
-      .filter((v) => Number.isFinite(v));
+      .map((r) => r["Rata-rata"])
+      .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
     summaryRow["Rata-rata"] =
       avgVals.length > 0
         ? Number((avgVals.reduce((a, b) => a + b, 0) / avgVals.length).toFixed(1))
@@ -1078,7 +1088,7 @@ export default function AdminNilaiPage() {
                             ))}
                             {isAkademik && (
                               <td className="px-4 py-2.5 text-center font-mono font-bold bg-blue-50/40 text-blue-700 transition-colors">
-                                {rerata > 0 ? rerata : "-"}
+                                {rerata !== null ? rerata.toFixed(2) : "-"}
                               </td>
                             )}
                           </tr>

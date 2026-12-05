@@ -625,7 +625,7 @@ export function computeModuleAccess(
     // Konseling BK
     canViewCounseling: admin || hasAnalytics || canManageCounseling,
     canManageCounseling,
-    canViewConfidentialCounseling: canManageCounseling,
+    canViewConfidentialCounseling: canManageCounseling || hasAnalytics,
     // Buku Poin & Pelanggaran
     canViewViolations: admin || hasAnalytics || canManageViolations,
     canManageViolations,

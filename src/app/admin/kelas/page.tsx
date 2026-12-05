@@ -533,9 +533,13 @@ export default function AdminKelasPage() {
         <EmptyState
           icon={Building2}
           title="Belum Ada Data Kelas"
-          description="Tambahkan kelas pertama untuk mulai mengalokasikan siswa dan jadwal absensi."
-          actionLabel="Tambah Kelas"
-          onAction={() => setDialogOpen(true)}
+          description={
+            canEdit
+              ? "Tambahkan kelas pertama untuk mulai mengalokasikan siswa dan jadwal absensi."
+              : "Belum ada data kelas yang terdaftar pada sistem."
+          }
+          actionLabel={canEdit ? "Tambah Kelas" : undefined}
+          onAction={canEdit ? () => setDialogOpen(true) : undefined}
         />
       ) : filteredClasses.length === 0 ? (
         <div className="border border-slate-200 py-12 text-center text-xs text-slate-500 bg-white">

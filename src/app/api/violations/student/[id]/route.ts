@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { students } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, or } from "drizzle-orm";
 import { getStudentDisciplinaryProfile } from "@/lib/violations-server";
 import { getRequestAuth } from "@/lib/rbac-server";
 
@@ -28,12 +28,19 @@ export async function GET(_req: NextRequest, { params }: Params) {
     }
     let targetStudentId = id;
 
-    // Jika parameter id adalah "me", cari studentId berdasarkan userId sesi login
+    // Jika parameter id adalah "me", cari studentId berdasarkan userId atau fallback NIS === username
     if (id === "me") {
+      const username = (session.user as Record<string, unknown>)?.username as
+        | string
+        | undefined;
+      const conditions = [eq(students.userId, session.user.id)];
+      if (username) {
+        conditions.push(eq(students.nis, username));
+      }
       const [student] = await db
         .select()
         .from(students)
-        .where(eq(students.userId, session.user.id))
+        .where(conditions.length > 1 ? or(...conditions) : conditions[0])
         .limit(1);
 
       if (!student) {

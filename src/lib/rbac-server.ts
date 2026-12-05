@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { user, userRoles } from "@/db/auth-schema";
-import { classes } from "@/db/schema";
+import { classes, teachers } from "@/db/schema";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
@@ -90,6 +90,116 @@ export async function getRequestAuth(): Promise<RequestAuthContext | null> {
     allRoles,
     access,
     reqHeaders,
+  };
+}
+
+/**
+ * Mengambil daftar nama kelas binaan (homeroom) milik seorang user
+ * dari `user_roles.metadata.kelas` maupun `classes.waliKelas` (case-insensitive).
+ */
+export async function getHomeroomClassesForUser(
+  userId: string
+): Promise<string[]> {
+  const [[userRow], [teacherRow], waliRows, allClasses] = await Promise.all([
+    db
+      .select({ name: user.name })
+      .from(user)
+      .where(eq(user.id, userId))
+      .limit(1),
+    db
+      .select({ namaLengkap: teachers.namaLengkap })
+      .from(teachers)
+      .where(eq(teachers.userId, userId))
+      .limit(1),
+    db
+      .select({ metadata: userRoles.metadata })
+      .from(userRoles)
+      .where(and(eq(userRoles.userId, userId), eq(userRoles.role, "WALI_KELAS")))
+      .all(),
+    db
+      .select({ namaKelas: classes.namaKelas, waliKelas: classes.waliKelas })
+      .from(classes)
+      .all(),
+  ]);
+
+  const validNames = new Set(allClasses.map((c) => c.namaKelas));
+  const result = new Set<string>();
+
+  for (const row of waliRows) {
+    const k = parseRoleMetadata(row.metadata).kelas?.trim();
+    if (k && validNames.has(k)) result.add(k);
+  }
+
+  const candidateNames = new Set(
+    [teacherRow?.namaLengkap, userRow?.name]
+      .map((n) => n?.trim().toLowerCase())
+      .filter((n): n is string => Boolean(n))
+  );
+
+  if (candidateNames.size > 0) {
+    for (const cls of allClasses) {
+      const wali = cls.waliKelas?.trim().toLowerCase();
+      if (wali && candidateNames.has(wali)) {
+        result.add(cls.namaKelas);
+      }
+    }
+  }
+
+  return Array.from(result);
+}
+
+/**
+ * Mengecek apakah user berwenang mengelola data kesiswaan (Buku Poin / Surat / Home Visit)
+ * untuk siswa pada `targetKelas`.
+ * - SUPERADMIN / ADMIN / GURU_BK: seluruh sekolah + boleh terbitkan/hapus sanksi berat (SP 3 / DO)
+ * - GURU_PIKET: boleh mencatat/mengelola pelanggaran sekolah (bukan SP 3 / DO, bukan Home Visit BK)
+ * - WALI_KELAS: hanya kelas binaannya (bukan SP 3 / DO)
+ */
+export async function checkKesiswaanScope(
+  authCtx: RequestAuthContext,
+  targetKelas: string | null | undefined,
+  options?: {
+    requireHeavySanctionAuthority?: boolean;
+    allowGuruPiket?: boolean;
+  }
+): Promise<{ allowed: boolean; error?: string }> {
+  const isFullAuthority =
+    authCtx.access.isAdmin || authCtx.allRoles.includes("GURU_BK");
+
+  if (options?.requireHeavySanctionAuthority) {
+    if (!isFullAuthority) {
+      return {
+        allowed: false,
+        error:
+          "Akses ditolak: Penerbitan atau penghapusan SP 3 / Surat Pernyataan Siap DO hanya berwenang dilakukan oleh Guru BK atau Administrator.",
+      };
+    }
+    return { allowed: true };
+  }
+
+  if (isFullAuthority) {
+    return { allowed: true };
+  }
+
+  const isGuruPiket = authCtx.allRoles.includes("GURU_PIKET");
+  if (isGuruPiket && options?.allowGuruPiket !== false) {
+    return { allowed: true };
+  }
+
+  const homerooms = await getHomeroomClassesForUser(authCtx.userId);
+  if (
+    targetKelas &&
+    homerooms.some(
+      (k) => k.trim().toLowerCase() === targetKelas.trim().toLowerCase()
+    )
+  ) {
+    return { allowed: true };
+  }
+
+  return {
+    allowed: false,
+    error:
+      "Akses ditolak: Anda hanya berwenang mengelola data kesiswaan untuk siswa pada kelas binaan Anda.",
   };
 }
 

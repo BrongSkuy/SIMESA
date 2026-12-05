@@ -1,6 +1,25 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { students, teachers, attendance, spkScores, spkCriteria, classes, subjects, spkGradingCategories, academicYears } from "@/db/schema";
+import {
+  students,
+  teachers,
+  attendance,
+  spkScores,
+  spkCriteria,
+  classes,
+  subjects,
+  spkGradingCategories,
+  academicYears,
+  studentViolations,
+  violationTypes,
+  warningLetters,
+  counselingSessions,
+  dispensationLetters,
+  homeVisitLetters,
+  studentReportNotes,
+  curriculumTargets,
+  activityLogs,
+} from "@/db/schema";
 import {
   buildStyledWorkbookBuffer,
   attendanceStatusCellStyle,
@@ -13,7 +32,8 @@ import {
 } from "@/lib/excel-styled";
 import { calculateSPK } from "@/lib/spk";
 import { getTodayWIB } from "@/lib/utils";
-import { getRequestAuth } from "@/lib/rbac-server";
+import { getRequestAuth, getRequestIp } from "@/lib/rbac-server";
+import { logActivity } from "@/lib/audit-server";
 
 // GET /api/system/export-all — Export all operational data as a multi-sheet Excel file
 export async function GET() {
@@ -39,6 +59,15 @@ export async function GET() {
     const allCriteria = await db.select().from(spkCriteria);
     const allGradingCats = await db.select().from(spkGradingCategories);
     const allAcademicYears = await db.select().from(academicYears);
+    const allViolationTypes = await db.select().from(violationTypes);
+    const allViolations = await db.select().from(studentViolations);
+    const allWarningLetters = await db.select().from(warningLetters);
+    const allCounseling = await db.select().from(counselingSessions);
+    const allDispensations = await db.select().from(dispensationLetters);
+    const allHomeVisits = await db.select().from(homeVisitLetters);
+    const allReportNotes = await db.select().from(studentReportNotes);
+    const allCurriculum = await db.select().from(curriculumTargets);
+    const allAuditLogs = await db.select().from(activityLogs);
 
     const sheets: StyledSheetConfig[] = [];
     const backupDate = getTodayWIB();
@@ -422,9 +451,214 @@ export async function GET() {
       );
     }
 
+    // Sheet Tambahan: Buku Poin Pelanggaran, Surat Peringatan, Konseling BK, Dispensasi, Home Visit, E-Rapor, KKM, & Audit Log
+    const vTypeMap = new Map(allViolationTypes.map((vt) => [vt.id, vt]));
+    pushTableSheet(
+      "Pelanggaran",
+      "Riwayat Buku Poin Pelanggaran Siswa",
+      [
+        { key: "Tanggal", header: "Tanggal", width: 14, align: "center" },
+        { key: "Periode", header: "Periode", width: 18, align: "center" },
+        { key: "NIS", header: "NIS", width: 14, align: "center", numFmt: "@" },
+        { key: "NamaSiswa", header: "Nama Siswa", minWidth: 24 },
+        { key: "Kelas", header: "Kelas", width: 12, align: "center" },
+        { key: "Pelanggaran", header: "Jenis Pelanggaran", minWidth: 26 },
+        { key: "Poin", header: "Poin", width: 10, align: "center" },
+        { key: "Status", header: "Status", width: 16, align: "center" },
+        { key: "Pelapor", header: "Dilaporkan Oleh", minWidth: 20 },
+      ],
+      allViolations.map((v) => {
+        const st = studentMap.get(v.studentId);
+        const vt = vTypeMap.get(v.violationTypeId);
+        return {
+          Tanggal: v.tanggal,
+          Periode: v.periode || "-",
+          NIS: st?.nis || "-",
+          NamaSiswa: st?.namaLengkap || "-",
+          Kelas: st?.kelas || "-",
+          Pelanggaran: vt?.namaPelanggaran || "-",
+          Poin: v.poin,
+          Status: v.status,
+          Pelapor: v.reportedBy,
+        };
+      }),
+      { theme: "obsidian" }
+    );
+
+    pushTableSheet(
+      "Surat Peringatan",
+      "Arsip Surat Peringatan (SP 1 / SP 2 / SP 3)",
+      [
+        { key: "NomorSurat", header: "Nomor Surat", minWidth: 24 },
+        { key: "Tanggal", header: "Tanggal Terbit", width: 14, align: "center" },
+        { key: "NIS", header: "NIS", width: 14, align: "center", numFmt: "@" },
+        { key: "NamaSiswa", header: "Nama Siswa", minWidth: 24 },
+        { key: "Tingkat", header: "Tingkat SP", width: 12, align: "center" },
+        { key: "Poin", header: "Total Poin", width: 12, align: "center" },
+        { key: "StatusPanggilan", header: "Status Panggilan", width: 20, align: "center" },
+      ],
+      allWarningLetters.map((wl) => {
+        const st = studentMap.get(wl.studentId);
+        return {
+          NomorSurat: wl.nomorSurat,
+          Tanggal: wl.tanggalTerbit,
+          NIS: st?.nis || "-",
+          NamaSiswa: st?.namaLengkap || "-",
+          Tingkat: `SP ${wl.tingkatSp}`,
+          Poin: wl.totalPoinSaatSp,
+          StatusPanggilan: wl.statusPanggilan,
+        };
+      }),
+      { theme: "obsidian" }
+    );
+
+    pushTableSheet(
+      "Konseling BK",
+      "Riwayat Layanan Konseling BK",
+      [
+        { key: "Tanggal", header: "Tanggal", width: 14, align: "center" },
+        { key: "NIS", header: "NIS", width: 14, align: "center", numFmt: "@" },
+        { key: "NamaSiswa", header: "Nama Siswa", minWidth: 24 },
+        { key: "Kategori", header: "Kategori", width: 18 },
+        { key: "Layanan", header: "Jenis Layanan", width: 20 },
+        { key: "Kerahasiaan", header: "Kerahasiaan", width: 14, align: "center" },
+        { key: "Status", header: "Status Kasus", width: 18, align: "center" },
+      ],
+      allCounseling.map((cs) => {
+        const st = studentMap.get(cs.studentId);
+        return {
+          Tanggal: cs.tanggal,
+          NIS: st?.nis || "-",
+          NamaSiswa: st?.namaLengkap || "-",
+          Kategori: cs.kategori,
+          Layanan: cs.jenisLayanan,
+          Kerahasiaan: cs.tingkatKerahasiaan,
+          Status: cs.statusKasus,
+        };
+      }),
+      { theme: "royal" }
+    );
+
+    pushTableSheet(
+      "Dispensasi & Home Visit",
+      "Arsip Surat Dispensasi & Laporan Kunjungan Rumah",
+      [
+        { key: "Jenis", header: "Jenis Dokumen", width: 18, align: "center" },
+        { key: "Tanggal", header: "Tanggal", width: 14, align: "center" },
+        { key: "NIS", header: "NIS", width: 14, align: "center", numFmt: "@" },
+        { key: "NamaSiswa", header: "Nama Siswa", minWidth: 24 },
+        { key: "Status", header: "Status", width: 16, align: "center" },
+        { key: "Keterangan", header: "Keperluan / Tujuan", minWidth: 28 },
+      ],
+      [
+        ...allDispensations.map((d) => {
+          const st = studentMap.get(d.studentId);
+          return {
+            Jenis: "Dispensasi",
+            Tanggal: d.tanggal,
+            NIS: st?.nis || "-",
+            NamaSiswa: st?.namaLengkap || "-",
+            Status: d.statusDispensasi,
+            Keterangan: `${d.nomorSurat} — ${d.keperluan}`,
+          };
+        }),
+        ...allHomeVisits.map((hv) => {
+          const st = studentMap.get(hv.studentId);
+          return {
+            Jenis: "Home Visit",
+            Tanggal: hv.tanggal,
+            NIS: st?.nis || "-",
+            NamaSiswa: st?.namaLengkap || "-",
+            Status: hv.statusKunjungan,
+            Keterangan: hv.tujuanKunjungan || "-",
+          };
+        }),
+      ],
+      { theme: "royal" }
+    );
+
+    pushTableSheet(
+      "Catatan E-Rapor",
+      "Catatan Wali Kelas, Ekstrakurikuler & Status E-Rapor",
+      [
+        { key: "Periode", header: "Periode", width: 18, align: "center" },
+        { key: "NIS", header: "NIS", width: 14, align: "center", numFmt: "@" },
+        { key: "NamaSiswa", header: "Nama Siswa", minWidth: 24 },
+        { key: "Kelas", header: "Kelas", width: 12, align: "center" },
+        { key: "StatusRapor", header: "Status Rapor", width: 16, align: "center" },
+        { key: "Ekskul", header: "Ekstrakurikuler", minWidth: 22 },
+        { key: "Catatan", header: "Catatan Wali Kelas", minWidth: 32 },
+      ],
+      allReportNotes.map((rn) => {
+        const st = studentMap.get(rn.studentId);
+        return {
+          Periode: rn.periode,
+          NIS: st?.nis || "-",
+          NamaSiswa: st?.namaLengkap || "-",
+          Kelas: st?.kelas || "-",
+          StatusRapor: rn.statusRapor,
+          Ekskul: rn.ekskulNama || "-",
+          Catatan: rn.catatanWaliKelas || "-",
+        };
+      }),
+      { theme: "emerald" }
+    );
+
+    pushTableSheet(
+      "KKM Kurikulum",
+      "Konfigurasi KKM & Capaian Kompetensi Mata Pelajaran",
+      [
+        { key: "Mapel", header: "Mata Pelajaran", minWidth: 24 },
+        { key: "Tingkat", header: "Tingkat", width: 12, align: "center" },
+        { key: "KKM", header: "KKM", width: 10, align: "center" },
+        { key: "Capaian", header: "Capaian Kompetensi", minWidth: 36 },
+      ],
+      allCurriculum.map((c) => ({
+        Mapel: c.mapel,
+        Tingkat: c.tingkat,
+        KKM: c.kkm,
+        Capaian: c.capaianKompetensi || "-",
+      })),
+      { theme: "emerald" }
+    );
+
+    pushTableSheet(
+      "Riwayat Aktivitas",
+      "Log Audit Aktivitas Sistem SIMESA",
+      [
+        { key: "Waktu", header: "Waktu", width: 22, align: "center" },
+        { key: "User", header: "Pengguna", minWidth: 22 },
+        { key: "Role", header: "Peran", width: 16, align: "center" },
+        { key: "Aksi", header: "Aksi", width: 12, align: "center" },
+        { key: "Modul", header: "Modul", width: 18, align: "center" },
+        { key: "Deskripsi", header: "Deskripsi", minWidth: 36 },
+      ],
+      allAuditLogs.slice(0, 2000).map((log) => ({
+        Waktu: log.createdAt,
+        User: log.userName,
+        Role: log.userRole,
+        Aksi: log.action,
+        Modul: log.module,
+        Deskripsi: log.description,
+      }))
+    );
+
     // Generate styled workbook buffer
     const arrayBuf = await buildStyledWorkbookBuffer(sheets);
     const buf = Buffer.from(arrayBuf);
+
+    await logActivity({
+      userId: authCtx.session.user.id,
+      userName: authCtx.session.user.name || "Administrator",
+      userRole: authCtx.primaryRole.toLowerCase(),
+      action: "EXPORT",
+      module: "SISTEM",
+      targetId: "export_all",
+      targetName: `Backup Excel ${backupDate}`,
+      description: `Mengekspor cadangan penuh seluruh data operasional SIMESA (${sheets.length} lembar Excel)`,
+      details: { sheetCount: sheets.length, backupDate },
+      ipAddress: getRequestIp(authCtx.reqHeaders),
+    });
 
     return new NextResponse(buf, {
       status: 200,

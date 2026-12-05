@@ -4,6 +4,7 @@ import {
   classes,
   subjects,
   teachers,
+  spkCriteria,
   spkScores,
   attendance,
   academicYears,
@@ -22,6 +23,144 @@ import {
 import { SCHOOL_IDENTITY } from "@/lib/school-letterhead";
 
 export const DEFAULT_KKM = DEFAULT_KKM_FALLBACK;
+
+function findAcademicCriteriaId(
+  criteriaList: Array<{ id: string; tipe: string; namaKriteria: string }>
+): string | null {
+  const found = criteriaList.find(
+    (c) =>
+      c.tipe === "Manual" && c.namaKriteria.toLowerCase().includes("akademik")
+  );
+  return found?.id ?? null;
+}
+
+function extractValidScore(scoreRow: {
+  details?: string | null;
+  nilai?: number | null;
+}): { finalScore: number | null; komponen: Record<string, number> } {
+  if (scoreRow.details) {
+    try {
+      const det = JSON.parse(scoreRow.details);
+      if (det && typeof det === "object") {
+        const cleanKomponen: Record<string, number> = {};
+        const vals: number[] = [];
+        for (const [k, rawVal] of Object.entries(det as Record<string, unknown>)) {
+          if (rawVal === "" || rawVal === null || rawVal === undefined) continue;
+          const num = Number(rawVal);
+          if (Number.isFinite(num)) {
+            cleanKomponen[k] = num;
+            vals.push(num);
+          }
+        }
+        if (vals.length > 0) {
+          const sum = vals.reduce((a, b) => a + b, 0);
+          return {
+            finalScore: Number((sum / vals.length).toFixed(2)),
+            komponen: cleanKomponen,
+          };
+        }
+        return { finalScore: null, komponen: {} };
+      }
+    } catch {
+      // fallback ke kolom nilai numerik
+    }
+  }
+  if (
+    scoreRow.nilai !== null &&
+    scoreRow.nilai !== undefined &&
+    Number.isFinite(Number(scoreRow.nilai))
+  ) {
+    return { finalScore: Number(Number(scoreRow.nilai).toFixed(2)), komponen: {} };
+  }
+  return { finalScore: null, komponen: {} };
+}
+
+function buildAcademicScoreMap<
+  T extends {
+    criteriaId?: string | null;
+    mapel?: string | null;
+    details?: string | null;
+    nilai?: number | null;
+  }
+>(scoresRows: T[], academicCriteriaId: string | null): Map<string, T> {
+  const scoreByMapel = new Map<string, T>();
+  for (const sc of scoresRows) {
+    if (!sc.mapel || sc.mapel === "Umum") continue;
+    if (academicCriteriaId && sc.criteriaId !== academicCriteriaId) continue;
+
+    const key = sc.mapel.trim().toLowerCase();
+    const existing = scoreByMapel.get(key);
+    const isAcademicHeuristic =
+      Boolean(sc.details) &&
+      (sc.details!.includes("Tugas") ||
+        sc.details!.includes("UTS") ||
+        sc.details!.includes("UAS") ||
+        sc.details!.includes("Praktek"));
+
+    if (!existing || isAcademicHeuristic) {
+      scoreByMapel.set(key, sc);
+    }
+  }
+  return scoreByMapel;
+}
+
+const ATTENDANCE_DAY_PRIORITY: Record<string, number> = {
+  Alfa: 4,
+  Sakit: 3,
+  Izin: 2,
+  Hadir: 1,
+};
+
+/**
+ * Menghitung rekap kehadiran per HARI (tanggal unik) hanya dari presensi mapel
+ * (mengecualikan presensi gerbang "Umum" agar selaras dengan SPK, Rekap, dan Portal Siswa).
+ */
+function summarizeAttendanceDays(
+  attendanceRows: Array<{
+    tanggal?: string | null;
+    mapel?: string | null;
+    status?: string | null;
+  }>
+): {
+  sakit: number;
+  izin: number;
+  alfa: number;
+  hadir: number;
+  total: number;
+  persentase: number;
+} {
+  const statusByDate = new Map<string, string>();
+  let fallbackCounter = 0;
+
+  for (const att of attendanceRows) {
+    if (!att.mapel || att.mapel === "Umum" || !att.status) continue;
+    const dateKey = att.tanggal?.trim() || `__row_${fallbackCounter++}`;
+    const prev = statusByDate.get(dateKey);
+    const prevPrio = prev ? (ATTENDANCE_DAY_PRIORITY[prev] ?? 0) : 0;
+    const nextPrio = ATTENDANCE_DAY_PRIORITY[att.status] ?? 0;
+    if (!prev || nextPrio > prevPrio) {
+      statusByDate.set(dateKey, att.status);
+    }
+  }
+
+  let sakit = 0;
+  let izin = 0;
+  let alfa = 0;
+  let hadir = 0;
+
+  statusByDate.forEach((st) => {
+    if (st === "Sakit") sakit++;
+    else if (st === "Izin") izin++;
+    else if (st === "Alfa") alfa++;
+    else if (st === "Hadir") hadir++;
+  });
+
+  const total = sakit + izin + alfa + hadir;
+  const persentase =
+    total > 0 ? Number(((hadir / total) * 100).toFixed(1)) : 0;
+
+  return { sakit, izin, alfa, hadir, total, persentase };
+}
 
 export interface SubjectReportItem {
   mapel: string;
@@ -205,6 +344,7 @@ export async function getStudentReportCard(
     allClasses,
     allTeachers,
     allSubjects,
+    allCriteria,
     scoresRows,
     attendanceRows,
     curriculumRows,
@@ -213,6 +353,7 @@ export async function getStudentReportCard(
     db.select().from(classes).where(eq(classes.namaKelas, student.kelas)),
     db.select().from(teachers).all(),
     db.select().from(subjects).all(),
+    db.select().from(spkCriteria).all(),
     db
       .select()
       .from(spkScores)
@@ -278,24 +419,9 @@ export async function getStudentReportCard(
     }
   });
 
-  // Map scores by mapel name — prioritaskan nilai akademik (komponen Tugas/UTS/UAS/Praktek)
-  const scoreByMapel = new Map<string, typeof scoresRows[0]>();
-  scoresRows.forEach((sc) => {
-    if (sc.mapel && sc.mapel !== "Umum") {
-      const key = sc.mapel.trim().toLowerCase();
-      const existing = scoreByMapel.get(key);
-      const isAcademic =
-        sc.details &&
-        (sc.details.includes("Tugas") ||
-          sc.details.includes("UTS") ||
-          sc.details.includes("UAS") ||
-          sc.details.includes("Praktek"));
-
-      if (!existing || isAcademic) {
-        scoreByMapel.set(key, sc);
-      }
-    }
-  });
+  // Map scores by mapel name — hanya kriteria Nilai Akademik (selaras dengan SPK & Transkrip Siswa)
+  const academicCriteriaId = findAcademicCriteriaId(allCriteria);
+  const scoreByMapel = buildAcademicScoreMap(scoresRows, academicCriteriaId);
 
   // Susun daftar mapel unik
   const subjectItems: SubjectReportItem[] = [];
@@ -307,7 +433,7 @@ export async function getStudentReportCard(
       .map((k) => k.trim())
       .filter(Boolean);
 
-    if (assignedClasses.includes(student.kelas) || assignedClasses.length === 0) {
+    if (assignedClasses.includes(student.kelas)) {
       const lowerName = subj.namaMapel.trim().toLowerCase();
       if (!seenMapelNames.has(lowerName)) {
         seenMapelNames.add(lowerName);
@@ -316,29 +442,9 @@ export async function getStudentReportCard(
         const kkm = kkmByMapel.get(lowerName) ?? defaultKkm;
         const materiTemplate = capaianByMapel.get(lowerName);
 
-        let finalScore: number | null = null;
-        let komponenParsed: Record<string, number> = {};
-
-        if (scoreRow) {
-          if (scoreRow.details) {
-            try {
-              const det = JSON.parse(scoreRow.details);
-              if (det && typeof det === "object") {
-                const vals = Object.values(det).map(Number).filter(Number.isFinite);
-                if (vals.length > 0) {
-                  // Bagi rata (mean)
-                  const sum = vals.reduce((a, b) => a + b, 0);
-                  finalScore = Number((sum / vals.length).toFixed(2));
-                  komponenParsed = det as Record<string, number>;
-                }
-              }
-            } catch {
-              finalScore = scoreRow.nilai;
-            }
-          } else if (Number.isFinite(scoreRow.nilai)) {
-            finalScore = scoreRow.nilai;
-          }
-        }
+        const { finalScore, komponen: komponenParsed } = scoreRow
+          ? extractValidScore(scoreRow)
+          : { finalScore: null, komponen: {} };
 
         const evaluation = getPredikatAndDeskripsi(
           finalScore,
@@ -363,32 +469,13 @@ export async function getStudentReportCard(
     }
   }
 
-  // Tambahkan mapel lain jika siswa punya nilai di mapel itu namun belum terdaftar
-  for (const sc of scoresRows) {
-    if (!sc.mapel || sc.mapel === "Umum") continue;
-    const lowerName = sc.mapel.trim().toLowerCase();
-    if (!seenMapelNames.has(lowerName)) {
+  // Tambahkan mapel lain jika siswa punya nilai akademik di mapel itu namun belum terdaftar
+  for (const [lowerName, sc] of scoreByMapel.entries()) {
+    if (!seenMapelNames.has(lowerName) && sc.mapel) {
       seenMapelNames.add(lowerName);
       const kkm = kkmByMapel.get(lowerName) ?? defaultKkm;
       const materiTemplate = capaianByMapel.get(lowerName);
-      let finalScore: number | null = sc.nilai;
-      let komponenParsed: Record<string, number> = {};
-
-      if (sc.details) {
-        try {
-          const det = JSON.parse(sc.details);
-          if (det && typeof det === "object") {
-            const vals = Object.values(det).map(Number).filter(Number.isFinite);
-            if (vals.length > 0) {
-              const sum = vals.reduce((a, b) => a + b, 0);
-              finalScore = Number((sum / vals.length).toFixed(2));
-              komponenParsed = det as Record<string, number>;
-            }
-          }
-        } catch {
-          // ignore parse error
-        }
-      }
+      const { finalScore, komponen: komponenParsed } = extractValidScore(sc);
 
       const evaluation = getPredikatAndDeskripsi(
         finalScore,
@@ -435,22 +522,15 @@ export async function getStudentReportCard(
     else predikatUmum = "C (Cukup)";
   }
 
-  // Hitung presensi
-  let sakit = 0;
-  let izin = 0;
-  let alfa = 0;
-  let hadir = 0;
-
-  attendanceRows.forEach((att) => {
-    if (att.status === "Sakit") sakit++;
-    else if (att.status === "Izin") izin++;
-    else if (att.status === "Alfa") alfa++;
-    else if (att.status === "Hadir") hadir++;
-  });
-
-  const totalAbsen = sakit + izin + alfa + hadir;
-  const persentaseKehadiran =
-    totalAbsen > 0 ? Number(((hadir / totalAbsen) * 100).toFixed(1)) : 100;
+  // Hitung presensi per hari (mengecualikan presensi gerbang "Umum")
+  const {
+    sakit,
+    izin,
+    alfa,
+    hadir,
+    total: totalAbsen,
+    persentase: persentaseKehadiran,
+  } = summarizeAttendanceDays(attendanceRows);
 
   // Catatan Wali Kelas & Ekskul (jangan isi teks palsu bila memang belum diinput)
   const noteRow = reportNotesRows[0];
@@ -562,31 +642,35 @@ export async function getClassReportSummary(
       .split(",")
       .map((k) => k.trim())
       .filter(Boolean);
-    if (assigned.includes(kelas) || assigned.length === 0) {
+    if (assigned.includes(kelas)) {
       seenClassMapels.add(s.namaMapel.trim().toLowerCase());
     }
   });
   const totalMapel = seenClassMapels.size;
 
-  // 5. Ambil data notes, scores, attendance, dan target KKM untuk kelas ini
-  const [allNotes, allScores, allAttendance, curriculumRows] = await Promise.all([
-    db
-      .select()
-      .from(studentReportNotes)
-      .where(eq(studentReportNotes.periode, activePeriode))
-      .all(),
-    db
-      .select()
-      .from(spkScores)
-      .where(eq(spkScores.periode, activePeriode))
-      .all(),
-    db
-      .select()
-      .from(attendance)
-      .where(eq(attendance.periode, activePeriode))
-      .all(),
-    db.select().from(curriculumTargets).all(),
-  ]);
+  // 5. Ambil data notes, scores, attendance, kriteria SPK, dan target KKM untuk kelas ini
+  const [allNotes, allScores, allAttendance, curriculumRows, allCriteria] =
+    await Promise.all([
+      db
+        .select()
+        .from(studentReportNotes)
+        .where(eq(studentReportNotes.periode, activePeriode))
+        .all(),
+      db
+        .select()
+        .from(spkScores)
+        .where(eq(spkScores.periode, activePeriode))
+        .all(),
+      db
+        .select()
+        .from(attendance)
+        .where(eq(attendance.periode, activePeriode))
+        .all(),
+      db.select().from(curriculumTargets).all(),
+      db.select().from(spkCriteria).all(),
+    ]);
+
+  const academicCriteriaId = findAcademicCriteriaId(allCriteria);
 
   const defaultKkmRow = curriculumRows.find(
     (c) => c.mapel === DEFAULT_KKM_KEY
@@ -628,39 +712,17 @@ export async function getClassReportSummary(
     const note = noteByStudent.get(s.id);
     const studentAtt = attByStudent.get(s.id) || [];
 
-    // Kelompokkan nilai berdasarkan mapel unik untuk siswa ini (prioritas akademik)
+    // Kelompokkan nilai berdasarkan mapel unik untuk siswa ini (hanya kriteria akademik)
+    const academicScoreByMapel = buildAcademicScoreMap(
+      studentScores,
+      academicCriteriaId
+    );
     const mapelScoreMap = new Map<string, number>();
 
-    studentScores.forEach((sc) => {
-      if (!sc.mapel || sc.mapel === "Umum") return;
-      const lowerMapel = sc.mapel.trim().toLowerCase();
-
-      let finalVal: number | null = null;
-      if (sc.details) {
-        try {
-          const det = JSON.parse(sc.details);
-          const vals = Object.values(det).map(Number).filter(Number.isFinite);
-          if (vals.length > 0) {
-            finalVal = vals.reduce((a, b) => a + b, 0) / vals.length;
-          }
-        } catch {
-          finalVal = sc.nilai;
-        }
-      } else if (Number.isFinite(sc.nilai)) {
-        finalVal = sc.nilai;
-      }
-
-      if (finalVal !== null && Number.isFinite(finalVal)) {
-        const roundedVal = Number(finalVal.toFixed(2));
-        const isAcademic =
-          sc.details &&
-          (sc.details.includes("Tugas") ||
-            sc.details.includes("UTS") ||
-            sc.details.includes("UAS") ||
-            sc.details.includes("Praktek"));
-        if (!mapelScoreMap.has(lowerMapel) || isAcademic) {
-          mapelScoreMap.set(lowerMapel, roundedVal);
-        }
+    academicScoreByMapel.forEach((sc, lowerMapel) => {
+      const { finalScore } = extractValidScore(sc);
+      if (finalScore !== null && Number.isFinite(finalScore)) {
+        mapelScoreMap.set(lowerMapel, finalScore);
       }
     });
 
@@ -686,16 +748,7 @@ export async function getClassReportSummary(
       belowKkmCount
     );
 
-    let sakit = 0;
-    let izin = 0;
-    let alfa = 0;
-    let hadir = 0;
-    studentAtt.forEach((a) => {
-      if (a.status === "Sakit") sakit++;
-      else if (a.status === "Izin") izin++;
-      else if (a.status === "Alfa") alfa++;
-      else if (a.status === "Hadir") hadir++;
-    });
+    const { sakit, izin, alfa, hadir } = summarizeAttendanceDays(studentAtt);
 
     return {
       studentId: s.id,
@@ -768,7 +821,14 @@ export async function getMultiClassReportSummary(
     };
   }
 
-  const [activeStudents, allSubjects, allNotes, allScores, allAttendance] =
+  const [
+    activeStudents,
+    allSubjects,
+    allNotes,
+    allScores,
+    allAttendance,
+    allCriteria,
+  ] =
     await Promise.all([
       db
         .select()
@@ -796,7 +856,10 @@ export async function getMultiClassReportSummary(
         .from(attendance)
         .where(eq(attendance.periode, activePeriode))
         .all(),
+      db.select().from(spkCriteria).all(),
     ]);
+
+  const academicCriteriaId = findAcademicCriteriaId(allCriteria);
 
   // Hitung jumlah mapel unik per kelas
   const totalMapelByKelas = new Map<string, number>();
@@ -807,7 +870,7 @@ export async function getMultiClassReportSummary(
         .split(",")
         .map((k) => k.trim())
         .filter(Boolean);
-      if (assigned.includes(kelasName) || assigned.length === 0) {
+      if (assigned.includes(kelasName)) {
         seen.add(s.namaMapel.trim().toLowerCase());
       }
     });
@@ -845,37 +908,15 @@ export async function getMultiClassReportSummary(
     const studentAtt = attByStudent.get(s.id) || [];
     const totalMapel = totalMapelByKelas.get(s.kelas) ?? 0;
 
+    const academicScoreByMapel = buildAcademicScoreMap(
+      studentScores,
+      academicCriteriaId
+    );
     const mapelScoreMap = new Map<string, number>();
-    studentScores.forEach((sc) => {
-      if (!sc.mapel || sc.mapel === "Umum") return;
-      const lowerMapel = sc.mapel.trim().toLowerCase();
-
-      let finalVal: number | null = null;
-      if (sc.details) {
-        try {
-          const det = JSON.parse(sc.details);
-          const vals = Object.values(det).map(Number).filter(Number.isFinite);
-          if (vals.length > 0) {
-            finalVal = vals.reduce((a, b) => a + b, 0) / vals.length;
-          }
-        } catch {
-          finalVal = sc.nilai;
-        }
-      } else if (Number.isFinite(sc.nilai)) {
-        finalVal = sc.nilai;
-      }
-
-      if (finalVal !== null && Number.isFinite(finalVal)) {
-        const roundedVal = Number(finalVal.toFixed(2));
-        const isAcademic =
-          sc.details &&
-          (sc.details.includes("Tugas") ||
-            sc.details.includes("UTS") ||
-            sc.details.includes("UAS") ||
-            sc.details.includes("Praktek"));
-        if (!mapelScoreMap.has(lowerMapel) || isAcademic) {
-          mapelScoreMap.set(lowerMapel, roundedVal);
-        }
+    academicScoreByMapel.forEach((sc, lowerMapel) => {
+      const { finalScore } = extractValidScore(sc);
+      if (finalScore !== null && Number.isFinite(finalScore)) {
+        mapelScoreMap.set(lowerMapel, finalScore);
       }
     });
 
@@ -901,16 +942,7 @@ export async function getMultiClassReportSummary(
       belowKkmCount
     );
 
-    let sakit = 0;
-    let izin = 0;
-    let alfa = 0;
-    let hadir = 0;
-    studentAtt.forEach((a) => {
-      if (a.status === "Sakit") sakit++;
-      else if (a.status === "Izin") izin++;
-      else if (a.status === "Alfa") alfa++;
-      else if (a.status === "Hadir") hadir++;
-    });
+    const { sakit, izin, alfa, hadir } = summarizeAttendanceDays(studentAtt);
 
     return {
       studentId: s.id,
@@ -1005,6 +1037,7 @@ export async function getBulkStudentReportCards(params: {
     allScores,
     allAttendance,
     allReportNotes,
+    allCriteria,
   ] = await Promise.all([
     db.select().from(classes).where(inArray(classes.namaKelas, kelasList)).all(),
     db.select().from(teachers).all(),
@@ -1039,7 +1072,10 @@ export async function getBulkStudentReportCards(params: {
         )
       )
       .all(),
+    db.select().from(spkCriteria).all(),
   ]);
+
+  const academicCriteriaId = findAcademicCriteriaId(allCriteria);
 
   const classByName = new Map(allClasses.map((c) => [c.namaKelas, c]));
   const teacherById = new Map(allTeachers.map((t) => [t.id, t.namaLengkap]));
@@ -1093,22 +1129,7 @@ export async function getBulkStudentReportCards(params: {
     const attendanceRows = attByStudent.get(student.id) || [];
     const noteRow = noteByStudent.get(student.id);
 
-    const scoreByMapel = new Map<string, (typeof scoresRows)[0]>();
-    scoresRows.forEach((sc) => {
-      if (sc.mapel && sc.mapel !== "Umum") {
-        const key = sc.mapel.trim().toLowerCase();
-        const existing = scoreByMapel.get(key);
-        const isAcademic =
-          sc.details &&
-          (sc.details.includes("Tugas") ||
-            sc.details.includes("UTS") ||
-            sc.details.includes("UAS") ||
-            sc.details.includes("Praktek"));
-        if (!existing || isAcademic) {
-          scoreByMapel.set(key, sc);
-        }
-      }
-    });
+    const scoreByMapel = buildAcademicScoreMap(scoresRows, academicCriteriaId);
 
     const subjectItems: SubjectReportItem[] = [];
     const seenMapelNames = new Set<string>();
@@ -1119,7 +1140,7 @@ export async function getBulkStudentReportCards(params: {
         .map((k) => k.trim())
         .filter(Boolean);
 
-      if (assignedClasses.includes(student.kelas) || assignedClasses.length === 0) {
+      if (assignedClasses.includes(student.kelas)) {
         const lowerName = subj.namaMapel.trim().toLowerCase();
         if (!seenMapelNames.has(lowerName)) {
           seenMapelNames.add(lowerName);
@@ -1128,30 +1149,9 @@ export async function getBulkStudentReportCards(params: {
           const kkm = kkmByMapel.get(lowerName) ?? defaultKkm;
           const materiTemplate = capaianByMapel.get(lowerName);
 
-          let finalScore: number | null = null;
-          let komponenParsed: Record<string, number> = {};
-
-          if (scoreRow) {
-            if (scoreRow.details) {
-              try {
-                const det = JSON.parse(scoreRow.details);
-                if (det && typeof det === "object") {
-                  const vals = Object.values(det)
-                    .map(Number)
-                    .filter(Number.isFinite);
-                  if (vals.length > 0) {
-                    const sum = vals.reduce((a, b) => a + b, 0);
-                    finalScore = Number((sum / vals.length).toFixed(2));
-                    komponenParsed = det as Record<string, number>;
-                  }
-                }
-              } catch {
-                finalScore = scoreRow.nilai;
-              }
-            } else if (Number.isFinite(scoreRow.nilai)) {
-              finalScore = scoreRow.nilai;
-            }
-          }
+          const { finalScore, komponen: komponenParsed } = scoreRow
+            ? extractValidScore(scoreRow)
+            : { finalScore: null, komponen: {} };
 
           const evaluation = getPredikatAndDeskripsi(
             finalScore,
@@ -1176,33 +1176,12 @@ export async function getBulkStudentReportCards(params: {
       }
     }
 
-    for (const sc of scoresRows) {
-      if (!sc.mapel || sc.mapel === "Umum") continue;
-      const lowerName = sc.mapel.trim().toLowerCase();
-      if (!seenMapelNames.has(lowerName)) {
+    for (const [lowerName, sc] of scoreByMapel.entries()) {
+      if (!seenMapelNames.has(lowerName) && sc.mapel) {
         seenMapelNames.add(lowerName);
         const kkm = kkmByMapel.get(lowerName) ?? defaultKkm;
         const materiTemplate = capaianByMapel.get(lowerName);
-        let finalScore: number | null = sc.nilai;
-        let komponenParsed: Record<string, number> = {};
-
-        if (sc.details) {
-          try {
-            const det = JSON.parse(sc.details);
-            if (det && typeof det === "object") {
-              const vals = Object.values(det)
-                .map(Number)
-                .filter(Number.isFinite);
-              if (vals.length > 0) {
-                const sum = vals.reduce((a, b) => a + b, 0);
-                finalScore = Number((sum / vals.length).toFixed(2));
-                komponenParsed = det as Record<string, number>;
-              }
-            }
-          } catch {
-            // ignore parse error
-          }
-        }
+        const { finalScore, komponen: komponenParsed } = extractValidScore(sc);
 
         const evaluation = getPredikatAndDeskripsi(
           finalScore,
@@ -1248,20 +1227,14 @@ export async function getBulkStudentReportCards(params: {
       else predikatUmum = "C (Cukup)";
     }
 
-    let sakit = 0;
-    let izin = 0;
-    let alfa = 0;
-    let hadir = 0;
-    attendanceRows.forEach((att) => {
-      if (att.status === "Sakit") sakit++;
-      else if (att.status === "Izin") izin++;
-      else if (att.status === "Alfa") alfa++;
-      else if (att.status === "Hadir") hadir++;
-    });
-
-    const totalAbsen = sakit + izin + alfa + hadir;
-    const persentaseKehadiran =
-      totalAbsen > 0 ? Number(((hadir / totalAbsen) * 100).toFixed(1)) : 100;
+    const {
+      sakit,
+      izin,
+      alfa,
+      hadir,
+      total: totalAbsen,
+      persentase: persentaseKehadiran,
+    } = summarizeAttendanceDays(attendanceRows);
 
     return {
       student: {

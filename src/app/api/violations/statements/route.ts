@@ -9,7 +9,11 @@ import {
 import { eq, desc } from "drizzle-orm";
 import { ensureKesiswaanLettersTables } from "@/lib/letters-db";
 import { logActivity } from "@/lib/audit-server";
-import { getRequestAuth } from "@/lib/rbac-server";
+import {
+  checkKesiswaanScope,
+  getRequestAuth,
+  getRequestIp,
+} from "@/lib/rbac-server";
 import { getLocalIsoDate } from "@/lib/counseling";
 import { resolveDocumentCreatorRole } from "@/lib/document-signer";
 import {
@@ -155,6 +159,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const scopeCheck = await checkKesiswaanScope(authCtx, targetStudent.kelas, {
+      requireHeavySanctionAuthority: jenisPernyataan === "DO",
+    });
+    if (!scopeCheck.allowed) {
+      return NextResponse.json({ error: scopeCheck.error }, { status: 403 });
+    }
+
     const [classRow, activeYearRows] = await Promise.all([
       db
         .select({ waliKelas: classes.waliKelas })
@@ -262,6 +273,7 @@ export async function DELETE(req: NextRequest) {
         studentId: studentStatementLetters.studentId,
         jenisPernyataan: studentStatementLetters.jenisPernyataan,
         namaSiswa: students.namaLengkap,
+        kelasSiswa: students.kelas,
       })
       .from(studentStatementLetters)
       .leftJoin(students, eq(studentStatementLetters.studentId, students.id))
@@ -270,6 +282,13 @@ export async function DELETE(req: NextRequest) {
 
     if (!existing) {
       return NextResponse.json({ error: "Arsip surat pernyataan tidak ditemukan" }, { status: 404 });
+    }
+
+    const scopeCheck = await checkKesiswaanScope(authCtx, existing.kelasSiswa, {
+      requireHeavySanctionAuthority: existing.jenisPernyataan === "DO",
+    });
+    if (!scopeCheck.allowed) {
+      return NextResponse.json({ error: scopeCheck.error }, { status: 403 });
     }
 
     await db

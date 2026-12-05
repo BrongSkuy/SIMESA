@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { parseJsonBody, studentCreateSchema } from "@/lib/api-validation";
 import { db } from "@/db";
 import { students } from "@/db/schema";
-import { eq, like, or } from "drizzle-orm";
+import { and, eq, like, or } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { getRequestAuth } from "@/lib/rbac-server";
 
@@ -28,22 +28,30 @@ export async function GET(request: NextRequest) {
   const search = searchParams.get("search") || "";
   const kelas = searchParams.get("kelas") || "";
 
-  let query = db.select().from(students);
+  const conditions = [];
 
   if (search) {
-    query = query.where(
+    conditions.push(
       or(
         like(students.namaLengkap, `%${search}%`),
         like(students.nis, `%${search}%`)
       )
-    ) as typeof query;
+    );
   }
 
   if (kelas && kelas !== "all") {
-    query = query.where(eq(students.kelas, kelas)) as typeof query;
+    conditions.push(eq(students.kelas, kelas));
   }
 
-  const result = await query.all();
+  const result =
+    conditions.length > 0
+      ? await db
+          .select()
+          .from(students)
+          .where(conditions.length === 1 ? conditions[0] : and(...conditions))
+          .all()
+      : await db.select().from(students).all();
+
   return NextResponse.json(result);
 }
 

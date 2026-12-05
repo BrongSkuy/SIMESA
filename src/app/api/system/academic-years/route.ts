@@ -91,19 +91,21 @@ export async function POST(request: NextRequest) {
     const hasAnyActive = allYears.some((y) => y.isActive);
     const shouldBeActive = Boolean(isActive) || !hasAnyActive;
 
-    // If setting active, first set all others to false
-    if (shouldBeActive) {
-      await db.update(academicYears).set({ isActive: false }).run();
-    }
+    const inserted = await db.transaction(async (tx) => {
+      if (shouldBeActive) {
+        await tx.update(academicYears).set({ isActive: false }).run();
+      }
 
-    const [inserted] = await db
-      .insert(academicYears)
-      .values({
-        tahunAjaran: tahunAjaran.trim(),
-        semester,
-        isActive: shouldBeActive,
-      })
-      .returning();
+      const [row] = await tx
+        .insert(academicYears)
+        .values({
+          tahunAjaran: tahunAjaran.trim(),
+          semester,
+          isActive: shouldBeActive,
+        })
+        .returning();
+      return row;
+    });
 
     return NextResponse.json(inserted);
   } catch (error: unknown) {
@@ -171,21 +173,82 @@ export async function PUT(request: NextRequest) {
       }
     }
 
-    // If making this one active, set all others to inactive
-    if (isActive) {
-      await db.update(academicYears).set({ isActive: false }).run();
-    }
+    const oldPeriode = `${current.tahunAjaran}-${current.semester}`;
+    const nextPeriode = `${nextTahunAjaran}-${nextSemester}`;
 
     const updatePayload: Record<string, unknown> = {};
     if (tahunAjaran !== undefined) updatePayload.tahunAjaran = nextTahunAjaran;
     if (semester !== undefined) updatePayload.semester = nextSemester;
     if (isActive !== undefined) updatePayload.isActive = Boolean(isActive);
 
-    const [updated] = await db
-      .update(academicYears)
-      .set(updatePayload)
-      .where(eq(academicYears.id, id))
-      .returning();
+    const updated = await db.transaction(async (tx) => {
+      if (isActive) {
+        await tx.update(academicYears).set({ isActive: false }).run();
+      }
+
+      const [row] = await tx
+        .update(academicYears)
+        .set(updatePayload)
+        .where(eq(academicYears.id, id))
+        .returning();
+
+      // Cascade perubahan tag periode ke seluruh tabel operasional bila tahunAjaran/semester berubah
+      if (oldPeriode !== nextPeriode) {
+        const {
+          attendance,
+          spkScores,
+          spkGradingCategories,
+          spkResults,
+          spkPublishStatus,
+          leaderboardArchives,
+          studentViolations,
+          studentReportNotes,
+        } = await import("@/db/schema");
+
+        await tx
+          .update(attendance)
+          .set({ periode: nextPeriode })
+          .where(eq(attendance.periode, oldPeriode))
+          .run();
+        await tx
+          .update(spkScores)
+          .set({ periode: nextPeriode })
+          .where(eq(spkScores.periode, oldPeriode))
+          .run();
+        await tx
+          .update(spkGradingCategories)
+          .set({ periode: nextPeriode })
+          .where(eq(spkGradingCategories.periode, oldPeriode))
+          .run();
+        await tx
+          .update(spkResults)
+          .set({ periode: nextPeriode })
+          .where(eq(spkResults.periode, oldPeriode))
+          .run();
+        await tx
+          .update(spkPublishStatus)
+          .set({ periode: nextPeriode })
+          .where(eq(spkPublishStatus.periode, oldPeriode))
+          .run();
+        await tx
+          .update(leaderboardArchives)
+          .set({ periode: nextPeriode })
+          .where(eq(leaderboardArchives.periode, oldPeriode))
+          .run();
+        await tx
+          .update(studentViolations)
+          .set({ periode: nextPeriode })
+          .where(eq(studentViolations.periode, oldPeriode))
+          .run();
+        await tx
+          .update(studentReportNotes)
+          .set({ periode: nextPeriode })
+          .where(eq(studentReportNotes.periode, oldPeriode))
+          .run();
+      }
+
+      return row;
+    });
 
     // Catat ke riwayat aktivitas (audit trail)
     if (updated) {

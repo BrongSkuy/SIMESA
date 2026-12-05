@@ -5,11 +5,12 @@ import {
   classes,
   students,
   subjects,
+  teachers,
   spkGradingCategories,
   spkResults,
 } from "@/db/schema";
 import { userRoles } from "@/db/auth-schema";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { parseRoleMetadata } from "@/lib/rbac";
 import { getRequestAuth } from "@/lib/rbac-server";
 
@@ -122,6 +123,61 @@ export async function PUT(
         }
       }
 
+      // Sinkronkan peran WALI_KELAS di user_roles bila waliKelas berubah
+      const oldWali = (oldClass.waliKelas || "").trim();
+      const nextWali = (body.waliKelas || "").trim();
+      if (oldWali.toLowerCase() !== nextWali.toLowerCase()) {
+        const waliRows = await tx
+          .select()
+          .from(userRoles)
+          .where(eq(userRoles.role, "WALI_KELAS"))
+          .all();
+
+        // Hapus penugasan WALI_KELAS lama untuk kelas ini
+        for (const wr of waliRows) {
+          const meta = parseRoleMetadata(wr.metadata);
+          if (
+            meta.kelas &&
+            (meta.kelas === oldClass.namaKelas || meta.kelas === namaKelas)
+          ) {
+            await tx.delete(userRoles).where(eq(userRoles.id, wr.id)).run();
+          }
+        }
+
+        // Tetapkan peran WALI_KELAS ke guru wali baru bila ada di tabel teachers
+        if (nextWali) {
+          const allTeachers = await tx.select().from(teachers).all();
+          const matchedTeacher = allTeachers.find(
+            (t) => t.namaLengkap.trim().toLowerCase() === nextWali.toLowerCase()
+          );
+          if (matchedTeacher?.userId) {
+            const existingForUser = await tx
+              .select()
+              .from(userRoles)
+              .where(
+                and(
+                  eq(userRoles.userId, matchedTeacher.userId),
+                  eq(userRoles.role, "WALI_KELAS")
+                )
+              )
+              .all();
+            if (existingForUser.length > 0) {
+              await tx
+                .update(userRoles)
+                .set({ metadata: JSON.stringify({ kelas: namaKelas }) })
+                .where(eq(userRoles.id, existingForUser[0].id))
+                .run();
+            } else {
+              await tx.insert(userRoles).values({
+                userId: matchedTeacher.userId,
+                role: "WALI_KELAS",
+                metadata: JSON.stringify({ kelas: namaKelas }),
+              });
+            }
+          }
+        }
+      }
+
       return updatedRow;
     });
 
@@ -190,10 +246,51 @@ export async function DELETE(
       );
     }
 
-    const [deleted] = await db
-      .delete(classes)
-      .where(eq(classes.id, id))
-      .returning();
+    const deleted = await db.transaction(async (tx) => {
+      // Bersihkan referensi kelas dari subjects.kelasDiampu
+      const allSubjects = await tx.select().from(subjects).all();
+      for (const subj of allSubjects) {
+        if (!subj.kelasDiampu) continue;
+        const parts = subj.kelasDiampu
+          .split(",")
+          .map((k) => k.trim())
+          .filter(Boolean);
+        if (parts.includes(classToDelete.namaKelas)) {
+          const nextParts = parts.filter((k) => k !== classToDelete.namaKelas);
+          await tx
+            .update(subjects)
+            .set({ kelasDiampu: nextParts.length > 0 ? nextParts.join(", ") : null })
+            .where(eq(subjects.id, subj.id))
+            .run();
+        }
+      }
+
+      // Bersihkan peran WALI_KELAS pada user_roles untuk kelas yang dihapus
+      const waliRoleRows = await tx
+        .select()
+        .from(userRoles)
+        .where(eq(userRoles.role, "WALI_KELAS"))
+        .all();
+      for (const wr of waliRoleRows) {
+        const meta = parseRoleMetadata(wr.metadata);
+        if (meta.kelas === classToDelete.namaKelas) {
+          await tx.delete(userRoles).where(eq(userRoles.id, wr.id)).run();
+        }
+      }
+
+      await tx
+        .delete(spkGradingCategories)
+        .where(eq(spkGradingCategories.kelas, classToDelete.namaKelas));
+      await tx
+        .delete(spkResults)
+        .where(eq(spkResults.kelas, classToDelete.namaKelas));
+
+      const [row] = await tx
+        .delete(classes)
+        .where(eq(classes.id, id))
+        .returning();
+      return row;
+    });
 
     if (!deleted) {
       return NextResponse.json(

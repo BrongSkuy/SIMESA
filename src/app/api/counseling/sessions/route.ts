@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
       statusKasus,
       kelas,
       studentId,
-      canViewConfidential: authCtx.access.canViewCounseling,
+      canViewConfidential: authCtx.access.canViewConfidentialCounseling,
     });
 
     return NextResponse.json(sessions);
@@ -176,7 +176,7 @@ export async function POST(req: NextRequest) {
         kategori,
         jenisLayanan,
         statusKasus,
-        adaDispensasi: Boolean(createDispensation),
+        adaDispensasi: Boolean(result.dispensation),
       },
       ipAddress,
     });

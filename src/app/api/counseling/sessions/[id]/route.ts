@@ -35,6 +35,16 @@ export async function GET(
       return NextResponse.json({ error: "Data sesi konseling tidak ditemukan" }, { status: 404 });
     }
 
+    if (
+      sessionData.tingkatKerahasiaan === "Rahasia" &&
+      !authCtx.access.canViewConfidentialCounseling
+    ) {
+      return NextResponse.json(
+        { error: "Akses ditolak: Sesi konseling ini bersifat Rahasia." },
+        { status: 403 }
+      );
+    }
+
     return NextResponse.json(sessionData);
   } catch (error) {
     console.error("Error fetching counseling session:", error);

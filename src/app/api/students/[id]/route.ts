@@ -1,10 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { parseJsonBody, studentUpdateSchema } from "@/lib/api-validation";
 import { db } from "@/db";
-import { students } from "@/db/schema";
+import {
+  students,
+  attendance,
+  spkScores,
+  spkResults,
+  studentViolations,
+  warningLetters,
+  studentStatementLetters,
+  counselingSessions,
+  studentMonitoringLogs,
+  dispensationLetters,
+  homeVisitLetters,
+  studentReportNotes,
+} from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getRequestAuth } from "@/lib/rbac-server";
 import { logActivity } from "@/lib/audit-server";
+import { syncPublishedSpkSnapshotIfActive } from "@/lib/spk";
 
 // PUT /api/students/[id] — update student
 export async function PUT(
@@ -51,42 +65,67 @@ export async function PUT(
       updatePayload.nis = body.nis;
     }
 
-    const [updated] = await db
-      .update(students)
-      .set(updatePayload)
+    const [oldStudent] = await db
+      .select()
+      .from(students)
       .where(eq(students.id, id))
-      .returning();
+      .limit(1);
 
-    if (!updated) {
+    if (!oldStudent) {
       return NextResponse.json({ error: "Siswa tidak ditemukan" }, { status: 404 });
     }
 
-    // Sync auth user table: name, username (NIS), email, image (foto), and banned status
-    if (updated.userId) {
-      const { user, session: sessionTable } = await import("@/db/auth-schema");
-      const isNonaktif = updated.status === "nonaktif";
-      const userUpdate: Record<string, unknown> = {
-        name: updated.namaLengkap,
-        username: updated.nis,
-        displayUsername: updated.nis,
-        email: `${updated.nis}@siswa.sekolah.id`,
-        banned: isNonaktif,
-      };
-      if (updated.foto !== undefined) {
-        userUpdate.image = updated.foto;
-      }
-      await db
-        .update(user)
-        .set(userUpdate)
-        .where(eq(user.id, updated.userId))
-        .run();
+    const updated = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(students)
+        .set(updatePayload)
+        .where(eq(students.id, id))
+        .returning();
 
-      if (isNonaktif) {
-        await db
-          .delete(sessionTable)
-          .where(eq(sessionTable.userId, updated.userId))
-          .run();
+      // Sync kelas baru ke spkResults bila siswa pindah kelas
+      if (oldStudent.kelas !== row.kelas) {
+        await tx
+          .update(spkResults)
+          .set({ kelas: row.kelas })
+          .where(eq(spkResults.studentId, id));
       }
+
+      // Sync auth user table: name, username (NIS), email, image (foto), and banned status
+      if (row.userId) {
+        const { user, session: sessionTable } = await import("@/db/auth-schema");
+        const isNonaktif = row.status === "nonaktif";
+        const userUpdate: Record<string, unknown> = {
+          name: row.namaLengkap,
+          username: row.nis,
+          displayUsername: row.nis,
+          email: `${row.nis}@siswa.sekolah.id`,
+          banned: isNonaktif,
+        };
+        if (row.foto !== undefined) {
+          userUpdate.image = row.foto;
+        }
+        await tx
+          .update(user)
+          .set(userUpdate)
+          .where(eq(user.id, row.userId))
+          .run();
+
+        if (isNonaktif) {
+          await tx
+            .delete(sessionTable)
+            .where(eq(sessionTable.userId, row.userId))
+            .run();
+        }
+      }
+
+      return row;
+    });
+
+    if (
+      oldStudent.status !== updated.status ||
+      oldStudent.kelas !== updated.kelas
+    ) {
+      await syncPublishedSpkSnapshotIfActive().catch(() => {});
     }
 
     // Catat ke riwayat aktivitas (audit trail)
@@ -140,17 +179,44 @@ export async function DELETE(
       }
       const student = studentList[0];
 
-      // Cleanup related data
-      const { attendance, spkScores, spkResults } = await import("@/db/schema");
+      // Cleanup all related module records so no orphan rows remain
       await tx.delete(spkResults).where(eq(spkResults.studentId, id));
       await tx.delete(spkScores).where(eq(spkScores.studentId, id));
       await tx.delete(attendance).where(eq(attendance.studentId, id));
+      await tx.delete(warningLetters).where(eq(warningLetters.studentId, id));
+      await tx
+        .delete(studentStatementLetters)
+        .where(eq(studentStatementLetters.studentId, id));
+      await tx
+        .delete(studentViolations)
+        .where(eq(studentViolations.studentId, id));
+      await tx
+        .delete(dispensationLetters)
+        .where(eq(dispensationLetters.studentId, id));
+      await tx
+        .delete(homeVisitLetters)
+        .where(eq(homeVisitLetters.studentId, id));
+      await tx
+        .delete(studentMonitoringLogs)
+        .where(eq(studentMonitoringLogs.studentId, id));
+      await tx
+        .delete(counselingSessions)
+        .where(eq(counselingSessions.studentId, id));
+      await tx
+        .delete(studentReportNotes)
+        .where(eq(studentReportNotes.studentId, id));
 
       // Delete auth user if it exists
       if (student.userId) {
-        const { user, session: sessionTable } = await import("@/db/auth-schema");
-        // Also revoke sessions just in case
-        await tx.delete(sessionTable).where(eq(sessionTable.userId, student.userId));
+        const { user, session: sessionTable, userRoles } = await import(
+          "@/db/auth-schema"
+        );
+        await tx
+          .delete(userRoles)
+          .where(eq(userRoles.userId, student.userId));
+        await tx
+          .delete(sessionTable)
+          .where(eq(sessionTable.userId, student.userId));
         await tx.delete(user).where(eq(user.id, student.userId));
       }
 
@@ -162,6 +228,8 @@ export async function DELETE(
 
       return deleted;
     });
+
+    await syncPublishedSpkSnapshotIfActive().catch(() => {});
 
     // Catat ke riwayat aktivitas (audit trail)
     if (result) {

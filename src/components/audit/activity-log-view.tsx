@@ -624,7 +624,11 @@ export function ActivityLogView() {
                 <SelectItem value="kepala_sekolah">Kepala Sekolah</SelectItem>
                 <SelectItem value="guru">Guru Mapel</SelectItem>
                 <SelectItem value="wali_kelas">Wali Kelas</SelectItem>
+                <SelectItem value="guru_piket">Guru Piket</SelectItem>
                 <SelectItem value="guru_bk">Guru BK</SelectItem>
+                <SelectItem value="pembina_ekskul">Pembina Ekskul</SelectItem>
+                <SelectItem value="staf_perpus">Staf Perpustakaan</SelectItem>
+                <SelectItem value="staf_sarpras">Staf Sarpras</SelectItem>
                 <SelectItem value="siswa">Siswa</SelectItem>
               </SelectContent>
             </Select>

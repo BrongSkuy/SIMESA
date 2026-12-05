@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { parseJsonBody, classCreateSchema } from "@/lib/api-validation";
 import { db } from "@/db";
-import { classes, students } from "@/db/schema";
-import { eq, sql } from "drizzle-orm";
+import { classes, students, teachers } from "@/db/schema";
+import { userRoles } from "@/db/auth-schema";
+import { and, eq, sql } from "drizzle-orm";
+import { parseRoleMetadata } from "@/lib/rbac";
 import { getRequestAuth } from "@/lib/rbac-server";
 
 // GET /api/classes — list all classes
@@ -54,14 +56,54 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const [newClass] = await db
-      .insert(classes)
-      .values({
-        namaKelas,
-        tingkat,
-        waliKelas: waliKelas || null,
-      })
-      .returning();
+    const newClass = await db.transaction(async (tx) => {
+      const [created] = await tx
+        .insert(classes)
+        .values({
+          namaKelas,
+          tingkat,
+          waliKelas: waliKelas || null,
+        })
+        .returning();
+
+      // Sinkronkan peran WALI_KELAS di user_roles bila guru wali ditemukan
+      if (waliKelas && waliKelas.trim()) {
+        const allTeachers = await tx.select().from(teachers).all();
+        const matchedTeacher = allTeachers.find(
+          (t) =>
+            t.namaLengkap.trim().toLowerCase() ===
+            waliKelas.trim().toLowerCase()
+        );
+        if (matchedTeacher?.userId) {
+          const existingWali = await tx
+            .select()
+            .from(userRoles)
+            .where(
+              and(
+                eq(userRoles.userId, matchedTeacher.userId),
+                eq(userRoles.role, "WALI_KELAS")
+              )
+            )
+            .all();
+          const metaStr = JSON.stringify({ kelas: namaKelas });
+          if (existingWali.length > 0) {
+            const oldMeta = parseRoleMetadata(existingWali[0].metadata);
+            await tx
+              .update(userRoles)
+              .set({ metadata: JSON.stringify({ ...oldMeta, kelas: namaKelas }) })
+              .where(eq(userRoles.id, existingWali[0].id));
+          } else {
+            await tx.insert(userRoles).values({
+              userId: matchedTeacher.userId,
+              role: "WALI_KELAS",
+              metadata: metaStr,
+            });
+          }
+        }
+      }
+
+      return created;
+    });
 
     return NextResponse.json(newClass, { status: 201 });
   } catch (error: unknown) {

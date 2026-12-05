@@ -12,6 +12,7 @@ import {
   validateSanctionThresholds,
 } from "@/lib/violations";
 import { getSanctionThresholds } from "@/lib/violations-server";
+import { syncPublishedSpkSnapshotIfActive } from "@/lib/spk";
 import {
   parseJsonBody,
   violationThresholdsPostSchema,
@@ -98,6 +99,8 @@ export async function POST(req: NextRequest) {
         isActive: false,
       });
     }
+
+    await syncPublishedSpkSnapshotIfActive();
 
     const ipAddress =
       reqHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ||

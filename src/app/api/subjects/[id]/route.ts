@@ -6,6 +6,7 @@ import {
   attendance,
   spkScores,
   spkGradingCategories,
+  curriculumTargets,
 } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getRequestAuth } from "@/lib/rbac-server";
@@ -81,6 +82,12 @@ export async function PUT(
           .update(spkGradingCategories)
           .set({ mapel: namaMapel })
           .where(eq(spkGradingCategories.mapel, oldSubject.namaMapel))
+          .run();
+
+        await tx
+          .update(curriculumTargets)
+          .set({ mapel: namaMapel })
+          .where(eq(curriculumTargets.mapel, oldSubject.namaMapel))
           .run();
       }
 
@@ -162,10 +169,19 @@ export async function DELETE(
       );
     }
 
-    const [deleted] = await db
-      .delete(subjects)
-      .where(eq(subjects.id, id))
-      .returning();
+    const deleted = await db.transaction(async (tx) => {
+      await tx
+        .delete(spkGradingCategories)
+        .where(eq(spkGradingCategories.mapel, targetSubject.namaMapel));
+      await tx
+        .delete(curriculumTargets)
+        .where(eq(curriculumTargets.mapel, targetSubject.namaMapel));
+      const [row] = await tx
+        .delete(subjects)
+        .where(eq(subjects.id, id))
+        .returning();
+      return row;
+    });
 
     if (!deleted) {
       return NextResponse.json(

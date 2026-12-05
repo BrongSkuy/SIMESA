@@ -85,6 +85,7 @@ export async function POST(request: NextRequest) {
                const { user } = await import("@/db/auth-schema");
                await tx.update(user).set({
                  name: row.namaLengkap,
+                 banned: false,
                }).where(eq(user.id, existing.userId));
              }
            });

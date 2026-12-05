@@ -42,7 +42,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ isPublished: false, error: "Leaderboard belum dipublikasikan oleh pihak sekolah.", activePeriode });
     }
 
-    // For students, restrict strictly to their own class and omit sensitive fields (nis, detailRaw)
+    // For students, allow viewing published school-wide ("umum") or their own class
+    // while omitting sensitive fields (nis, detailRaw)
     if (isStudentOnly) {
       const [ownStudent] = await db
         .select({ id: students.id, kelas: students.kelas })
@@ -54,7 +55,7 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ isPublished: true, data: [], activePeriode });
       }
 
-      const ownClassRows = await db
+      const publishedRows = await db
         .select({
           studentId: spkResults.studentId,
           namaLengkap: students.namaLengkap,
@@ -67,13 +68,22 @@ export async function GET(request: NextRequest) {
         .where(eq(spkResults.periode, activePeriode))
         .all();
 
-      const filtered = ownClassRows
-        .filter((r) => r.kelas.toLowerCase() === ownStudent.kelas.toLowerCase())
+      const targetKelas = kelas.trim().toLowerCase();
+      const isSchoolWide = targetKelas === "umum" || targetKelas === "all";
+
+      const scopedRows = isSchoolWide
+        ? publishedRows
+        : publishedRows.filter(
+            (r) => r.kelas.toLowerCase() === ownStudent.kelas.toLowerCase()
+          );
+
+      const filtered = scopedRows
         .sort((a, b) => b.rawScore - a.rawScore || a.namaLengkap.localeCompare(b.namaLengkap))
         .map((r, idx) => ({
           studentId: r.studentId,
           namaLengkap: r.namaLengkap,
           kelas: r.kelas,
+          rawScore: r.rawScore,
           persentase: r.persentase,
           rank: idx + 1,
         }));

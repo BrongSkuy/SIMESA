@@ -1,6 +1,7 @@
 import { db } from "@/db";
 import { classes, subjects, teachers, type Teacher } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
+import { getHomeroomClassesForUser } from "@/lib/rbac-server";
 
 export type TeacherSubjectAuthResult =
   | { ok: true; teacher: Teacher }
@@ -136,7 +137,13 @@ export async function verifyTeacherClassAccess(
     .from(classes)
     .where(eq(classes.namaKelas, trimmedKelas));
 
-  const isWaliKelas = kelasRecord?.waliKelas === teacher.namaLengkap;
+  const homerooms = await getHomeroomClassesForUser(userId);
+  const isWaliKelas =
+    kelasRecord?.waliKelas?.trim().toLowerCase() ===
+      teacher.namaLengkap.trim().toLowerCase() ||
+    homerooms.some(
+      (k) => k.trim().toLowerCase() === trimmedKelas.toLowerCase()
+    );
 
   const mySubjects = await db
     .select()

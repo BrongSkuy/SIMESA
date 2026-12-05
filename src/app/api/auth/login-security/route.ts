@@ -5,7 +5,6 @@ import { getUserFullRoles } from "@/lib/rbac-server";
 import { parseJsonBody, loginSecurityPostSchema } from "@/lib/api-validation";
 import {
   checkLoginStatus,
-  recordFailedAttempt,
   resetLoginAttempts,
 } from "@/lib/rate-limiter";
 
@@ -43,8 +42,10 @@ export async function POST(request: NextRequest) {
     const ip = getClientIp(request);
 
     if (action === "failed") {
-      const result = await recordFailedAttempt(identifier, ip);
-      return NextResponse.json(result);
+      // Percobaan gagal kini dicatat langsung di server saat /api/auth/sign-in gagal
+      // (mencegah Lockout DoS tanpa autentikasi). Kembalikan status terkini untuk UI.
+      const status = await checkLoginStatus(identifier, ip);
+      return NextResponse.json(status);
     }
 
     if (action === "reset") {
@@ -75,7 +76,7 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      await resetLoginAttempts(identifier);
+      await resetLoginAttempts(identifier, ip);
       return NextResponse.json({ success: true });
     }
 

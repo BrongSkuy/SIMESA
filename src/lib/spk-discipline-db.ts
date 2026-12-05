@@ -49,6 +49,21 @@ export async function ensureSpkDisciplineSchema(): Promise<void> {
         ON student_violations(periode)
       `);
 
+      // Backfill legacy violations tanpa periode ke periode tahun ajaran aktif (sekali saja)
+      await db.run(sql`
+        UPDATE student_violations
+        SET periode = COALESCE(
+          (
+            SELECT tahun_ajaran || '-' || semester
+            FROM academic_years
+            WHERE is_active = 1
+            LIMIT 1
+          ),
+          '2025/2026-Genap'
+        )
+        WHERE periode IS NULL OR trim(periode) = ''
+      `);
+
       await db.run(sql`
         UPDATE spk_criteria
         SET tipe = 'Otomatis',

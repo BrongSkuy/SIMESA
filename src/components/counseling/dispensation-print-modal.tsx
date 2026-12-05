@@ -153,6 +153,11 @@ export function DispensationPrintModal({
           <div class="judul-surat">
             <h4>SURAT DISPENSASI IZIN MENINGGALKAN KELAS</h4>
             <p>Nomor : ${escapeLetterHtml(data.nomorSurat)}</p>
+            ${
+              data.statusDispensasi === "Dibatalkan"
+                ? `<p style="color:#b91c1c;font-weight:bold;border:2px solid #b91c1c;display:inline-block;padding:2px 10px;margin-top:6px;">DIBATALKAN — SURAT TIDAK BERLAKU</p>`
+                : ""
+            }
           </div>
 
           <p class="paragraf">
@@ -256,11 +261,16 @@ export function DispensationPrintModal({
           <div className="flex items-center gap-2 shrink-0">
             <Button
               onClick={handlePrint}
+              disabled={data.statusDispensasi === "Dibatalkan"}
               size="sm"
-              className="bg-teal-700 hover:bg-teal-800 text-white flex items-center gap-1.5 shadow-sm font-semibold cursor-pointer"
+              className="bg-teal-700 hover:bg-teal-800 text-white flex items-center gap-1.5 shadow-sm font-semibold cursor-pointer disabled:opacity-50"
             >
               <Printer className="w-4 h-4" />
-              <span>Cetak Dokumen (A4)</span>
+              <span>
+                {data.statusDispensasi === "Dibatalkan"
+                  ? "Surat Dibatalkan"
+                  : "Cetak Dokumen"}
+              </span>
             </Button>
             <Button
               variant="ghost"
@@ -293,6 +303,11 @@ export function DispensationPrintModal({
               <p className="text-[14px] mt-1 m-0">
                 Nomor : {data.nomorSurat}
               </p>
+              {data.statusDispensasi === "Dibatalkan" && (
+                <div className="inline-block mt-2 px-3 py-0.5 border-2 border-rose-700 text-rose-700 text-xs font-bold uppercase tracking-wider">
+                  DIBATALKAN — SURAT TIDAK BERLAKU
+                </div>
+              )}
             </div>
 
             <p className="mb-3">

@@ -1,18 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 import { parseJsonBody, spkCriteriaPutSchema } from "@/lib/api-validation";
 import { db } from "@/db";
-import { academicYears, spkCriteria, spkPublishStatus, spkResults } from "@/db/schema";
+import { spkCriteria } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { calculateSPK } from "@/lib/spk";
+import { syncPublishedSpkSnapshotIfActive } from "@/lib/spk";
 import { ensureSpkDisciplineSchema } from "@/lib/spk-discipline-db";
-import { DEFAULT_PERIODE } from "@/lib/utils";
-import { getRequestAuth } from "@/lib/rbac-server";
+import { getRequestAuth, getRequestIp } from "@/lib/rbac-server";
+import { logActivity } from "@/lib/audit-server";
 
 // GET /api/spk-criteria — list all criteria
 export async function GET() {
   const authCtx = await getRequestAuth();
   if (!authCtx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (
+    !authCtx.access.canViewSpkConfig &&
+    !authCtx.access.canViewGrades &&
+    !authCtx.access.canViewLeaderboard
+  ) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   await ensureSpkDisciplineSchema();
@@ -35,6 +42,36 @@ export async function PUT(request: NextRequest) {
     if (!parsed.success) return parsed.response;
     const body = parsed.data;
 
+    await ensureSpkDisciplineSchema();
+    const existingCriteria = await db.select().from(spkCriteria).all();
+    const existingIds = new Set(existingCriteria.map((c) => c.id));
+    const seenPayloadIds = new Set<string>();
+
+    for (const item of body) {
+      if (!existingIds.has(item.id)) {
+        return NextResponse.json(
+          { error: `Kriteria dengan ID ${item.id} tidak ditemukan.` },
+          { status: 400 }
+        );
+      }
+      if (seenPayloadIds.has(item.id)) {
+        return NextResponse.json(
+          { error: "Terdapat duplikasi ID kriteria pada permintaan pembaruan bobot." },
+          { status: 400 }
+        );
+      }
+      seenPayloadIds.add(item.id);
+    }
+
+    if (seenPayloadIds.size !== existingIds.size) {
+      return NextResponse.json(
+        {
+          error: `Seluruh ${existingIds.size} kriteria SPK wajib dikirim sekaligus agar total bobot tervalidasi akurat.`,
+        },
+        { status: 400 }
+      );
+    }
+
     // Validate total = 100
     const total = body.reduce((sum, c) => sum + c.bobot, 0);
     if (total !== 100) {
@@ -44,51 +81,41 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    // Update each criteria
-    for (const item of body) {
-      await db
-        .update(spkCriteria)
-        .set({ bobot: item.bobot })
-        .where(eq(spkCriteria.id, item.id));
-    }
+    // Update atomically inside a transaction
+    await db.transaction(async (tx) => {
+      for (const item of body) {
+        await tx
+          .update(spkCriteria)
+          .set({ bobot: item.bobot })
+          .where(eq(spkCriteria.id, item.id));
+      }
+    });
 
     // Auto-sync cached spkResults if active period leaderboard is already published
-    const [activeYear] = await db
-      .select()
-      .from(academicYears)
-      .where(eq(academicYears.isActive, true));
-    const activePeriode = activeYear
-      ? `${activeYear.tahunAjaran}-${activeYear.semester}`
-      : DEFAULT_PERIODE;
-
-    const [pubStatus] = await db
-      .select()
-      .from(spkPublishStatus)
-      .where(eq(spkPublishStatus.periode, activePeriode));
-
-    if (pubStatus?.isPublished) {
-      const recalculated = await calculateSPK("umum", activePeriode);
-      await db.transaction(async (tx) => {
-        await tx
-          .delete(spkResults)
-          .where(eq(spkResults.periode, activePeriode));
-        if (recalculated.length > 0) {
-          await tx.insert(spkResults).values(
-            recalculated.map((r) => ({
-              studentId: r.studentId,
-              periode: activePeriode,
-              kelas: r.kelas,
-              rank: r.rank,
-              rawScore: r.rawScore,
-              persentase: r.persentase,
-              details: JSON.stringify(r.detailRaw || {}),
-            }))
-          );
-        }
-      });
-    }
+    const synced = await syncPublishedSpkSnapshotIfActive();
 
     const updated = await db.select().from(spkCriteria).all();
+
+    await logActivity({
+      userId: authCtx.session.user.id,
+      userName: authCtx.session.user.name || "Administrator",
+      userRole: authCtx.primaryRole.toLowerCase(),
+      action: "UPDATE",
+      module: "SISTEM",
+      targetId: "spk_criteria",
+      targetName: "Bobot Kriteria SPK SAW",
+      description: `Memperbarui konfigurasi bobot kriteria SPK SAW (${updated.map((c) => `${c.namaKriteria}: ${c.bobot}%`).join(", ")})`,
+      details: {
+        weights: updated.map((c) => ({
+          id: c.id,
+          namaKriteria: c.namaKriteria,
+          bobot: c.bobot,
+        })),
+        snapshotResynced: synced,
+      },
+      ipAddress: getRequestIp(authCtx.reqHeaders),
+    });
+
     return NextResponse.json(updated);
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "Gagal menyimpan bobot";

@@ -9,6 +9,8 @@ import {
   spkGradingCategories,
   teachers,
   studentViolations,
+  spkPublishStatus,
+  spkResults as spkResultsTable,
 } from "@/db/schema";
 import { eq, and, inArray, or, isNull } from "drizzle-orm";
 import { DEFAULT_PERIODE } from "@/lib/utils";
@@ -60,13 +62,7 @@ export async function calculateSPK(kelas: string, targetPeriode?: string) {
           status: studentViolations.status,
         })
         .from(studentViolations)
-        .where(
-          or(
-            eq(studentViolations.periode, activePeriode),
-            isNull(studentViolations.periode),
-            eq(studentViolations.periode, "")
-          )
-        )
+        .where(eq(studentViolations.periode, activePeriode))
         .all(),
       getSanctionThresholds(),
     ]);
@@ -355,6 +351,18 @@ export async function validateSPKCriteriaFilled(kelas: string, targetPeriode?: s
 
     const mapelList = Array.from(requiredMapels);
 
+    if (mapelList.length === 0) {
+      missingEntries.push({
+        studentId: "ALL",
+        studentName: "Semua Siswa",
+        kelas: cName,
+        criteriaId: "subjects",
+        criteriaName: "Alokasi Mata Pelajaran",
+        reason: `Kelas ${cName} belum memiliki alokasi mata pelajaran di Data Mapel`,
+      });
+      continue;
+    }
+
     for (const mapel of mapelList) {
       // 1. Check Attendance (Otomatis)
       const studentsMissingAttendance = studentsInThisClass.filter(
@@ -470,12 +478,15 @@ export async function validateSPKCriteriaFilled(kelas: string, targetPeriode?: s
   };
 }
 
-export async function buildStudentScoreTranscript(student: {
-  id: string;
-  nis: string;
-  namaLengkap: string;
-  kelas: string;
-}) {
+export async function buildStudentScoreTranscript(
+  student: {
+    id: string;
+    nis: string;
+    namaLengkap: string;
+    kelas: string;
+  },
+  options?: { allowUnpublishedSpk?: boolean }
+) {
   await ensureSpkDisciplineSchema();
 
   // Get active academic year (with fallback to DEFAULT_PERIODE)
@@ -491,6 +502,8 @@ export async function buildStudentScoreTranscript(student: {
     ? `${activeYear.tahunAjaran} - ${activeYear.semester}`
     : DEFAULT_PERIODE.replace("-", " - ");
 
+  const allowUnpublishedSpk = options?.allowUnpublishedSpk ?? false;
+
   // 1. Fetch all required tables in parallel
   const [
     allCriteria,
@@ -501,7 +514,8 @@ export async function buildStudentScoreTranscript(student: {
     allSubjects,
     allTeachers,
     gradingCategories,
-    spkResults,
+    pubStatusRows,
+    publishedSpkRow,
   ] = await Promise.all([
     db.select().from(spkCriteria).all(),
     db
@@ -530,11 +544,7 @@ export async function buildStudentScoreTranscript(student: {
       .where(
         and(
           eq(studentViolations.studentId, student.id),
-          or(
-            eq(studentViolations.periode, periode),
-            isNull(studentViolations.periode),
-            eq(studentViolations.periode, "")
-          )
+          eq(studentViolations.periode, periode)
         )
       )
       .all(),
@@ -551,8 +561,53 @@ export async function buildStudentScoreTranscript(student: {
         )
       )
       .all(),
-    calculateSPK("umum", periode),
+    db
+      .select()
+      .from(spkPublishStatus)
+      .where(eq(spkPublishStatus.periode, periode))
+      .limit(1),
+    db
+      .select()
+      .from(spkResultsTable)
+      .where(
+        and(
+          eq(spkResultsTable.studentId, student.id),
+          eq(spkResultsTable.periode, periode)
+        )
+      )
+      .limit(1),
   ]);
+
+  const isSpkPublished = pubStatusRows[0]?.isPublished ?? false;
+
+  let mySpk:
+    | {
+        persentase: number;
+        rank: number;
+        detailRaw?: Record<string, number>;
+        detailNormalisasi?: Record<string, number>;
+      }
+    | undefined;
+
+  if (allowUnpublishedSpk) {
+    const liveSpk = await calculateSPK("umum", periode);
+    mySpk = liveSpk.find((r) => r.studentId === student.id);
+  } else if (isSpkPublished && publishedSpkRow[0]) {
+    const row = publishedSpkRow[0];
+    let parsedRaw: Record<string, number> | undefined;
+    if (row.details) {
+      try {
+        parsedRaw = JSON.parse(row.details);
+      } catch {
+        parsedRaw = undefined;
+      }
+    }
+    mySpk = {
+      persentase: row.persentase,
+      rank: row.rank,
+      detailRaw: parsedRaw,
+    };
+  }
 
   const poinAktifKedisiplinan = calculateActiveViolationPoints(periodViolations);
   const selesaiDibinaCount = periodViolations.filter(
@@ -591,8 +646,6 @@ export async function buildStudentScoreTranscript(student: {
     totalRecords > 0 ? (totalHadir / totalRecords) * 100 : 0;
   const persentaseKehadiran =
     totalRecords > 0 ? Number(rawPersentaseKehadiran.toFixed(2)) : 0;
-
-  const mySpk = spkResults.find((r) => r.studentId === student.id);
 
   // Identify curriculum subjects assigned to student.kelas
   const teacherById = new Map<string, string>();
@@ -940,6 +993,8 @@ export async function buildStudentScoreTranscript(student: {
       kelas: student.kelas,
     },
     periode: periodeDisplay,
+    periodeKey: periode,
+    spkPublished: isSpkPublished,
     criteria: criteriaResult,
     subjectsTranscript,
     kehadiran: {
@@ -963,4 +1018,59 @@ export async function buildStudentScoreTranscript(student: {
     totalSkorSPK,
     rankUmum: mySpk?.rank ?? null,
   };
+}
+
+/**
+ * Menyelaraskan snapshot `spk_results` secara atomik apabila leaderboard pada
+ * periode aktif sudah berstatus dipublikasikan (mencegah snapshot drift saat
+ * poin pelanggaran, ambang batas SP3, bobot kriteria, atau data siswa berubah).
+ */
+export async function syncPublishedSpkSnapshotIfActive(
+  targetPeriode?: string
+): Promise<boolean> {
+  await ensureSpkDisciplineSchema();
+
+  let activePeriode = targetPeriode;
+  if (!activePeriode) {
+    const [activeYear] = await db
+      .select()
+      .from(academicYears)
+      .where(eq(academicYears.isActive, true))
+      .limit(1);
+    activePeriode = activeYear
+      ? `${activeYear.tahunAjaran}-${activeYear.semester}`
+      : DEFAULT_PERIODE;
+  }
+
+  const [pubStatus] = await db
+    .select()
+    .from(spkPublishStatus)
+    .where(eq(spkPublishStatus.periode, activePeriode))
+    .limit(1);
+
+  if (!pubStatus?.isPublished) {
+    return false;
+  }
+
+  const recalculated = await calculateSPK("umum", activePeriode);
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(spkResultsTable)
+      .where(eq(spkResultsTable.periode, activePeriode));
+    if (recalculated.length > 0) {
+      await tx.insert(spkResultsTable).values(
+        recalculated.map((r) => ({
+          studentId: r.studentId,
+          periode: activePeriode,
+          kelas: r.kelas,
+          rank: r.rank,
+          rawScore: r.rawScore,
+          persentase: r.persentase,
+          details: JSON.stringify(r.detailRaw || {}),
+        }))
+      );
+    }
+  });
+
+  return true;
 }

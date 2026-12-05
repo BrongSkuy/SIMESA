@@ -72,11 +72,12 @@ export async function logActivity(params: LogActivityParams): Promise<ActivityLo
  */
 export async function getAuditSummary(): Promise<AuditSummaryStats> {
   try {
-    const todayPrefix = getTodayWIB();
+    // Konversi awal hari WIB (00:00:00+07:00) ke UTC ISO string agar selaras dengan createdAt (UTC ISO)
+    const todayStartUtcIso = new Date(`${getTodayWIB()}T00:00:00+07:00`).toISOString();
 
     const [stats] = await db
       .select({
-        totalHariIni: sql<number>`COALESCE(SUM(CASE WHEN ${activityLogs.createdAt} >= ${todayPrefix} THEN 1 ELSE 0 END), 0)`,
+        totalHariIni: sql<number>`COALESCE(SUM(CASE WHEN ${activityLogs.createdAt} >= ${todayStartUtcIso} THEN 1 ELSE 0 END), 0)`,
         akademikNilaiCount: sql<number>`COALESCE(SUM(CASE WHEN ${activityLogs.module} IN ('AKADEMIK_NILAI', 'E_RAPOR') THEN 1 ELSE 0 END), 0)`,
         kesiswaanDisiplinCount: sql<number>`COALESCE(SUM(CASE WHEN ${activityLogs.module} IN ('BUKU_POIN', 'KONSELING_BK') THEN 1 ELSE 0 END), 0)`,
         keamananAkunCount: sql<number>`COALESCE(SUM(CASE WHEN ${activityLogs.module} IN ('AUTENTIKASI', 'MANAJEMEN_PENGGUNA') THEN 1 ELSE 0 END), 0)`,

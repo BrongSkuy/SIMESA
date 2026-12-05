@@ -584,7 +584,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
         const matchesSegment =
           pointSegment === "all" ||
           (pointSegment === "berpoin" && s.totalPoints > 0) ||
-          (pointSegment === "sp" && s.totalPoints >= thresholds.SP_1);
+          (pointSegment === "sp" && s.totalPoints >= thresholds.PEMBINAAN_LISAN);
         return matchesSearch && matchesSegment;
       })
       .sort(
@@ -1860,42 +1860,57 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                                   +{v.poin} Poin
                                 </span>
 
-                                {v.status === "Selesai Dibina" ? (
-                                  <button
-                                    type="button"
-                                    disabled={busyViolationId === v.id}
-                                    onClick={() =>
-                                      handleUpdateViolationStatus(v.id, "Tercatat")
-                                    }
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-amber-50 hover:text-amber-800 hover:border-amber-300 disabled:opacity-50 transition-colors cursor-pointer"
-                                    title="Selesai dibina (klik untuk aktifkan kembali poin)"
-                                  >
-                                    <CheckCircle2 className="w-3 h-3" />
-                                    Selesai
-                                  </button>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    disabled={busyViolationId === v.id}
-                                    onClick={() =>
-                                      handleUpdateViolationStatus(v.id, "Selesai Dibina")
-                                    }
-                                    className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-50/70 border border-emerald-300 text-emerald-800 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 disabled:opacity-50 transition-colors cursor-pointer"
-                                    title="Tandai Selesai Dibina dan kurangi poin aktif"
-                                  >
-                                    Selesai
-                                  </button>
-                                )}
+                                {canManageViolations ? (
+                                  <>
+                                    {v.status === "Selesai Dibina" ? (
+                                      <button
+                                        type="button"
+                                        disabled={busyViolationId === v.id}
+                                        onClick={() =>
+                                          handleUpdateViolationStatus(v.id, "Tercatat")
+                                        }
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-amber-50 hover:text-amber-800 hover:border-amber-300 disabled:opacity-50 transition-colors cursor-pointer"
+                                        title="Selesai dibina (klik untuk aktifkan kembali poin)"
+                                      >
+                                        <CheckCircle2 className="w-3 h-3" />
+                                        Selesai
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        disabled={busyViolationId === v.id}
+                                        onClick={() =>
+                                          handleUpdateViolationStatus(v.id, "Selesai Dibina")
+                                        }
+                                        className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-50/70 border border-emerald-300 text-emerald-800 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 disabled:opacity-50 transition-colors cursor-pointer"
+                                        title="Tandai Selesai Dibina dan kurangi poin aktif"
+                                      >
+                                        Selesai
+                                      </button>
+                                    )}
 
-                                <button
-                                  type="button"
-                                  disabled={busyViolationId === v.id}
-                                  onClick={() => handleDeleteViolation(v.id)}
-                                  className="p-1.5 rounded-md border border-rose-200 bg-rose-50/80 text-rose-600 hover:text-white hover:bg-rose-600 hover:border-rose-600 disabled:opacity-50 transition-colors cursor-pointer"
-                                  title="Hapus Catatan"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
+                                    <button
+                                      type="button"
+                                      disabled={busyViolationId === v.id}
+                                      onClick={() => handleDeleteViolation(v.id)}
+                                      className="p-1.5 rounded-md border border-rose-200 bg-rose-50/80 text-rose-600 hover:text-white hover:bg-rose-600 hover:border-rose-600 disabled:opacity-50 transition-colors cursor-pointer"
+                                      title="Hapus Catatan"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </>
+                                ) : (
+                                  <span
+                                    className={cn(
+                                      "px-2 py-0.5 rounded-md text-[11px] font-semibold border",
+                                      v.status === "Selesai Dibina"
+                                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                        : "bg-amber-50 text-amber-700 border-amber-200"
+                                    )}
+                                  >
+                                    {v.status}
+                                  </span>
+                                )}
                               </div>
                             </div>
                           ))}
@@ -2062,6 +2077,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                               </span>
                             </TableCell>
                             <TableCell className="text-right pr-4 whitespace-nowrap">
+                              {canManageViolations ? (
                               <div className="inline-flex items-center justify-end gap-1.5">
                               {v.status === "Selesai Dibina" ? (
                                 <Button
@@ -2099,6 +2115,9 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                                 <Trash2 className="w-3.5 h-3.5" />
                               </Button>
                               </div>
+                              ) : (
+                                <span className="text-[11px] text-slate-400">Hanya Baca</span>
+                              )}
                             </TableCell>
                           </TableRow>
                         ))
@@ -2123,6 +2142,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                   </p>
                 </div>
 
+                {canManageViolations && (
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     type="button"
@@ -2190,6 +2210,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                     </DropdownMenuGroup>
                   </DropdownMenuContent>
                 </DropdownMenu>
+                )}
               </div>
 
               {/* Filter Jenis Surat & Filter Kelas */}
@@ -2371,7 +2392,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                                           ? item.row.statusPanggilan
                                           : "Menunggu Panggilan"
                                       }
-                                      disabled={updatingSpStatusId === item.id}
+                                      disabled={!canManageViolations || updatingSpStatusId === item.id}
                                       onValueChange={(val) => {
                                         if (
                                           val === "Menunggu Panggilan" ||
@@ -2449,6 +2470,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                                     <Printer className="w-3.5 h-3.5" />
                                     <span>Cetak A4</span>
                                   </Button>
+                                  {canManageViolations && (
                                   <Button
                                     size="sm"
                                     variant="outline"
@@ -2464,6 +2486,7 @@ export function ViolationManagementView({ portal }: ViolationManagementViewProps
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </Button>
+                                  )}
                                 </div>
                               </TableCell>
                             </TableRow>

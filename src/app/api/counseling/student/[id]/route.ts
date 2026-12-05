@@ -45,7 +45,8 @@ export async function GET(
       targetStudentId = student.id;
     }
 
-    const canViewConfidential = id !== "me" && access.canViewCounseling;
+    const canViewConfidential =
+      id !== "me" && authCtx.access.canViewConfidentialCounseling;
 
     const profile = await getStudentCounselingProfile(targetStudentId, canViewConfidential);
     if (!profile) {

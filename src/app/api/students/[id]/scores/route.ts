@@ -48,7 +48,9 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   }
 
   try {
-    const transcript = await buildStudentScoreTranscript(student);
+    const transcript = await buildStudentScoreTranscript(student, {
+      allowUnpublishedSpk: access.isAdmin || access.isExecutiveReadOnly,
+    });
     return NextResponse.json(transcript);
   } catch (error: unknown) {
     const message =

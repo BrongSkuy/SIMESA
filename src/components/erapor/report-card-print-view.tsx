@@ -337,7 +337,7 @@ export function buildReportCardPageHtml(data: StudentReportCardData): string {
         <tfoot>
           <tr style="background-color: #fafafa; font-weight: bold;">
             <td colspan="3" style="text-align: right;">Total Nilai dan Rata-rata Rapor:</td>
-            <td style="text-align: center;">${data.rekapNilai?.rataRata ? data.rekapNilai.rataRata.toFixed(2) : "-"}</td>
+            <td style="text-align: center;">${(data.subjects || []).some((s) => s.nilaiAkhir !== null && s.nilaiAkhir !== undefined) ? data.rekapNilai.rataRata.toFixed(2) : "-"}</td>
             <td style="text-align: center;">
               ${escapeHtml(
                 data.rekapNilai?.predikatUmum
@@ -495,7 +495,7 @@ export function printReportCards(
   frameDoc.write(htmlContent);
   frameDoc.close();
 
-  setTimeout(() => {
+  const triggerPrint = () => {
     printFrame.contentWindow?.focus();
     printFrame.contentWindow?.print();
 
@@ -503,8 +503,34 @@ export function printReportCards(
       if (document.body.contains(printFrame)) {
         document.body.removeChild(printFrame);
       }
-    }, 1500);
-  }, 350);
+    }, 5000);
+  };
+
+  const imgs = Array.from(frameDoc.images || []);
+  if (imgs.length === 0) {
+    setTimeout(triggerPrint, 250);
+  } else {
+    let triggered = false;
+    const runOnce = () => {
+      if (triggered) return;
+      triggered = true;
+      setTimeout(triggerPrint, 120);
+    };
+    const fallbackTimer = setTimeout(runOnce, 2000);
+    Promise.all(
+      imgs.map((img) =>
+        img.complete
+          ? Promise.resolve()
+          : new Promise<void>((resolve) => {
+              img.onload = () => resolve();
+              img.onerror = () => resolve();
+            })
+      )
+    ).finally(() => {
+      clearTimeout(fallbackTimer);
+      runOnce();
+    });
+  }
 }
 
 export function ReportCardPrintView({
@@ -704,7 +730,9 @@ export function ReportCardPrintView({
                     Total Nilai dan Rata-rata Rapor:
                   </td>
                   <td className="border border-zinc-400 px-2 py-2 text-center font-mono tabular-nums font-bold text-zinc-950">
-                    {data.rekapNilai.rataRata > 0 ? data.rekapNilai.rataRata.toFixed(2) : "-"}
+                    {data.subjects.some((s) => s.nilaiAkhir !== null)
+                      ? data.rekapNilai.rataRata.toFixed(2)
+                      : "-"}
                   </td>
                   <td className="border border-zinc-400 px-2 py-2 text-center font-bold">
                     {data.rekapNilai.predikatUmum

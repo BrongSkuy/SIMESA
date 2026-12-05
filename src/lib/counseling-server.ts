@@ -198,43 +198,56 @@ export async function createCounselingSession(data: {
   createDispensation?: boolean;
   counselorRole?: string | null;
 }) {
-  const [created] = await db
-    .insert(counselingSessions)
-    .values({
-      studentId: data.studentId,
-      counselorId: data.counselorId,
-      tanggal: data.tanggal,
-      waktuMulai: data.waktuMulai,
-      waktuSelesai: data.waktuSelesai,
-      kategori: data.kategori,
-      jenisLayanan: data.jenisLayanan,
-      tingkatKerahasiaan: data.tingkatKerahasiaan || "Umum",
-      pokokMasalah: data.pokokMasalah,
-      pendekatanKonseling: data.pendekatanKonseling || null,
-      hasilKonseling: data.hasilKonseling || null,
-      tindakLanjut: data.tindakLanjut || null,
-      statusKasus: data.statusKasus || "Dalam Pemantauan",
-    })
-    .returning();
+  await ensureKesiswaanLettersTables();
 
-  let createdDispensation = null;
-  if (data.createDispensation && created) {
-    createdDispensation = await createDispensationLetter({
-      studentId: data.studentId,
-      tanggal: data.tanggal,
-      jamMulai: data.waktuMulai,
-      jamSelesai: data.waktuSelesai,
-      keperluan: "Bimbingan Konseling",
-      keterangan: `Mengikuti sesi bimbingan konseling di Ruang BK (${data.kategori})`,
-      diterbitkanOleh: data.counselorId,
-      penerbitRole: data.counselorRole || null,
-    });
-  }
+  const confidentiality: ConfidentialityLevel = data.tingkatKerahasiaan || "Umum";
+  const dispensationNote =
+    confidentiality === "Rahasia"
+      ? "Mengikuti sesi bimbingan konseling di Ruang BK"
+      : `Mengikuti sesi bimbingan konseling di Ruang BK (${data.kategori})`;
 
-  return {
-    session: created,
-    dispensation: createdDispensation,
-  };
+  return await db.transaction(async (tx) => {
+    const [created] = await tx
+      .insert(counselingSessions)
+      .values({
+        studentId: data.studentId,
+        counselorId: data.counselorId,
+        tanggal: data.tanggal,
+        waktuMulai: data.waktuMulai,
+        waktuSelesai: data.waktuSelesai,
+        kategori: data.kategori,
+        jenisLayanan: data.jenisLayanan,
+        tingkatKerahasiaan: confidentiality,
+        pokokMasalah: data.pokokMasalah,
+        pendekatanKonseling: data.pendekatanKonseling || null,
+        hasilKonseling: data.hasilKonseling || null,
+        tindakLanjut: data.tindakLanjut || null,
+        statusKasus: data.statusKasus || "Dalam Pemantauan",
+      })
+      .returning();
+
+    let createdDispensation: DispensationLetterItem | null = null;
+    if (data.createDispensation && created) {
+      createdDispensation = await createDispensationLetter(
+        {
+          studentId: data.studentId,
+          tanggal: data.tanggal,
+          jamMulai: data.waktuMulai,
+          jamSelesai: data.waktuSelesai,
+          keperluan: "Bimbingan Konseling",
+          keterangan: dispensationNote,
+          diterbitkanOleh: data.counselorId,
+          penerbitRole: data.counselorRole || null,
+        },
+        tx
+      );
+    }
+
+    return {
+      session: created,
+      dispensation: createdDispensation,
+    };
+  });
 }
 
 /**
@@ -515,23 +528,33 @@ export async function getDispensationLetters(filters: {
 /**
  * Menerbitkan surat dispensasi resmi baru dan mengembalikan item lengkap siap cetak
  */
-export async function createDispensationLetter(data: {
-  studentId: string;
-  tanggal: string;
-  jamMulai: string;
-  jamSelesai: string;
-  keperluan: DispensationReason;
-  keterangan?: string;
-  diterbitkanOleh: string;
-  penerbitRole?: string | null;
-  statusDispensasi?: DispensationStatus;
-  nomorSurat?: string;
-}): Promise<DispensationLetterItem> {
-  await ensureKesiswaanLettersTables();
+export async function createDispensationLetter(
+  data: {
+    studentId: string;
+    tanggal: string;
+    jamMulai: string;
+    jamSelesai: string;
+    keperluan: DispensationReason;
+    keterangan?: string;
+    diterbitkanOleh: string;
+    penerbitRole?: string | null;
+    statusDispensasi?: DispensationStatus;
+    nomorSurat?: string;
+  },
+  executor: Pick<typeof db, "select" | "insert"> = db
+): Promise<DispensationLetterItem> {
+  if (executor === db) {
+    await ensureKesiswaanLettersTables();
+  }
 
   let docNumber = data.nomorSurat;
   if (!docNumber) {
-    const existingRows = await db
+    const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(data.tanggal)
+      ? new Date(`${data.tanggal}T00:00:00`)
+      : new Date();
+    const docDate = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
+
+    const existingRows = await executor
       .select({ nomorSurat: dispensationLetters.nomorSurat })
       .from(dispensationLetters);
     let maxSeq = 0;
@@ -544,11 +567,11 @@ export async function createDispensationLetter(data: {
     }
     docNumber = generateDispensationDocNumber(
       Math.max(maxSeq, existingRows.length) + 1,
-      new Date()
+      docDate
     );
   }
 
-  const [created] = await db
+  const [created] = await executor
     .insert(dispensationLetters)
     .values({
       studentId: data.studentId,
@@ -564,7 +587,7 @@ export async function createDispensationLetter(data: {
     })
     .returning();
 
-  const [studentRow] = await db
+  const [studentRow] = await executor
     .select({
       namaLengkap: students.namaLengkap,
       nis: students.nis,

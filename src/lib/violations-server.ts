@@ -1,11 +1,14 @@
 import { db } from "@/db";
 import {
+  academicYears,
   studentViolations,
   violationTypes,
   warningLetters,
   students,
 } from "@/db/schema";
-import { eq, desc } from "drizzle-orm";
+import { and, eq, desc } from "drizzle-orm";
+import { DEFAULT_PERIODE } from "./utils";
+import { ensureSpkDisciplineSchema } from "./spk-discipline-db";
 import {
   SANCTION_THRESHOLDS,
   THRESHOLDS_CONFIG_CODE,
@@ -40,16 +43,34 @@ export async function getSanctionThresholds(): Promise<SanctionThresholds> {
   return { ...SANCTION_THRESHOLDS };
 }
 
+async function resolveActivePeriode(): Promise<string> {
+  const [activeYear] = await db
+    .select()
+    .from(academicYears)
+    .where(eq(academicYears.isActive, true))
+    .limit(1);
+  return activeYear
+    ? `${activeYear.tahunAjaran}-${activeYear.semester}`
+    : DEFAULT_PERIODE;
+}
+
 /**
- * Mengambil profil kedisiplinan dan riwayat lengkap buku poin siswa (Server Only)
+ * Mengambil profil kedisiplinan dan riwayat lengkap buku poin siswa pada periode aktif (Server Only)
  */
 export async function getStudentDisciplinaryProfile(studentId: string) {
-  await ensureKesiswaanLettersTables();
-  const [student] = await db
-    .select()
-    .from(students)
-    .where(eq(students.id, studentId))
-    .limit(1);
+  await Promise.all([
+    ensureKesiswaanLettersTables(),
+    ensureSpkDisciplineSchema(),
+  ]);
+  const [student, activePeriode] = await Promise.all([
+    db
+      .select()
+      .from(students)
+      .where(eq(students.id, studentId))
+      .limit(1)
+      .then((r) => r[0]),
+    resolveActivePeriode(),
+  ]);
 
   if (!student) return null;
 
@@ -74,7 +95,12 @@ export async function getStudentDisciplinaryProfile(studentId: string) {
       })
       .from(studentViolations)
       .leftJoin(violationTypes, eq(studentViolations.violationTypeId, violationTypes.id))
-      .where(eq(studentViolations.studentId, studentId))
+      .where(
+        and(
+          eq(studentViolations.studentId, studentId),
+          eq(studentViolations.periode, activePeriode)
+        )
+      )
       .orderBy(desc(studentViolations.tanggal), desc(studentViolations.createdAt)),
     db
       .select()
@@ -118,7 +144,11 @@ export async function getStudentDisciplinaryProfile(studentId: string) {
  * Ringkasan kedisiplinan dan buku poin per kelas (Server Only)
  */
 export async function getClassDisciplineSummary(kelas?: string) {
-  await ensureKesiswaanLettersTables();
+  await Promise.all([
+    ensureKesiswaanLettersTables(),
+    ensureSpkDisciplineSchema(),
+  ]);
+  const activePeriode = await resolveActivePeriode();
   let query = db.select().from(students);
   if (kelas && kelas !== "all") {
     // @ts-expect-error drizzle query builder condition
@@ -136,7 +166,8 @@ export async function getClassDisciplineSummary(kelas?: string) {
         status: studentViolations.status,
       })
       .from(studentViolations)
-      .leftJoin(violationTypes, eq(studentViolations.violationTypeId, violationTypes.id)),
+      .leftJoin(violationTypes, eq(studentViolations.violationTypeId, violationTypes.id))
+      .where(eq(studentViolations.periode, activePeriode)),
     db.select().from(warningLetters),
     getSanctionThresholds(),
   ]);
@@ -155,7 +186,14 @@ export async function getClassDisciplineSummary(kelas?: string) {
   const latestLetterMap = new Map<string, typeof allLetters[0]>();
   for (const l of allLetters) {
     const existing = latestLetterMap.get(l.studentId);
-    if (!existing || l.tingkatSp > existing.tingkatSp) {
+    const isNewer =
+      !existing ||
+      l.tingkatSp > existing.tingkatSp ||
+      (l.tingkatSp === existing.tingkatSp &&
+        (l.tanggalTerbit > existing.tanggalTerbit ||
+          (l.tanggalTerbit === existing.tanggalTerbit &&
+            (l.createdAt ?? 0) > (existing.createdAt ?? 0))));
+    if (isNewer) {
       latestLetterMap.set(l.studentId, l);
     }
   }

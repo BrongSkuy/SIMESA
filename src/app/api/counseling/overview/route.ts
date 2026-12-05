@@ -18,7 +18,7 @@ export async function GET() {
     }
 
     const summary = await getCounselingOverviewSummary(
-      authCtx.access.canViewCounseling
+      authCtx.access.canViewConfidentialCounseling
     );
     return NextResponse.json(summary);
   } catch (error) {

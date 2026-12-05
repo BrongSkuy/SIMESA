@@ -37,6 +37,15 @@ export async function PATCH(request: NextRequest) {
     const updateData: { name?: string; image?: string | null } = {};
 
     if (name !== undefined) {
+      if (String(appRole || "").toUpperCase() === "SISWA") {
+        return NextResponse.json(
+          {
+            error:
+              "Siswa tidak diperbolehkan mengubah nama resmi secara mandiri. Hubungi Administrator.",
+          },
+          { status: 403 }
+        );
+      }
       if (typeof name !== "string" || !name.trim()) {
         return NextResponse.json(
           { error: "Nama lengkap tidak boleh kosong" },

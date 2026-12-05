@@ -42,6 +42,15 @@ interface ViolationHistoryItem {
   tindakLanjut?: string;
 }
 
+interface StudentWarningLetterItem {
+  id: string;
+  nomorSurat: string;
+  tingkatSp: number;
+  tanggalTerbit: string;
+  totalPoinSaatSp: number;
+  statusPanggilan: string;
+}
+
 interface StudentProfileData {
   student: {
     id: string;
@@ -66,6 +75,7 @@ interface StudentProfileData {
     selesaiDibina: number;
   };
   violations: ViolationHistoryItem[];
+  warningLetters?: StudentWarningLetterItem[];
 }
 
 export function StudentViolationView() {
@@ -362,6 +372,60 @@ export function StudentViolationView() {
                 </Table>
               </div>
             </div>
+
+            {profile?.warningLetters && profile.warningLetters.length > 0 && (
+              <div className="rounded-xl border border-rose-200/80 bg-white overflow-hidden">
+                <div className="px-4 py-3 border-b border-rose-100 bg-rose-50/40 flex items-center justify-between">
+                  <div>
+                    <h3 className="text-xs font-bold text-rose-900">
+                      Riwayat Surat Peringatan (SP)
+                    </h3>
+                    <p className="text-[11px] text-rose-700/80">
+                      Arsip surat peringatan resmi yang diterbitkan sekolah.
+                    </p>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-800 border border-rose-200">
+                    {profile.warningLetters.length} Surat
+                  </span>
+                </div>
+                <div className="divide-y divide-slate-100">
+                  {profile.warningLetters.map((wl) => (
+                    <div
+                      key={wl.id}
+                      className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded font-bold text-[11px] bg-rose-100 text-rose-800">
+                            SP {wl.tingkatSp}
+                          </span>
+                          <span className="font-mono font-semibold text-slate-900">
+                            {wl.nomorSurat}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500">
+                          Terbit: {wl.tanggalTerbit} • Akumulasi saat terbit:{" "}
+                          <strong className="text-slate-700">
+                            {wl.totalPoinSaatSp} poin
+                          </strong>
+                        </p>
+                      </div>
+                      <span
+                        className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border self-start sm:self-auto ${
+                          wl.statusPanggilan === "Hadir"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : wl.statusPanggilan === "Tidak Hadir"
+                            ? "bg-rose-50 text-rose-700 border-rose-200"
+                            : "bg-amber-50 text-amber-700 border-amber-200"
+                        }`}
+                      >
+                        Panggilan Ortu: {wl.statusPanggilan}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </>
         )}
       </div>

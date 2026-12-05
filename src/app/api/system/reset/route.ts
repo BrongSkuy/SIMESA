@@ -11,10 +11,25 @@ import {
   spkResults,
   spkPublishStatus,
   leaderboardArchives,
+  studentViolations,
+  warningLetters,
+  studentStatementLetters,
+  counselingSessions,
+  studentMonitoringLogs,
+  dispensationLetters,
+  homeVisitLetters,
+  studentReportNotes,
+  curriculumTargets,
 } from "@/db/schema";
-import { user, session as sessionTable, account } from "@/db/auth-schema";
+import {
+  user,
+  session as sessionTable,
+  account,
+  userRoles,
+} from "@/db/auth-schema";
 import { inArray } from "drizzle-orm";
-import { getRequestAuth } from "@/lib/rbac-server";
+import { getRequestAuth, getRequestIp } from "@/lib/rbac-server";
+import { logActivity } from "@/lib/audit-server";
 
 // POST /api/system/reset — Reset (delete) all operational data (khusus SUPERADMIN)
 export async function POST() {
@@ -31,40 +46,72 @@ export async function POST() {
 
   try {
     await db.transaction(async (tx) => {
-      // Delete in order to avoid FK issues (most dependent first)
+      // Delete in order to avoid FK / orphan issues (most dependent first)
       await tx.delete(spkResults);
       await tx.delete(spkPublishStatus);
       await tx.delete(leaderboardArchives);
       await tx.delete(spkGradingCategories);
       await tx.delete(spkScores);
       await tx.delete(attendance);
+      await tx.delete(warningLetters);
+      await tx.delete(studentStatementLetters);
+      await tx.delete(studentViolations);
+      await tx.delete(dispensationLetters);
+      await tx.delete(homeVisitLetters);
+      await tx.delete(studentMonitoringLogs);
+      await tx.delete(counselingSessions);
+      await tx.delete(studentReportNotes);
+      await tx.delete(curriculumTargets);
       await tx.delete(students);
       await tx.delete(teachers);
       await tx.delete(subjects);
       await tx.delete(classes);
 
-      // Find non-admin users (SISWA & GURU) and clean up their sessions & accounts explicitly
-      const nonAdminUsers = await tx
+      // Clean up all non-management/non-service operational accounts (Siswa + seluruh kategori Guru)
+      const operationalRoles = [
+        "SISWA",
+        "GURU",
+        "WALI_KELAS",
+        "GURU_BK",
+        "GURU_PIKET",
+        "PEMBINA_EKSKUL",
+      ];
+      const operationalUsers = await tx
         .select({ id: user.id })
         .from(user)
-        .where(inArray(user.appRole, ["SISWA", "GURU"]));
-      const nonAdminIds = nonAdminUsers.map((u) => u.id);
+        .where(inArray(user.appRole, operationalRoles));
+      const operationalIds = operationalUsers.map((u) => u.id);
 
-      if (nonAdminIds.length > 0) {
+      await tx.delete(userRoles);
+
+      if (operationalIds.length > 0) {
         await tx
           .delete(sessionTable)
-          .where(inArray(sessionTable.userId, nonAdminIds));
+          .where(inArray(sessionTable.userId, operationalIds));
         await tx
           .delete(account)
-          .where(inArray(account.userId, nonAdminIds));
-        await tx.delete(user).where(inArray(user.id, nonAdminIds));
+          .where(inArray(account.userId, operationalIds));
+        await tx.delete(user).where(inArray(user.id, operationalIds));
       }
+    });
+
+    await logActivity({
+      userId: authCtx.session.user.id,
+      userName: authCtx.session.user.name || "Superadmin",
+      userRole: authCtx.primaryRole.toLowerCase(),
+      action: "DELETE",
+      module: "SISTEM",
+      targetId: "system_reset",
+      targetName: "Reset Data Operasional",
+      description:
+        "Melakukan reset seluruh data operasional sekolah (Siswa, Guru, Kelas, Mapel, Absensi, Nilai, E-Rapor, SPK, Buku Poin, & Konseling BK)",
+      ipAddress: getRequestIp(authCtx.reqHeaders),
     });
 
     return NextResponse.json({
       success: true,
       message:
-        "Seluruh data operasional berhasil dihapus. Konfigurasi SPK dan akun administrator tetap dipertahankan.",
+        "Seluruh data operasional berhasil dihapus. Konfigurasi SPK dan akun manajemen tetap dipertahankan.",
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "Gagal mereset data";

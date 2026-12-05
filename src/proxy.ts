@@ -47,7 +47,10 @@ export async function proxy(request: NextRequest) {
     }
 
     const session = await sessionRes.json();
-    const appRole = (session?.user as Record<string, unknown>)?.appRole as
+    if (!session || !session.user) {
+      return NextResponse.redirect(new URL("/login", request.url));
+    }
+    const appRole = (session.user as Record<string, unknown>)?.appRole as
       | string
       | undefined;
     const userPortal = getPortalForRole(appRole || "SISWA");

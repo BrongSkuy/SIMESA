@@ -12,14 +12,21 @@ export interface LoginStatusResult {
   totalAttempts: number;
 }
 
+function buildAttemptKey(identifier: string, ipAddress?: string | null): string {
+  const cleanId = identifier.trim().toLowerCase();
+  const cleanIp = (ipAddress || "").trim().toLowerCase();
+  return cleanIp ? `${cleanId}::${cleanIp}` : cleanId;
+}
+
 /**
- * Cek status percobaan login untuk username/email tertentu.
+ * Cek status percobaan login untuk kombinasi username/email + IP tertentu
+ * (mencegah penyerang dari IP lain mengunci akun user yang sah).
  */
 export async function checkLoginStatus(
   identifier: string,
   ipAddress?: string | null
 ): Promise<LoginStatusResult> {
-  const cleanId = identifier.trim().toLowerCase();
+  const cleanId = buildAttemptKey(identifier, ipAddress);
   const now = Date.now();
 
   const [record] = await db
@@ -83,7 +90,7 @@ export async function recordFailedAttempt(
   identifier: string,
   ipAddress?: string | null
 ): Promise<LoginStatusResult> {
-  const cleanId = identifier.trim().toLowerCase();
+  const cleanId = buildAttemptKey(identifier, ipAddress);
   const now = new Date();
   const nowMs = now.getTime();
 
@@ -161,10 +168,19 @@ export async function recordFailedAttempt(
 /**
  * Reset catatan percobaan setelah login sukses.
  */
-export async function resetLoginAttempts(identifier: string): Promise<void> {
+export async function resetLoginAttempts(
+  identifier: string,
+  ipAddress?: string | null
+): Promise<void> {
   const cleanId = identifier.trim().toLowerCase();
+  const scopedKey = buildAttemptKey(identifier, ipAddress);
   await db
     .delete(loginAttempts)
-    .where(eq(loginAttempts.identifier, cleanId));
+    .where(
+      or(
+        eq(loginAttempts.identifier, scopedKey),
+        eq(loginAttempts.identifier, cleanId)
+      )
+    );
 }
 

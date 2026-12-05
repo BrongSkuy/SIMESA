@@ -56,6 +56,18 @@ export const auth = betterAuth({
   },
 
   databaseHooks: {
+    user: {
+      update: {
+        before: async (userData) => {
+          // Defense-in-depth: cegah perubahan appRole/role lewat Better Auth HTTP routes.
+          // Perubahan peran resmi dilakukan langsung melalui Drizzle di /api/auth-accounts/[id]/edit.
+          const sanitized = { ...(userData as Record<string, unknown>) };
+          delete sanitized.appRole;
+          delete sanitized.role;
+          return { data: sanitized };
+        },
+      },
+    },
     session: {
       create: {
         before: async (sessionData) => {

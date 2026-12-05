@@ -36,11 +36,13 @@ export async function GET() {
   }
 
   try {
-    const transcript = await buildStudentScoreTranscript(student);
+    const transcript = await buildStudentScoreTranscript(student, {
+      allowUnpublishedSpk: false,
+    });
 
     let statusRapor: EraporStatus = "Draf";
     let eraporUpdatedAt: string | null = null;
-    if (transcript.periode) {
+    if (transcript.periodeKey) {
       const [note] = await db
         .select({
           statusRapor: studentReportNotes.statusRapor,
@@ -50,7 +52,7 @@ export async function GET() {
         .where(
           and(
             eq(studentReportNotes.studentId, student.id),
-            eq(studentReportNotes.periode, transcript.periode)
+            eq(studentReportNotes.periode, transcript.periodeKey)
           )
         )
         .limit(1);

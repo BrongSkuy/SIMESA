@@ -14,7 +14,11 @@ import {
   parseWarningLetterMetadata,
 } from "@/lib/violations";
 import { logActivity } from "@/lib/audit-server";
-import { getRequestAuth } from "@/lib/rbac-server";
+import {
+  checkKesiswaanScope,
+  getRequestAuth,
+  getRequestIp,
+} from "@/lib/rbac-server";
 import { getLocalIsoDate } from "@/lib/counseling";
 import { ensureKesiswaanLettersTables } from "@/lib/letters-db";
 import { resolveDocumentCreatorRole } from "@/lib/document-signer";
@@ -154,6 +158,13 @@ export async function POST(req: NextRequest) {
         { error: "Data siswa tidak ditemukan" },
         { status: 404 }
       );
+    }
+
+    const scopeCheck = await checkKesiswaanScope(authCtx, targetStudent.kelas, {
+      requireHeavySanctionAuthority: parsedTingkat === 3,
+    });
+    if (!scopeCheck.allowed) {
+      return NextResponse.json({ error: scopeCheck.error }, { status: 403 });
     }
 
     const [violations, existingLetters, classRow] = await Promise.all([
@@ -310,6 +321,7 @@ export async function PATCH(req: NextRequest) {
         tingkatSp: warningLetters.tingkatSp,
         statusPanggilan: warningLetters.statusPanggilan,
         namaSiswa: students.namaLengkap,
+        kelasSiswa: students.kelas,
       })
       .from(warningLetters)
       .leftJoin(students, eq(warningLetters.studentId, students.id))
@@ -321,6 +333,13 @@ export async function PATCH(req: NextRequest) {
         { error: "Data surat peringatan tidak ditemukan" },
         { status: 404 }
       );
+    }
+
+    const scopeCheck = await checkKesiswaanScope(authCtx, existing.kelasSiswa, {
+      requireHeavySanctionAuthority: existing.tingkatSp === 3,
+    });
+    if (!scopeCheck.allowed) {
+      return NextResponse.json({ error: scopeCheck.error }, { status: 403 });
     }
 
     const [updated] = await db
@@ -388,6 +407,7 @@ export async function DELETE(req: NextRequest) {
         nomorSurat: warningLetters.nomorSurat,
         tingkatSp: warningLetters.tingkatSp,
         namaSiswa: students.namaLengkap,
+        kelasSiswa: students.kelas,
       })
       .from(warningLetters)
       .leftJoin(students, eq(warningLetters.studentId, students.id))
@@ -396,6 +416,13 @@ export async function DELETE(req: NextRequest) {
 
     if (!existing) {
       return NextResponse.json({ error: "Data surat tidak ditemukan" }, { status: 404 });
+    }
+
+    const scopeCheck = await checkKesiswaanScope(authCtx, existing.kelasSiswa, {
+      requireHeavySanctionAuthority: existing.tingkatSp === 3,
+    });
+    if (!scopeCheck.allowed) {
+      return NextResponse.json({ error: scopeCheck.error }, { status: 403 });
     }
 
     await db.delete(warningLetters).where(eq(warningLetters.id, id));

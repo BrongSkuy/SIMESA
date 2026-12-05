@@ -1355,7 +1355,7 @@ export function EraporManagementView({
                                 size="xs"
                                 onClick={() => handleOpenNoteModal(s)}
                                 className="h-7 px-2 text-xs gap-1 border-blue-200 bg-blue-50/80 text-[#1e3a8a] hover:bg-[#1e3a8a] hover:text-white hover:border-[#1e3a8a] transition-colors cursor-pointer"
-                                title="Input Catatan Wali Kelas dan Ekstrakurikuler"
+                                title="Catatan dan Pengesahan Wali Kelas"
                               >
                                 <Edit3 className="w-3.5 h-3.5" />
                                 Catatan

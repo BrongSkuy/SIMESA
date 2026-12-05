@@ -4,7 +4,11 @@ import { homeVisitLetters, students, classes } from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { ensureKesiswaanLettersTables } from "@/lib/letters-db";
 import { logActivity } from "@/lib/audit-server";
-import { getRequestAuth } from "@/lib/rbac-server";
+import {
+  checkKesiswaanScope,
+  getRequestAuth,
+  getRequestIp,
+} from "@/lib/rbac-server";
 import { getLocalIsoDate } from "@/lib/counseling";
 import { resolveDocumentCreatorRole } from "@/lib/document-signer";
 import {
@@ -169,6 +173,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const scopeCheck = await checkKesiswaanScope(authCtx, targetStudent.kelas, {
+      allowGuruPiket: false,
+    });
+    if (!scopeCheck.allowed) {
+      return NextResponse.json({ error: scopeCheck.error }, { status: 403 });
+    }
+
     const [classRow] = await db
       .select({ waliKelas: classes.waliKelas })
       .from(classes)
@@ -279,6 +290,13 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
+    const scopeCheck = await checkKesiswaanScope(authCtx, existing.studentKelas, {
+      allowGuruPiket: false,
+    });
+    if (!scopeCheck.allowed) {
+      return NextResponse.json({ error: scopeCheck.error }, { status: 403 });
+    }
+
     const updatePayload: Record<string, unknown> = {};
     if (fields.tanggal !== undefined) updatePayload.tanggal = fields.tanggal;
     if (fields.namaOrangTua !== undefined) updatePayload.namaOrangTua = fields.namaOrangTua || null;
@@ -291,11 +309,20 @@ export async function PATCH(req: NextRequest) {
     if (fields.waliKelasNama !== undefined) updatePayload.waliKelasNama = fields.waliKelasNama || null;
     if (fields.statusKunjungan !== undefined) updatePayload.statusKunjungan = fields.statusKunjungan;
 
+    if (Object.keys(updatePayload).length === 0) {
+      return NextResponse.json(
+        { error: "Tidak ada data kunjungan rumah yang diperbarui" },
+        { status: 400 }
+      );
+    }
+
     const [updated] = await db
       .update(homeVisitLetters)
       .set(updatePayload)
       .where(eq(homeVisitLetters.id, id))
       .returning();
+
+    const roleLookup = await buildUserRoleLookupMap();
 
     await logActivity({
       userId: session.user.id,
@@ -307,10 +334,17 @@ export async function PATCH(req: NextRequest) {
       targetName: existing.studentName || "Siswa",
       description: `Memperbarui Laporan Kunjungan Rumah siswa ${existing.studentName || "Siswa"}`,
       details: { homeVisitId: id, statusKunjungan: updated.statusKunjungan },
+      ipAddress: getRequestIp(authCtx.reqHeaders),
     });
 
     return NextResponse.json({
       ...updated,
+      dibuatOlehRole: resolveStoredOrInferredRole(
+        updated.dibuatOlehRole,
+        updated.dibuatOleh,
+        roleLookup,
+        "home_visit"
+      ),
       waliKelasNama: updated.waliKelasNama || existing.waliKelasKelas || "",
       studentName: existing.studentName,
       studentNis: existing.studentNis,
@@ -351,6 +385,7 @@ export async function DELETE(req: NextRequest) {
         id: homeVisitLetters.id,
         studentId: homeVisitLetters.studentId,
         studentName: students.namaLengkap,
+        studentKelas: students.kelas,
       })
       .from(homeVisitLetters)
       .leftJoin(students, eq(homeVisitLetters.studentId, students.id))
@@ -362,6 +397,13 @@ export async function DELETE(req: NextRequest) {
         { error: "Data kunjungan rumah tidak ditemukan" },
         { status: 404 }
       );
+    }
+
+    const scopeCheck = await checkKesiswaanScope(authCtx, existing.studentKelas, {
+      allowGuruPiket: false,
+    });
+    if (!scopeCheck.allowed) {
+      return NextResponse.json({ error: scopeCheck.error }, { status: 403 });
     }
 
     await db.delete(homeVisitLetters).where(eq(homeVisitLetters.id, id));
