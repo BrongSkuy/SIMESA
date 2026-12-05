@@ -325,6 +325,12 @@ export const eraporStatusSchema = z.enum(["Draf", "Disahkan", "Diterbitkan"], {
   error: "Status rapor tujuan tidak valid",
 });
 
+export const eraporEkskulItemSchema = z.object({
+  nama: optionalTrimmed(120),
+  nilai: optionalTrimmed(60),
+  keterangan: optionalTrimmed(500),
+});
+
 export const eraporNotePostSchema = z.object({
   studentId: nonEmptyTrimmed("ID Siswa wajib diisi", 100),
   periode: optionalTrimmed(60),
@@ -332,6 +338,10 @@ export const eraporNotePostSchema = z.object({
   ekskulNama: optionalTrimmed(200),
   ekskulNilai: optionalTrimmed(60),
   ekskulKeterangan: optionalTrimmed(1000),
+  ekskulList: z
+    .array(eraporEkskulItemSchema)
+    .max(10, "Maksimal 10 kegiatan ekstrakurikuler per siswa")
+    .optional(),
   statusRapor: eraporStatusSchema.optional(),
 });
 

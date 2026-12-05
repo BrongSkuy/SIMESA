@@ -12,6 +12,10 @@ import {
   canAccessEraporClass,
   hasValidMapelScore,
   computeKetuntasanStatus,
+  parseEkskulList,
+  serializeEkskulList,
+  getReportEkskulList,
+  MULTI_EKSKUL_PREFIX,
 } from "../erapor-utils";
 
 describe("E-Rapor Akademik & Penilaian Bagi Rata Unit Tests", () => {
@@ -286,5 +290,65 @@ describe("E-Rapor & KKM Utility Helpers (Input Leading Zero, 3-Color Zone, Dedup
     expect(computeKetuntasanStatus(1, 4, 1)).toBe("Perlu Perbaikan");
     expect(computeKetuntasanStatus(4, 4, 1)).toBe("Perlu Perbaikan");
     expect(computeKetuntasanStatus(4, 4, 0)).toBe("Semua Tuntas");
+  });
+
+  it("supports single-ekskul legacy storage and multi-ekskul round-trip serialization", () => {
+    // 0 item
+    const empty = serializeEkskulList([{ nama: " ", nilai: "", keterangan: "" }]);
+    expect(empty.ekskulNama).toBeNull();
+    expect(empty.ekskulNilai).toBeNull();
+    expect(empty.ekskulKeterangan).toBeNull();
+    expect(parseEkskulList(empty)).toEqual([]);
+
+    // 1 item -> tersimpan sebagai teks biasa (kompatibel penuh dengan format lama)
+    const single = serializeEkskulList([
+      {
+        nama: " Pramuka Dirgantara ",
+        nilai: "Sangat Baik",
+        keterangan: " Aktif baris-berbaris ",
+      },
+    ]);
+    expect(single.ekskulNama).toBe("Pramuka Dirgantara");
+    expect(single.ekskulNilai).toBe("Sangat Baik");
+    expect(single.ekskulKeterangan).toBe("Aktif baris-berbaris");
+    expect(parseEkskulList(single)).toEqual([
+      {
+        nama: "Pramuka Dirgantara",
+        nilai: "Sangat Baik",
+        keterangan: "Aktif baris-berbaris",
+      },
+    ]);
+
+    // 2+ item -> tersimpan multi-ekskul JSON + ringkasan nama
+    const multi = serializeEkskulList([
+      { nama: "Pramuka", nilai: "Sangat Baik", keterangan: "Aktif upacara" },
+      { nama: "   ", nilai: "", keterangan: "" },
+      { nama: "Paskibra", nilai: "Baik", keterangan: "Disiplin latihan" },
+      { nama: "Futsal", nilai: "Sangat Baik", keterangan: "Juara turnamen" },
+    ]);
+    expect(multi.ekskulNama).toBe("Pramuka, Paskibra, Futsal");
+    expect(multi.ekskulKeterangan?.startsWith(MULTI_EKSKUL_PREFIX)).toBe(true);
+    expect(parseEkskulList(multi)).toEqual([
+      { nama: "Pramuka", nilai: "Sangat Baik", keterangan: "Aktif upacara" },
+      { nama: "Paskibra", nilai: "Baik", keterangan: "Disiplin latihan" },
+      { nama: "Futsal", nilai: "Sangat Baik", keterangan: "Juara turnamen" },
+    ]);
+
+    // getReportEkskulList fallback & priority
+    expect(
+      getReportEkskulList({
+        ekskul: { nama: "PMR", nilai: "Baik", keterangan: "Siaga UKS" },
+      })
+    ).toEqual([{ nama: "PMR", nilai: "Baik", keterangan: "Siaga UKS" }]);
+
+    expect(
+      getReportEkskulList({
+        ekskulList: [
+          { nama: "Pramuka", nilai: "Sangat Baik", keterangan: "Aktif" },
+          { nama: "Robotika", nilai: "Baik", keterangan: "Kreatif" },
+        ],
+        ekskul: { nama: "Pramuka", nilai: "Sangat Baik", keterangan: "Aktif" },
+      })
+    ).toHaveLength(2);
   });
 });

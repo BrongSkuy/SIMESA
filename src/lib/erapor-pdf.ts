@@ -1,6 +1,7 @@
 "use client";
 
 import type { StudentReportCardData } from "@/lib/erapor";
+import { getReportEkskulList } from "@/lib/erapor-utils";
 import {
   SCHOOL_IDENTITY,
   formatLetterDateIndonesia,
@@ -308,19 +309,23 @@ export async function downloadStudentReportPdf(
   doc.text("C. KETIDAKHADIRAN (SEMESTER)", rightStartX, cursorY);
   cursorY += 2.2;
 
+  const ekskulItems = getReportEkskulList(data);
+  const ekskulBodyRows =
+    ekskulItems.length > 0
+      ? ekskulItems.map((item, idx) => [
+          String(idx + 1),
+          item.nama || "-",
+          item.nilai || "-",
+          item.keterangan || "-",
+        ])
+      : [["1", "-", "-", "-"]];
+
   autoTable(doc, {
     startY: cursorY,
     margin: { left: marginX, right: pageWidth - marginX - leftWidth },
     tableWidth: leftWidth,
     head: [["No", "Kegiatan", "Nilai", "Keterangan"]],
-    body: [
-      [
-        "1",
-        data.ekskul?.nama?.trim() || "-",
-        data.ekskul?.nilai?.trim() || "-",
-        data.ekskul?.keterangan?.trim() || "-",
-      ],
-    ],
+    body: ekskulBodyRows,
     theme: "grid",
     styles: {
       font: "helvetica",
@@ -382,6 +387,10 @@ export async function downloadStudentReportPdf(
       ?.finalY ?? cursorY + 24;
 
   cursorY = Math.max(afterB, afterC) + 6;
+  if (cursorY > pageHeight - 65) {
+    doc.addPage();
+    cursorY = 16;
+  }
 
   // 6. BAGIAN D — CATATAN WALI KELAS
   doc.setFont("helvetica", "bold");

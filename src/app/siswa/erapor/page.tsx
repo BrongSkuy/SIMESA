@@ -26,6 +26,7 @@ import type { StudentReportCardData } from "@/lib/erapor";
 import {
   DEFAULT_KKM_FALLBACK,
   getKkmAverageColorInfo,
+  getReportEkskulList,
   getStudentEraporGateInfo,
   type EraporStatus,
 } from "@/lib/erapor-utils";
@@ -355,33 +356,47 @@ export default function SiswaEraporPage() {
                 </p>
               )}
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2 shadow-xs">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2.5 shadow-xs">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Ekstrakurikuler
               </h3>
-              {data.ekskul?.nama?.trim() ? (
-                <>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-slate-900">
-                      {data.ekskul.nama.trim()}
-                    </span>
-                    {data.ekskul.nilai?.trim() && (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        {data.ekskul.nilai.trim()}
-                      </span>
-                    )}
-                  </div>
-                  {data.ekskul.keterangan?.trim() && (
-                    <p className="text-xs text-slate-600 leading-relaxed">
-                      {data.ekskul.keterangan.trim()}
+              {(() => {
+                const ekskulItems = getReportEkskulList(data);
+                if (ekskulItems.length === 0) {
+                  return (
+                    <p className="text-xs text-slate-400">
+                      Belum ada data ekstrakurikuler.
                     </p>
-                  )}
-                </>
-              ) : (
-                <p className="text-xs text-slate-400">
-                  Belum ada data ekstrakurikuler.
-                </p>
-              )}
+                  );
+                }
+                return (
+                  <div className="divide-y divide-slate-100">
+                    {ekskulItems.map((item, idx) => (
+                      <div
+                        key={`${item.nama}-${idx}`}
+                        className="py-2 first:pt-0 last:pb-0 space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-slate-900">
+                            {ekskulItems.length > 1 ? `${idx + 1}. ` : ""}
+                            {item.nama || "-"}
+                          </span>
+                          {item.nilai && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                              {item.nilai}
+                            </span>
+                          )}
+                        </div>
+                        {item.keterangan && (
+                          <p className="text-xs text-slate-600 leading-relaxed">
+                            {item.keterangan}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
             </div>
           </div>
         </div>

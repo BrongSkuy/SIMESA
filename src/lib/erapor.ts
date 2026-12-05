@@ -16,6 +16,8 @@ import {
   DEFAULT_KKM_FALLBACK,
   DEFAULT_KKM_KEY,
   computeKetuntasanStatus,
+  parseEkskulList,
+  type EraporEkskulItem,
 } from "@/lib/erapor-utils";
 import { SCHOOL_IDENTITY } from "@/lib/school-letterhead";
 
@@ -76,11 +78,8 @@ export interface StudentReportCardData {
     total: number;
     persentase: number;
   };
-  ekskul: {
-    nama: string;
-    nilai: string;
-    keterangan: string;
-  };
+  ekskul: EraporEkskulItem;
+  ekskulList: EraporEkskulItem[];
   catatanWaliKelas: string;
   statusRapor: "Draf" | "Disahkan" | "Diterbitkan";
   updatedAt: string;
@@ -456,9 +455,12 @@ export async function getStudentReportCard(
   // Catatan Wali Kelas & Ekskul (jangan isi teks palsu bila memang belum diinput)
   const noteRow = reportNotesRows[0];
   const catatanWaliKelas = noteRow?.catatanWaliKelas?.trim() || "";
-  const ekskulNama = noteRow?.ekskulNama?.trim() || "";
-  const ekskulNilai = noteRow?.ekskulNilai?.trim() || "";
-  const ekskulKeterangan = noteRow?.ekskulKeterangan?.trim() || "";
+  const ekskulList = parseEkskulList(noteRow);
+  const primaryEkskul = ekskulList[0] || {
+    nama: "",
+    nilai: "",
+    keterangan: "",
+  };
   const statusRapor = (noteRow?.statusRapor as "Draf" | "Disahkan" | "Diterbitkan") || "Draf";
   const updatedAt = noteRow?.updatedAt || new Date().toISOString();
 
@@ -506,11 +508,8 @@ export async function getStudentReportCard(
       total: totalAbsen,
       persentase: persentaseKehadiran,
     },
-    ekskul: {
-      nama: ekskulNama,
-      nilai: ekskulNilai,
-      keterangan: ekskulKeterangan,
-    },
+    ekskul: primaryEkskul,
+    ekskulList,
     catatanWaliKelas,
     statusRapor,
     updatedAt,
@@ -1302,11 +1301,17 @@ export async function getBulkStudentReportCards(params: {
         total: totalAbsen,
         persentase: persentaseKehadiran,
       },
-      ekskul: {
-        nama: noteRow?.ekskulNama?.trim() || "",
-        nilai: noteRow?.ekskulNilai?.trim() || "",
-        keterangan: noteRow?.ekskulKeterangan?.trim() || "",
-      },
+      ...(() => {
+        const parsedEkskulList = parseEkskulList(noteRow);
+        return {
+          ekskul: parsedEkskulList[0] || {
+            nama: "",
+            nilai: "",
+            keterangan: "",
+          },
+          ekskulList: parsedEkskulList,
+        };
+      })(),
       catatanWaliKelas: noteRow?.catatanWaliKelas?.trim() || "",
       statusRapor:
         (noteRow?.statusRapor as "Draf" | "Disahkan" | "Diterbitkan") || "Draf",

@@ -6,7 +6,12 @@ import { and, eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { resolveEraporAccessForUser } from "@/lib/erapor-auth";
-import { canAccessEraporClass, hasValidMapelScore } from "@/lib/erapor-utils";
+import {
+  canAccessEraporClass,
+  hasValidMapelScore,
+  parseEkskulList,
+  serializeEkskulList,
+} from "@/lib/erapor-utils";
 import { DEFAULT_PERIODE } from "@/lib/utils";
 import { logActivity } from "@/lib/audit-server";
 
@@ -80,7 +85,14 @@ export async function GET(request: NextRequest) {
         )
       );
 
-    return NextResponse.json({ data: notes || null });
+    return NextResponse.json({
+      data: notes
+        ? {
+            ...notes,
+            ekskulList: parseEkskulList(notes),
+          }
+        : null,
+    });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Gagal memuat catatan rapor";
     return NextResponse.json({ error: msg }, { status: 500 });
@@ -112,9 +124,16 @@ export async function POST(request: NextRequest) {
     const studentId = body.studentId;
     let periode = body.periode;
     const catatanWaliKelas = body.catatanWaliKelas || null;
-    const ekskulNama = body.ekskulNama || null;
-    const ekskulNilai = body.ekskulNilai || null;
-    const ekskulKeterangan = body.ekskulKeterangan || null;
+    const serializedEkskul = Array.isArray(body.ekskulList)
+      ? serializeEkskulList(body.ekskulList)
+      : serializeEkskulList([
+          {
+            nama: body.ekskulNama || "",
+            nilai: body.ekskulNilai || "",
+            keterangan: body.ekskulKeterangan || "",
+          },
+        ]);
+    const { ekskulNama, ekskulNilai, ekskulKeterangan } = serializedEkskul;
     const statusRapor = (body.statusRapor || "Draf") as "Draf" | "Disahkan" | "Diterbitkan";
 
     const [existingStudent] = await db
@@ -246,6 +265,7 @@ export async function POST(request: NextRequest) {
         statusRapor,
         ekskulNama,
         ekskulNilai,
+        ekskulCount: serializedEkskul.normalizedList.length,
       },
       ipAddress,
     });

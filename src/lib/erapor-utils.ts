@@ -395,3 +395,139 @@ export function computeKetuntasanStatus(
   }
   return "Semua Tuntas";
 }
+
+// ============================================================
+// Multi-Ekstrakurikuler Serialization & Parsing (Zero-Migration)
+// ============================================================
+
+export interface EraporEkskulItem {
+  nama: string;
+  nilai: string;
+  keterangan: string;
+}
+
+export const MULTI_EKSKUL_PREFIX = "__EKSKUL_JSON__:";
+
+/**
+ * Mem-parse daftar ekstrakurikuler dari record `student_report_notes`.
+ * Mendukung baik format legacy 1 ekskul (teks biasa) maupun format multi-ekskul JSON.
+ */
+export function parseEkskulList(
+  row?: {
+    ekskulNama?: string | null;
+    ekskulNilai?: string | null;
+    ekskulKeterangan?: string | null;
+  } | null
+): EraporEkskulItem[] {
+  if (!row) return [];
+
+  const rawKet = row.ekskulKeterangan?.trim() || "";
+  if (rawKet.startsWith(MULTI_EKSKUL_PREFIX)) {
+    try {
+      const parsed = JSON.parse(rawKet.slice(MULTI_EKSKUL_PREFIX.length));
+      if (Array.isArray(parsed)) {
+        return parsed
+          .map((item) => ({
+            nama: typeof item?.nama === "string" ? item.nama.trim() : "",
+            nilai: typeof item?.nilai === "string" ? item.nilai.trim() : "",
+            keterangan:
+              typeof item?.keterangan === "string"
+                ? item.keterangan.trim()
+                : "",
+          }))
+          .filter((item) => Boolean(item.nama || item.nilai || item.keterangan));
+      }
+    } catch {
+      // Fallback ke parsing tunggal bila JSON rusak
+    }
+  }
+
+  const nama = row.ekskulNama?.trim() || "";
+  const nilai = row.ekskulNilai?.trim() || "";
+  const keterangan = rawKet.startsWith(MULTI_EKSKUL_PREFIX) ? "" : rawKet;
+
+  if (!nama && !nilai && !keterangan) return [];
+  return [{ nama, nilai, keterangan }];
+}
+
+/**
+ * Menormalkan dan men-serialisasi daftar ekstrakurikuler ke 3 kolom existing `student_report_notes`:
+ * - 0 item  : seluruh kolom null
+ * - 1 item  : tersimpan teks biasa (100% kompatibel dengan format lama)
+ * - 2+ item : `ekskulNama` menyimpan ringkasan nama dipisah koma, `ekskulKeterangan` menyimpan payload JSON ber-prefix.
+ */
+export function serializeEkskulList(
+  items?: readonly Partial<EraporEkskulItem>[] | null
+): {
+  ekskulNama: string | null;
+  ekskulNilai: string | null;
+  ekskulKeterangan: string | null;
+  normalizedList: EraporEkskulItem[];
+} {
+  const normalizedList: EraporEkskulItem[] = (items || [])
+    .map((item) => ({
+      nama: String(item?.nama ?? "").trim(),
+      nilai: String(item?.nilai ?? "").trim(),
+      keterangan: String(item?.keterangan ?? "").trim(),
+    }))
+    .filter((item) => Boolean(item.nama || item.nilai || item.keterangan));
+
+  if (normalizedList.length === 0) {
+    return {
+      ekskulNama: null,
+      ekskulNilai: null,
+      ekskulKeterangan: null,
+      normalizedList: [],
+    };
+  }
+
+  if (normalizedList.length === 1) {
+    const [single] = normalizedList;
+    return {
+      ekskulNama: single.nama || null,
+      ekskulNilai: single.nilai || null,
+      ekskulKeterangan: single.keterangan || null,
+      normalizedList,
+    };
+  }
+
+  const summaryNames = normalizedList
+    .map((i) => i.nama)
+    .filter(Boolean)
+    .join(", ")
+    .slice(0, 200);
+
+  return {
+    ekskulNama: summaryNames || null,
+    ekskulNilai: normalizedList[0]?.nilai || null,
+    ekskulKeterangan: `${MULTI_EKSKUL_PREFIX}${JSON.stringify(normalizedList)}`,
+    normalizedList,
+  };
+}
+
+/**
+ * Mengambil daftar ekstrakurikuler dari objek `StudentReportCardData` secara aman
+ * (mengutamakan `ekskulList`, dengan fallback ke `ekskul` tunggal).
+ */
+export function getReportEkskulList(
+  data?: {
+    ekskulList?: readonly EraporEkskulItem[] | null;
+    ekskul?: Partial<EraporEkskulItem> | null;
+  } | null
+): EraporEkskulItem[] {
+  if (!data) return [];
+  if (Array.isArray(data.ekskulList)) {
+    return data.ekskulList
+      .map((item) => ({
+        nama: String(item?.nama ?? "").trim(),
+        nilai: String(item?.nilai ?? "").trim(),
+        keterangan: String(item?.keterangan ?? "").trim(),
+      }))
+      .filter((item) => Boolean(item.nama || item.nilai || item.keterangan));
+  }
+  const nama = String(data.ekskul?.nama ?? "").trim();
+  const nilai = String(data.ekskul?.nilai ?? "").trim();
+  const keterangan = String(data.ekskul?.keterangan ?? "").trim();
+  if (!nama && !nilai && !keterangan) return [];
+  return [{ nama, nilai, keterangan }];
+}

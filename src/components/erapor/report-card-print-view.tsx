@@ -4,6 +4,7 @@ import React from "react";
 import { Printer, FileSpreadsheet, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StudentReportCardData } from "@/lib/erapor";
+import { getReportEkskulList } from "@/lib/erapor-utils";
 import { SCHOOL_IDENTITY } from "@/lib/school-letterhead";
 import { OfficialLetterheadPreview } from "@/components/shared/official-letterhead-preview";
 
@@ -224,6 +225,30 @@ function escapeHtml(val: unknown): string {
 }
 
 export function buildReportCardPageHtml(data: StudentReportCardData): string {
+  const ekskulItems = getReportEkskulList(data);
+  const ekskulRowsHtml =
+    ekskulItems.length > 0
+      ? ekskulItems
+          .map(
+            (item, idx) => `
+              <tr>
+                <td style="text-align: center;">${idx + 1}</td>
+                <td><strong>${escapeHtml(item.nama || "-")}</strong></td>
+                <td style="text-align: center; font-weight: bold; color: #000;">${escapeHtml(item.nilai || "-")}</td>
+                <td style="font-size: 7.5pt;">${escapeHtml(item.keterangan || "-")}</td>
+              </tr>
+            `
+          )
+          .join("")
+      : `
+              <tr>
+                <td style="text-align: center;">1</td>
+                <td><strong>-</strong></td>
+                <td style="text-align: center; font-weight: bold; color: #000;">-</td>
+                <td style="font-size: 7.5pt;">-</td>
+              </tr>
+            `;
+
   return `
     <div class="rapor-page">
       <div class="kop-wrapper">
@@ -340,12 +365,7 @@ export function buildReportCardPageHtml(data: StudentReportCardData): string {
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td style="text-align: center;">1</td>
-                <td><strong>${escapeHtml(data.ekskul?.nama || "-")}</strong></td>
-                <td style="text-align: center; font-weight: bold; color: #000;">${escapeHtml(data.ekskul?.nilai || "-")}</td>
-                <td style="font-size: 7.5pt;">${escapeHtml(data.ekskul?.keterangan || "-")}</td>
-              </tr>
+              ${ekskulRowsHtml}
             </tbody>
           </table>
         </div>
@@ -520,7 +540,7 @@ export function ReportCardPrintView({
                 Pratinjau E-Rapor Siswa ({data.student.namaLengkap})
               </h3>
               <p className="text-xs text-slate-500">
-                Dokumen hasil belajar siswa siap cetak format A4 standar resmi sekolah
+                Dokumen hasil belajar siswa siap cetak standar resmi sekolah
               </p>
             </div>
           </div>
@@ -532,7 +552,7 @@ export function ReportCardPrintView({
               className="gap-1.5 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-sm cursor-pointer"
             >
               <Printer className="w-4 h-4" />
-              <span>Cetak Dokumen (A4)</span>
+              <span>Cetak Dokumen</span>
             </Button>
             {onBack && (
               <Button
@@ -717,18 +737,43 @@ export function ReportCardPrintView({
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td className="border border-zinc-400 px-2 py-2 text-center">1</td>
-                  <td className="border border-zinc-400 px-3 py-2 font-medium">
-                    {data.ekskul?.nama?.trim() || "-"}
-                  </td>
-                  <td className="border border-zinc-400 px-2 py-2 text-center font-semibold text-zinc-900">
-                    {data.ekskul?.nilai?.trim() || "-"}
-                  </td>
-                  <td className="border border-zinc-400 px-3 py-2 text-[11px] text-zinc-600">
-                    {data.ekskul?.keterangan?.trim() || "-"}
-                  </td>
-                </tr>
+                {(() => {
+                  const ekskulItems = getReportEkskulList(data);
+                  if (ekskulItems.length === 0) {
+                    return (
+                      <tr>
+                        <td className="border border-zinc-400 px-2 py-2 text-center">
+                          1
+                        </td>
+                        <td className="border border-zinc-400 px-3 py-2 font-medium">
+                          -
+                        </td>
+                        <td className="border border-zinc-400 px-2 py-2 text-center font-semibold text-zinc-900">
+                          -
+                        </td>
+                        <td className="border border-zinc-400 px-3 py-2 text-[11px] text-zinc-600">
+                          -
+                        </td>
+                      </tr>
+                    );
+                  }
+                  return ekskulItems.map((item, idx) => (
+                    <tr key={`${item.nama}-${idx}`} className="align-top">
+                      <td className="border border-zinc-400 px-2 py-2 text-center">
+                        {idx + 1}
+                      </td>
+                      <td className="border border-zinc-400 px-3 py-2 font-medium">
+                        {item.nama || "-"}
+                      </td>
+                      <td className="border border-zinc-400 px-2 py-2 text-center font-semibold text-zinc-900">
+                        {item.nilai || "-"}
+                      </td>
+                      <td className="border border-zinc-400 px-3 py-2 text-[11px] text-zinc-600">
+                        {item.keterangan || "-"}
+                      </td>
+                    </tr>
+                  ));
+                })()}
               </tbody>
             </table>
           </div>

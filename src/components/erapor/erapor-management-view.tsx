@@ -60,7 +60,9 @@ import type {
 import {
   DEFAULT_KKM_FALLBACK,
   getKkmAverageColorInfo,
+  parseEkskulList,
   type EraporAccessInfo,
+  type EraporEkskulItem,
 } from "@/lib/erapor-utils";
 
 function getInitials(name: string): string {
@@ -172,12 +174,14 @@ export function EraporManagementView({
   const [noteModalOpen, setNoteModalOpen] = useState(false);
   const [selectedStudentForNote, setSelectedStudentForNote] =
     useState<ClassReportSummaryItem | null>(null);
-  const [noteForm, setNoteForm] = useState({
+  const [noteForm, setNoteForm] = useState<{
+    catatanWaliKelas: string;
+    ekskulList: EraporEkskulItem[];
+    statusRapor: "Draf" | "Disahkan" | "Diterbitkan";
+  }>({
     catatanWaliKelas: "",
-    ekskulNama: "",
-    ekskulNilai: "",
-    ekskulKeterangan: "",
-    statusRapor: "Draf" as "Draf" | "Disahkan" | "Diterbitkan",
+    ekskulList: [{ nama: "", nilai: "", keterangan: "" }],
+    statusRapor: "Draf",
   });
   const [savingNote, setSavingNote] = useState(false);
 
@@ -573,7 +577,7 @@ export function EraporManagementView({
           : `E-Rapor Kelas ${kelasParam}`;
 
       toast.success(
-        `Menyiapkan cetak massal untuk ${reports.length} lembar rapor A4...`
+        `Menyiapkan cetak massal untuk ${reports.length} lembar rapor...`
       );
       setBulkModalOpen(false);
       printReportCards(reports, titleLabel);
@@ -591,9 +595,7 @@ export function EraporManagementView({
     setSelectedStudentForNote(student);
     setNoteForm({
       catatanWaliKelas: "",
-      ekskulNama: "",
-      ekskulNilai: "",
-      ekskulKeterangan: "",
+      ekskulList: [{ nama: "", nilai: "", keterangan: "" }],
       statusRapor: student.statusRapor || "Draf",
     });
     try {
@@ -606,11 +608,17 @@ export function EraporManagementView({
         return;
       }
       if (json?.data) {
+        const parsedEkskul: EraporEkskulItem[] = Array.isArray(
+          json.data.ekskulList
+        )
+          ? json.data.ekskulList
+          : parseEkskulList(json.data);
         setNoteForm({
           catatanWaliKelas: json.data.catatanWaliKelas || "",
-          ekskulNama: json.data.ekskulNama || "",
-          ekskulNilai: json.data.ekskulNilai || "",
-          ekskulKeterangan: json.data.ekskulKeterangan || "",
+          ekskulList:
+            parsedEkskul.length > 0
+              ? parsedEkskul
+              : [{ nama: "", nilai: "", keterangan: "" }],
           statusRapor: json.data.statusRapor || student.statusRapor || "Draf",
         });
       }
@@ -632,9 +640,7 @@ export function EraporManagementView({
           studentId: selectedStudentForNote.studentId,
           periode: summaryData?.periode,
           catatanWaliKelas: noteForm.catatanWaliKelas,
-          ekskulNama: noteForm.ekskulNama,
-          ekskulNilai: noteForm.ekskulNilai,
-          ekskulKeterangan: noteForm.ekskulKeterangan,
+          ekskulList: noteForm.ekskulList,
           statusRapor: noteForm.statusRapor,
         }),
       });
