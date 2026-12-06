@@ -22,6 +22,7 @@ import {
   curriculumTargets,
   extracurricularEnrollments,
   extracurriculars,
+  whatsappLogs,
 } from "@/db/schema";
 import {
   user,
@@ -68,6 +69,7 @@ export async function POST() {
       await tx.delete(counselingSessions);
       await tx.delete(studentReportNotes);
       await tx.delete(curriculumTargets);
+      await tx.delete(whatsappLogs);
       await tx.delete(students);
       await tx.delete(teachers);
       await tx.delete(subjects);

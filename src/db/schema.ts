@@ -15,6 +15,9 @@ export const students = sqliteTable("students", {
   jenisKelamin: text("jenis_kelamin", { enum: ["L", "P"] }).notNull(),
   foto: text("foto"),
   status: text("status", { enum: ["aktif", "nonaktif"] }).notNull().default("aktif"),
+  namaOrtu: text("nama_ortu"),
+  noWaOrtu: text("no_wa_ortu"),
+  waOptIn: integer("wa_opt_in", { mode: "boolean" }).notNull().default(true),
 }, (table) => [
   index("students_user_idx").on(table.userId),
   index("students_kelas_idx").on(table.kelas),
@@ -29,6 +32,9 @@ export const teachers = sqliteTable("teachers", {
   jenisKelamin: text("jenis_kelamin", { enum: ["L", "P"] }).notNull().default("L"),
   foto: text("foto"),
   status: text("status", { enum: ["aktif", "nonaktif"] }).notNull().default("aktif"),
+  namaOrtu: text("nama_ortu"),
+  noWaOrtu: text("no_wa_ortu"),
+  waOptIn: integer("wa_opt_in", { mode: "boolean" }).notNull().default(true),
 }, (table) => [
   index("teachers_user_idx").on(table.userId),
 ]);
@@ -358,6 +364,11 @@ export const activityLogs = sqliteTable("activity_logs", {
       "E_RAPOR",
       "MANAJEMEN_PENGGUNA",
       "SISTEM",
+      "WHATSAPP_BOT",
+      "PERPUSTAKAAN",
+      "LMS",
+      "MADING",
+      "EVALUASI_GURU",
     ],
   }).notNull(),
   targetId: text("target_id"),
@@ -425,6 +436,153 @@ export const extracurricularEnrollments = sqliteTable("extracurricular_enrollmen
   index("extracurricular_enrollments_status_idx").on(table.status),
 ]);
 
+// --- Pengaturan WhatsApp Bot (Fitur 14 - Self-Hosted di Vercel) ---
+export const whatsappSettings = sqliteTable("whatsapp_settings", {
+  id: text("id").primaryKey().default("default"),
+  senderName: text("sender_name")
+    .notNull()
+    .default("SIMESA SMK Penerbangan Dirghantara"),
+  senderPhone: text("sender_phone").notNull().default("6285882689121"),
+  providerMode: text("provider_mode", {
+    enum: ["BAILEYS_SELFHOSTED", "SIMULATION"],
+  })
+    .notNull()
+    .default("SIMULATION"),
+  triggerMode: text("trigger_mode", {
+    enum: ["SCHEDULED_DAILY", "REALTIME_ON_ALFA", "HYBRID"],
+  })
+    .notNull()
+    .default("HYBRID"),
+  autoScheduleEnabled: integer("auto_schedule_enabled", { mode: "boolean" })
+    .notNull()
+    .default(true),
+  scheduledTime: text("scheduled_time").notNull().default("09:30"), // HH:MM WIB
+  scheduledDays: text("scheduled_days").notNull().default("[1,2,3,4,5]"), // JSON array hari 0-6
+  timezone: text("timezone").notNull().default("Asia/Jakarta"),
+  notifyStatuses: text("notify_statuses").notNull().default('["Alfa"]'), // JSON array status kehadiran
+  activeTemplateKode: text("active_template_kode")
+    .notNull()
+    .default("PRESENSI_HARIAN"),
+  vercelScheduleName: text("vercel_schedule_name")
+    .notNull()
+    .default("simesa-wa-attendance-daily"),
+  vercelScheduleSyncedAt: text("vercel_schedule_synced_at"),
+  vercelScheduleSyncStatus: text("vercel_schedule_sync_status"),
+  messageDelayMs: integer("message_delay_ms").notNull().default(3000),
+  quietHoursStart: text("quiet_hours_start").notNull().default("20:00"),
+  quietHoursEnd: text("quiet_hours_end").notNull().default("06:00"),
+  retryLimit: integer("retry_limit").notNull().default(3),
+  updatedBy: text("updated_by"),
+  updatedAt: text("updated_at")
+    .notNull()
+    .$defaultFn(() => new Date().toISOString()),
+});
+
+// --- Penyimpanan Kredensial Sesi WhatsApp Terenkripsi (Baileys di Turso) ---
+export const whatsappAuthState = sqliteTable("whatsapp_auth_state", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(), // Terenkripsi AES-256-GCM
+  updatedAt: text("updated_at")
+    .notNull()
+    .$defaultFn(() => new Date().toISOString()),
+});
+
+// --- Status Koneksi Perangkat & QR / Pairing Code ---
+export const whatsappSessionStatus = sqliteTable("whatsapp_session_status", {
+  id: text("id").primaryKey().default("default"),
+  status: text("status", {
+    enum: [
+      "DISCONNECTED",
+      "CONNECTING",
+      "QR_READY",
+      "PAIRING_CODE_READY",
+      "CONNECTED",
+      "ERROR",
+    ],
+  })
+    .notNull()
+    .default("DISCONNECTED"),
+  qrCodeData: text("qr_code_data"),
+  pairingCode: text("pairing_code"),
+  connectedPhone: text("connected_phone"),
+  requestedAction: text("requested_action", {
+    enum: ["NONE", "CONNECT_QR", "CONNECT_PAIRING", "DISCONNECT"],
+  })
+    .notNull()
+    .default("NONE"),
+  requestedPhone: text("requested_phone"),
+  lastError: text("last_error"),
+  lastHeartbeatAt: text("last_heartbeat_at"),
+  updatedAt: text("updated_at")
+    .notNull()
+    .$defaultFn(() => new Date().toISOString()),
+});
+
+// --- Template Pesan WhatsApp ---
+export const whatsappTemplates = sqliteTable("whatsapp_templates", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
+  kode: text("kode").notNull().unique(),
+  nama: text("nama").notNull(),
+  kategori: text("kategori", {
+    enum: ["Presensi", "Pengumuman", "Kedisiplinan"],
+  })
+    .notNull()
+    .default("Presensi"),
+  isiTemplate: text("isi_template").notNull(),
+  isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+  updatedAt: text("updated_at")
+    .notNull()
+    .$defaultFn(() => new Date().toISOString()),
+});
+
+// --- Riwayat Pengiriman Notifikasi WhatsApp ---
+export const whatsappLogs = sqliteTable(
+  "whatsapp_logs",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    studentId: text("student_id"),
+    senderPhone: text("sender_phone").notNull(),
+    recipientName: text("recipient_name").notNull(),
+    recipientPhone: text("recipient_phone").notNull(),
+    kategori: text("kategori", {
+      enum: [
+        "Notifikasi Terjadwal",
+        "Notifikasi Alfa",
+        "Siaran Pengumuman",
+        "Uji Kirim",
+      ],
+    }).notNull(),
+    triggerMode: text("trigger_mode").notNull(),
+    executionId: text("execution_id"),
+    templateKode: text("template_kode"),
+    pesan: text("pesan").notNull(),
+    attendanceKey: text("attendance_key"),
+    status: text("status", {
+      enum: ["Antrean", "Terkirim", "Gagal", "Simulasi"],
+    })
+      .notNull()
+      .default("Antrean"),
+    providerResponse: text("provider_response"),
+    retryCount: integer("retry_count").notNull().default(0),
+    sentByUserId: text("sent_by_user_id"),
+    createdAt: text("created_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+    sentAt: text("sent_at"),
+  },
+  (table) => [
+    index("whatsapp_logs_student_idx").on(table.studentId),
+    index("whatsapp_logs_status_idx").on(table.status),
+    index("whatsapp_logs_created_at_idx").on(table.createdAt),
+    index("whatsapp_logs_attendance_key_idx").on(table.attendanceKey),
+    index("whatsapp_logs_execution_id_idx").on(table.executionId),
+  ]
+);
+
 // ============================================================
 // Type exports
 // ============================================================
@@ -465,3 +623,11 @@ export type ExtracurricularRow = typeof extracurriculars.$inferSelect;
 export type NewExtracurricularRow = typeof extracurriculars.$inferInsert;
 export type ExtracurricularEnrollmentRow = typeof extracurricularEnrollments.$inferSelect;
 export type NewExtracurricularEnrollmentRow = typeof extracurricularEnrollments.$inferInsert;
+export type WhatsappSettings = typeof whatsappSettings.$inferSelect;
+export type NewWhatsappSettings = typeof whatsappSettings.$inferInsert;
+export type WhatsappAuthState = typeof whatsappAuthState.$inferSelect;
+export type WhatsappSessionStatus = typeof whatsappSessionStatus.$inferSelect;
+export type WhatsappTemplate = typeof whatsappTemplates.$inferSelect;
+export type NewWhatsappTemplate = typeof whatsappTemplates.$inferInsert;
+export type WhatsappLog = typeof whatsappLogs.$inferSelect;
+export type NewWhatsappLog = typeof whatsappLogs.$inferInsert;

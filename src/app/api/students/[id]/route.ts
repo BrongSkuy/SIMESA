@@ -14,11 +14,13 @@ import {
   dispensationLetters,
   homeVisitLetters,
   studentReportNotes,
+  whatsappLogs,
 } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getRequestAuth } from "@/lib/rbac-server";
 import { logActivity } from "@/lib/audit-server";
 import { syncPublishedSpkSnapshotIfActive } from "@/lib/spk";
+import { normalizeIndonesiaPhone } from "@/lib/whatsapp";
 
 // PUT /api/students/[id] — update student
 export async function PUT(
@@ -50,6 +52,26 @@ export async function PUT(
     };
     if (body.foto !== undefined) {
       updatePayload.foto = body.foto;
+    }
+    if (body.namaOrtu !== undefined) {
+      updatePayload.namaOrtu = body.namaOrtu?.trim() || null;
+    }
+    if (body.noWaOrtu !== undefined) {
+      if (body.noWaOrtu && body.noWaOrtu.trim() !== "") {
+        const normalizedWa = normalizeIndonesiaPhone(body.noWaOrtu);
+        if (!normalizedWa) {
+          return NextResponse.json(
+            { error: "Format nomor WhatsApp orang tua tidak valid" },
+            { status: 400 }
+          );
+        }
+        updatePayload.noWaOrtu = normalizedWa;
+      } else {
+        updatePayload.noWaOrtu = null;
+      }
+    }
+    if (body.waOptIn !== undefined) {
+      updatePayload.waOptIn = body.waOptIn;
     }
     if (body.nis) {
       // Check duplicate NIS
@@ -205,6 +227,9 @@ export async function DELETE(
       await tx
         .delete(studentReportNotes)
         .where(eq(studentReportNotes.studentId, id));
+      await tx
+        .delete(whatsappLogs)
+        .where(eq(whatsappLogs.studentId, id));
 
       // Delete auth user if it exists
       if (student.userId) {

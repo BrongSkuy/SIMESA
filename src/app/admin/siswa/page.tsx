@@ -64,6 +64,9 @@ interface StudentRow {
   jenisKelamin: "L" | "P";
   status: "aktif" | "nonaktif";
   foto?: string | null;
+  namaOrtu?: string | null;
+  noWaOrtu?: string | null;
+  waOptIn?: boolean;
 }
 
 interface KelasRow {
@@ -112,6 +115,8 @@ export default function AdminSiswaPage() {
   const [formJk, setFormJk] = useState("");
   const [formStatus, setFormStatus] = useState("aktif");
   const [formFoto, setFormFoto] = useState<string | null>(null);
+  const [formNamaOrtu, setFormNamaOrtu] = useState("");
+  const [formNoWaOrtu, setFormNoWaOrtu] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const editPhotoInputRef = useRef<HTMLInputElement>(null);
@@ -164,6 +169,8 @@ export default function AdminSiswaPage() {
     setFormJk("");
     setFormStatus("aktif");
     setFormFoto(null);
+    setFormNamaOrtu("");
+    setFormNoWaOrtu("");
     setEditId(null);
   };
 
@@ -200,6 +207,8 @@ export default function AdminSiswaPage() {
           angkatan: formAngkatan,
           jenisKelamin: formJk,
           foto: formFoto,
+          namaOrtu: formNamaOrtu.trim() || null,
+          noWaOrtu: formNoWaOrtu.trim() || null,
         }),
       });
 
@@ -230,6 +239,8 @@ export default function AdminSiswaPage() {
     setFormJk(siswa.jenisKelamin);
     setFormStatus(siswa.status);
     setFormFoto(siswa.foto || null);
+    setFormNamaOrtu(siswa.namaOrtu || "");
+    setFormNoWaOrtu(siswa.noWaOrtu || "");
     setEditOpen(true);
   };
 
@@ -251,6 +262,8 @@ export default function AdminSiswaPage() {
           jenisKelamin: formJk,
           status: formStatus,
           foto: formFoto,
+          namaOrtu: formNamaOrtu.trim() || null,
+          noWaOrtu: formNoWaOrtu.trim() || null,
         }),
       });
 
@@ -306,6 +319,8 @@ export default function AdminSiswaPage() {
         Kelas: defaultKelas,
         Angkatan: "2024",
         JenisKelamin: "L",
+        NamaOrtu: "Bapak Ziyad",
+        NoWaOrtu: "628815372813",
       },
     ];
     try {
@@ -378,6 +393,21 @@ export default function AdminSiswaPage() {
                   error: "Gunakan L untuk Laki-laki atau P untuk Perempuan.",
                 },
               },
+              {
+                key: "NamaOrtu",
+                header: "NamaOrtu",
+                minWidth: 22,
+                align: "left",
+                isInputColumn: true,
+              },
+              {
+                key: "NoWaOrtu",
+                header: "NoWaOrtu",
+                minWidth: 18,
+                align: "center",
+                numFmt: "@",
+                isInputColumn: true,
+              },
             ],
             rows: templateData,
             extraInputRows: 25,
@@ -420,6 +450,16 @@ export default function AdminSiswaPage() {
               aturan: "Wajib 'L' (Laki-laki) atau 'P' (Perempuan).",
               contoh: "L",
             },
+            {
+              kolom: "NamaOrtu",
+              aturan: "Opsional. Nama orang tua atau wali siswa.",
+              contoh: "Bapak Ziyad",
+            },
+            {
+              kolom: "NoWaOrtu",
+              aturan: "Opsional. Nomor WhatsApp orang tua (format 628... atau 08...).",
+              contoh: "628815372813",
+            },
           ],
         }
       );
@@ -441,6 +481,8 @@ export default function AdminSiswaPage() {
       Kelas: s.kelas,
       Angkatan: s.angkatan,
       JenisKelamin: s.jenisKelamin,
+      NamaOrtu: s.namaOrtu || "-",
+      NoWaOrtu: s.noWaOrtu || "-",
       Status: s.status,
     }));
     try {
@@ -485,6 +527,19 @@ export default function AdminSiswaPage() {
               header: "Jenis Kelamin",
               width: 15,
               align: "center",
+            },
+            {
+              key: "NamaOrtu",
+              header: "Nama Orang Tua",
+              minWidth: 22,
+              align: "left",
+            },
+            {
+              key: "NoWaOrtu",
+              header: "No WhatsApp Ortu",
+              minWidth: 18,
+              align: "center",
+              numFmt: "@",
             },
             {
               key: "Status",
@@ -535,6 +590,12 @@ export default function AdminSiswaPage() {
         jenisKelamin: String(
           row.JenisKelamin || row.jenisKelamin || row["Jenis Kelamin"] || ""
         ).trim(),
+        namaOrtu: String(
+          row.NamaOrtu || row.namaOrtu || row["Nama Orang Tua"] || ""
+        ).trim() || undefined,
+        noWaOrtu: String(
+          row.NoWaOrtu || row.noWaOrtu || row["No WhatsApp Ortu"] || ""
+        ).trim() || undefined,
       }));
 
       const res = await fetch("/api/students/bulk", {
@@ -817,6 +878,32 @@ export default function AdminSiswaPage() {
                   />
                 </div>
               </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="nama-ortu" className="text-xs font-semibold">
+                    Nama Orang Tua
+                  </Label>
+                  <Input
+                    id="nama-ortu"
+                    placeholder="Opsional, misal: Bapak Ziyad"
+                    value={formNamaOrtu}
+                    onChange={(e) => setFormNamaOrtu(e.target.value)}
+                    className="h-9 text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="wa-ortu" className="text-xs font-semibold">
+                    Nomor WhatsApp Orang Tua
+                  </Label>
+                  <Input
+                    id="wa-ortu"
+                    placeholder="Contoh: 628815372813"
+                    value={formNoWaOrtu}
+                    onChange={(e) => setFormNoWaOrtu(e.target.value)}
+                    className="h-9 text-xs font-mono"
+                  />
+                </div>
+              </div>
             </div>
             <DialogFooter>
               <Button
@@ -1003,6 +1090,32 @@ export default function AdminSiswaPage() {
                       <SelectItem value="nonaktif">Nonaktif</SelectItem>
                     </SelectContent>
                   </Select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-nama-ortu" className="text-xs font-semibold">
+                    Nama Orang Tua
+                  </Label>
+                  <Input
+                    id="edit-nama-ortu"
+                    placeholder="Opsional, misal: Bapak Ziyad"
+                    value={formNamaOrtu}
+                    onChange={(e) => setFormNamaOrtu(e.target.value)}
+                    className="h-9 text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-wa-ortu" className="text-xs font-semibold">
+                    Nomor WhatsApp Orang Tua
+                  </Label>
+                  <Input
+                    id="edit-wa-ortu"
+                    placeholder="Contoh: 628815372813"
+                    value={formNoWaOrtu}
+                    onChange={(e) => setFormNoWaOrtu(e.target.value)}
+                    className="h-9 text-xs font-mono"
+                  />
                 </div>
               </div>
             </div>

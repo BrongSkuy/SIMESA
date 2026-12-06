@@ -15,6 +15,7 @@ const eslintConfig = defineConfig([
     "scratch/**",
     "scratch-clear-db.ts",
     "test-auth.ts",
+    "workers/**",
   ]),
 ]);
 

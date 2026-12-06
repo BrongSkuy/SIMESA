@@ -360,7 +360,14 @@ export default function GuruAbsensiPage() {
         throw new Error(result?.error || "Gagal menyimpan absensi");
       }
 
-      toast.success(`Absensi berhasil disimpan! (${result.count} siswa)`);
+      const waProcessed =
+        (result?.whatsappSummary?.simulated || 0) +
+        (result?.whatsappSummary?.queued || 0);
+      toast.success(
+        waProcessed > 0
+          ? `Absensi berhasil disimpan (${result.count} siswa) dan ${waProcessed} notifikasi WhatsApp Alfa diproses.`
+          : `Absensi berhasil disimpan! (${result.count} siswa)`
+      );
       handleLoadGrid();
     } catch (err: unknown) {
       const msg =
