@@ -583,6 +583,34 @@ export const whatsappLogs = sqliteTable(
   ]
 );
 
+// --- Konfirmasi Pantauan Orang Tua (Fitur 13 - Monitoring Kehadiran Orang Tua) ---
+export const parentAcknowledgements = sqliteTable(
+  "parent_acknowledgements",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    studentId: text("student_id").notNull(),
+    referenceType: text("reference_type", {
+      enum: ["ABSENSI_ALFA", "PELANGGARAN", "CATATAN_WALI", "SURAT_PERINGATAN"],
+    }).notNull(),
+    referenceId: text("reference_id").notNull(),
+    acknowledgedByName: text("acknowledged_by_name").notNull(),
+    catatanOrangTua: text("catatan_orang_tua"),
+    acknowledgedAt: text("acknowledged_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (table) => [
+    uniqueIndex("parent_ack_unique_idx").on(
+      table.studentId,
+      table.referenceType,
+      table.referenceId
+    ),
+    index("parent_ack_student_idx").on(table.studentId),
+  ]
+);
+
 // ============================================================
 // Type exports
 // ============================================================
@@ -631,3 +659,5 @@ export type WhatsappTemplate = typeof whatsappTemplates.$inferSelect;
 export type NewWhatsappTemplate = typeof whatsappTemplates.$inferInsert;
 export type WhatsappLog = typeof whatsappLogs.$inferSelect;
 export type NewWhatsappLog = typeof whatsappLogs.$inferInsert;
+export type ParentAcknowledgement = typeof parentAcknowledgements.$inferSelect;
+export type NewParentAcknowledgement = typeof parentAcknowledgements.$inferInsert;

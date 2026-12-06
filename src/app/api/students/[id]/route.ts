@@ -15,12 +15,14 @@ import {
   homeVisitLetters,
   studentReportNotes,
   whatsappLogs,
+  parentAcknowledgements,
 } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getRequestAuth } from "@/lib/rbac-server";
 import { logActivity } from "@/lib/audit-server";
 import { syncPublishedSpkSnapshotIfActive } from "@/lib/spk";
 import { normalizeIndonesiaPhone } from "@/lib/whatsapp";
+import { ensureParentAcknowledgementsTable } from "@/lib/parent-monitoring-db";
 
 // PUT /api/students/[id] — update student
 export async function PUT(
@@ -193,6 +195,7 @@ export async function DELETE(
   const { id } = await params;
 
   try {
+    await ensureParentAcknowledgementsTable();
     const result = await db.transaction(async (tx) => {
       // Find the student first
       const studentList = await tx.select().from(students).where(eq(students.id, id));
@@ -230,6 +233,9 @@ export async function DELETE(
       await tx
         .delete(whatsappLogs)
         .where(eq(whatsappLogs.studentId, id));
+      await tx
+        .delete(parentAcknowledgements)
+        .where(eq(parentAcknowledgements.studentId, id));
 
       // Delete auth user if it exists
       if (student.userId) {

@@ -120,7 +120,7 @@ describe("Validasi Menu Navigasi Siswa (Ringkas Akademik dan Kesiswaan)", () => 
     expect(hrefs).toEqual(["/siswa/absensi", "/siswa/nilai", "/siswa/erapor"]);
   });
 
-  it("memastikan sub-menu Kesiswaan siswa memuat Buku Poin, Konseling BK, dan Ekstrakurikuler", () => {
+  it("memastikan sub-menu Kesiswaan siswa memuat Buku Poin, Konseling BK, Ekstrakurikuler, dan Pantauan Orang Tua", () => {
     const kesiswaan = SISWA_DROPDOWN_GROUPS.find((g) => g.label === "Kesiswaan");
     expect(kesiswaan).toBeDefined();
     const hrefs = kesiswaan!.items.map((i) => i.href);
@@ -128,16 +128,18 @@ describe("Validasi Menu Navigasi Siswa (Ringkas Akademik dan Kesiswaan)", () => 
       "/siswa/pelanggaran",
       "/siswa/konseling",
       "/siswa/ekskul",
+      "/siswa/monitoring-ortu",
     ]);
   });
 
   it("mempertahankan SISWA_NAV_ITEMS untuk kompatibilitas backward", () => {
-    expect(SISWA_NAV_ITEMS).toHaveLength(7);
+    expect(SISWA_NAV_ITEMS).toHaveLength(8);
     const navHrefs = SISWA_NAV_ITEMS.map((item) => item.href);
     expect(navHrefs).toContain("/siswa");
     expect(navHrefs).toContain("/siswa/pelanggaran");
     expect(navHrefs).toContain("/siswa/konseling");
     expect(navHrefs).toContain("/siswa/ekskul");
+    expect(navHrefs).toContain("/siswa/monitoring-ortu");
     expect(navHrefs).toContain("/siswa/leaderboard");
   });
 

@@ -779,3 +779,18 @@ export const whatsappTestPostSchema = z.object({
   templateKode: optionalTrimmed(60),
   customMessage: optionalTrimmed(4000),
 });
+
+// ============================================================
+// 9. Monitoring Kehadiran Orang Tua (Fitur 13)
+// ============================================================
+export const parentAcknowledgePostSchema = z.object({
+  referenceType: z.enum(
+    ["ABSENSI_ALFA", "PELANGGARAN", "CATATAN_WALI", "SURAT_PERINGATAN"],
+    {
+      error: "Jenis catatan konfirmasi orang tua tidak valid",
+    }
+  ),
+  referenceId: nonEmptyTrimmed("ID catatan konfirmasi wajib diisi", 120),
+  acknowledgedByName: nonEmptyTrimmed("Nama orang tua atau wali wajib diisi", 120),
+  catatanOrangTua: optionalTrimmed(500),
+});

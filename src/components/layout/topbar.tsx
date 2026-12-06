@@ -31,6 +31,7 @@ import {
   Activity,
   Award,
   MessageSquare,
+  UserCheck,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -345,6 +346,12 @@ export const SISWA_DROPDOWN_GROUPS: NavDropdownGroup[] = [
         href: "/siswa/ekskul",
         icon: Award,
       },
+      {
+        label: "Pantauan Orang Tua",
+        description: "Ringkasan kehadiran, nilai KKM, pembinaan, dan laporan PDF",
+        href: "/siswa/monitoring-ortu",
+        icon: UserCheck,
+      },
     ],
   },
 ];
@@ -356,6 +363,7 @@ export const SISWA_NAV_ITEMS = [
   { label: "Buku Poin", href: "/siswa/pelanggaran", icon: ShieldAlert },
   { label: "Konseling BK", href: "/siswa/konseling", icon: HeartHandshake },
   { label: "Ekstrakurikuler", href: "/siswa/ekskul", icon: Award },
+  { label: "Pantauan Orang Tua", href: "/siswa/monitoring-ortu", icon: UserCheck },
   { label: "Leaderboard", href: "/siswa/leaderboard", icon: Trophy },
 ];
 
