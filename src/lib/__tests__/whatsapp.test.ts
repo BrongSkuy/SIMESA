@@ -1,0 +1,125 @@
+import { describe, it, expect } from "vitest";
+import {
+  DEFAULT_DEMO_RECIPIENTS,
+  DEFAULT_SENDER_PHONE,
+  DEFAULT_WHATSAPP_TEMPLATES,
+  PROVIDER_MODE_LABELS,
+  SESSION_STATE_LABELS,
+  TRIGGER_MODE_LABELS,
+  buildAttendanceKey,
+  buildCronExpression,
+  buildWaMeUrl,
+  formatPhoneDisplay,
+  formatTanggalIndonesiaLengkap,
+  normalizeIndonesiaPhone,
+  renderWhatsappTemplate,
+} from "@/lib/whatsapp";
+import {
+  decryptAuthPayload,
+  encryptAuthPayload,
+} from "@/lib/whatsapp-crypto";
+import { canAccessNavHref, computeModuleAccess } from "@/lib/rbac";
+
+describe("WhatsApp Bot Utilities (Fitur 14)", () => {
+  it("normalizes Indonesian phone numbers including sender and demo recipients", () => {
+    expect(normalizeIndonesiaPhone("62 858-8268-9121")).toBe("6285882689121");
+    expect(normalizeIndonesiaPhone("+62 881-5372-813")).toBe("628815372813");
+    expect(normalizeIndonesiaPhone("+62 812-9522-7542")).toBe("6281295227542");
+    expect(normalizeIndonesiaPhone("0812-9522-7542")).toBe("6281295227542");
+    expect(normalizeIndonesiaPhone("8815372813")).toBe("628815372813");
+    expect(normalizeIndonesiaPhone("abc123456")).toBeNull();
+    expect(normalizeIndonesiaPhone("123")).toBeNull();
+    expect(normalizeIndonesiaPhone("")).toBeNull();
+    expect(DEFAULT_SENDER_PHONE).toBe("6285882689121");
+    expect(DEFAULT_DEMO_RECIPIENTS).toHaveLength(2);
+  });
+
+  it("formats normalized phone numbers into readable Indonesian format", () => {
+    expect(formatPhoneDisplay("6285882689121")).toBe("+62 858-8268-9121");
+    expect(formatPhoneDisplay("628815372813")).toBe("+62 881-5372-813");
+    expect(formatPhoneDisplay("6281295227542")).toBe("+62 812-9522-7542");
+    expect(formatPhoneDisplay(null)).toBe("-");
+  });
+
+  it("builds valid 5-field cron expressions for Vercel Schedules", () => {
+    expect(buildCronExpression("09:30", [1, 2, 3, 4, 5])).toBe("30 9 * * 1,2,3,4,5");
+    expect(buildCronExpression("07:05", [0, 1, 2, 3, 4, 5, 6])).toBe("5 7 * * *");
+    expect(buildCronExpression("14:00", [])).toBe("0 14 * * 1-5");
+    expect(() => buildCronExpression("25:00", [1])).toThrow();
+  });
+
+  it("renders template variables cleanly and leaves unknown placeholders intact", () => {
+    const output = renderWhatsappTemplate(
+      "Halo {{nama_ortu}}, ananda {{nama_siswa}} ({{kelas}}) berstatus {{status_kehadiran}}.",
+      {
+        nama_ortu: "Ziyad",
+        nama_siswa: "Andi Prasetyo",
+        kelas: "X-A",
+        status_kehadiran: "Alfa",
+      }
+    );
+    expect(output).toBe(
+      "Halo Ziyad, ananda Andi Prasetyo (X-A) berstatus Alfa."
+    );
+  });
+
+  it("builds deterministic idempotency keys and valid wa.me fallback URLs", () => {
+    const key = buildAttendanceKey("stu-1", "2026-12-06", "Matematika", "SCHEDULED_DAILY");
+    expect(key).toBe("stu-1|2026-12-06|Matematika|SCHEDULED_DAILY");
+
+    const url = buildWaMeUrl("+62 881-5372-813", "Halo Ziyad");
+    expect(url).toBe("https://wa.me/628815372813?text=Halo%20Ziyad");
+
+    expect(formatTanggalIndonesiaLengkap("2026-12-06")).toBe("6 Desember 2026");
+  });
+
+  it("encrypts and decrypts Baileys auth payloads using AES-256-GCM", () => {
+    const sample = JSON.stringify({ creds: { noiseKey: "secret-key-123" } });
+    const encrypted = encryptAuthPayload(sample, "test-secret-key-32-chars");
+    expect(encrypted.startsWith("v1:")).toBe(true);
+    expect(encrypted).not.toContain("secret-key-123");
+
+    const decrypted = decryptAuthPayload(encrypted, "test-secret-key-32-chars");
+    expect(decrypted).toBe(sample);
+
+    expect(() =>
+      decryptAuthPayload(encrypted, "wrong-secret-key")
+    ).toThrow();
+  });
+
+  it("enforces SIMESA copywriting standards (no slash or taruna/taruni)", () => {
+    const allTexts = [
+      ...Object.values(PROVIDER_MODE_LABELS),
+      ...Object.values(TRIGGER_MODE_LABELS),
+      ...Object.values(SESSION_STATE_LABELS),
+      ...DEFAULT_WHATSAPP_TEMPLATES.map((t) => `${t.nama} ${t.isiTemplate}`),
+    ];
+
+    for (const text of allTexts) {
+      expect(text).not.toContain("/");
+      expect(text.toLowerCase()).not.toContain("taruna");
+      expect(text.toLowerCase()).not.toContain("taruni");
+    }
+  });
+
+  it("enforces RBAC access flags for /admin/whatsapp", () => {
+    const adminAccess = computeModuleAccess(["ADMIN"]);
+    expect(adminAccess.canViewWhatsapp).toBe(true);
+    expect(adminAccess.canManageWhatsapp).toBe(true);
+    expect(canAccessNavHref("/admin/whatsapp", adminAccess)).toBe(true);
+
+    const kepsekAccess = computeModuleAccess(["KEPALA_SEKOLAH"]);
+    expect(kepsekAccess.canViewWhatsapp).toBe(true);
+    expect(kepsekAccess.canManageWhatsapp).toBe(false);
+    expect(canAccessNavHref("/admin/whatsapp", kepsekAccess)).toBe(true);
+
+    const guruAccess = computeModuleAccess(["GURU"]);
+    expect(guruAccess.canViewWhatsapp).toBe(false);
+    expect(guruAccess.canManageWhatsapp).toBe(false);
+    expect(canAccessNavHref("/admin/whatsapp", guruAccess)).toBe(false);
+
+    const perpusAccess = computeModuleAccess(["STAF_PERPUS"]);
+    expect(perpusAccess.canViewWhatsapp).toBe(false);
+    expect(perpusAccess.canManageWhatsapp).toBe(false);
+  });
+});

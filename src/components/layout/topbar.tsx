@@ -29,6 +29,7 @@ import {
   HeartHandshake,
   Loader2,
   Activity,
+  MessageSquare,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -161,6 +162,19 @@ export const ADMIN_DROPDOWN_GROUPS: NavDropdownGroup[] = [
         href: "/admin/leaderboard",
         icon: Trophy,
         dividerBefore: true,
+      },
+    ],
+  },
+  {
+    label: "Layanan",
+    sectionTitle: "Komunikasi dan Layanan Sekolah",
+    icon: MessageSquare,
+    items: [
+      {
+        label: "Notifikasi WhatsApp",
+        description: "Jadwal otomatis dan pesan kehadiran orang tua",
+        href: "/admin/whatsapp",
+        icon: MessageSquare,
       },
     ],
   },

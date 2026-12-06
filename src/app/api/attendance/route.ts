@@ -7,6 +7,7 @@ import { DEFAULT_PERIODE, getTodayWIB } from "@/lib/utils";
 import { getRequestAuth } from "@/lib/rbac-server";
 import { verifyTeacherSubjectAccess } from "@/lib/teacher-auth";
 import { logActivity } from "@/lib/audit-server";
+import { dispatchRealtimeAlfaNotifications } from "@/lib/whatsapp-server";
 
 // GET /api/attendance — get attendance by kelas and tanggal
 export async function GET(request: NextRequest) {
@@ -251,9 +252,17 @@ export async function POST(request: NextRequest) {
       ipAddress,
     });
 
+    const whatsappSummary = await dispatchRealtimeAlfaNotifications({
+      records: body.records,
+      tanggal: body.tanggal,
+      mapel,
+      triggeredByUserId: session.user.id,
+    });
+
     return NextResponse.json({
       success: true,
       count: body.records.length,
+      whatsappSummary,
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "Gagal menyimpan absensi";

@@ -567,6 +567,9 @@ export interface ModuleAccessFlags {
   canCreateAccounts: boolean;
   canViewAuditLogs: boolean;
   canViewDashboardStats: boolean;
+  // Notifikasi WhatsApp (Fitur 14)
+  canViewWhatsapp: boolean;
+  canManageWhatsapp: boolean;
 }
 
 /**
@@ -643,6 +646,9 @@ export function computeModuleAccess(
     canCreateAccounts: superAdmin,
     canViewAuditLogs: admin || hasAnalytics,
     canViewDashboardStats: admin || hasAnalytics,
+    // Notifikasi WhatsApp (Fitur 14)
+    canViewWhatsapp: admin || hasAnalytics,
+    canManageWhatsapp: admin,
   };
 }
 
@@ -699,6 +705,8 @@ export function canAccessNavHref(
       return access.canManageAccounts;
     case "/admin/riwayat-aktivitas":
       return access.canViewAuditLogs;
+    case "/admin/whatsapp":
+      return access.canViewWhatsapp;
     default:
       return true;
   }

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "src/app/api/whatsapp/schedule/callback/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "whatsapp-schedule-trigger"
+        }
+      ]
+    }
+  },
+  "daemons": {
+    "whatsapp-bot": {
+      "root": "workers/whatsapp-bot/",
+      "entrypoint": "Dockerfile",
+      "instances": {
+        "sin1": 1
+      },
+      "resources": {
+        "requests": {
+          "memory": "1Gi"
+        }
+      },
+      "terminationGracePeriodSeconds": 30
+    }
+  }
+}

@@ -11,6 +11,15 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { username, admin } from "better-auth/plugins";
 import * as schema from "./schema";
 import * as authSchema from "./auth-schema";
+import { eq } from "drizzle-orm";
+import {
+  DEFAULT_DEMO_RECIPIENTS,
+  DEFAULT_SCHEDULE_NAME,
+  DEFAULT_SENDER_NAME,
+  DEFAULT_SENDER_PHONE,
+  DEFAULT_TIMEZONE,
+  DEFAULT_WHATSAPP_TEMPLATES,
+} from "../lib/whatsapp";
 import * as dotenv from "dotenv";
 
 // Load environment variables
@@ -881,6 +890,82 @@ async function seed() {
     ]).catch(() => {});
 
     console.log(`   ✅ Seeded sample counseling sessions, logs, and dispensation letters`);
+  }
+
+  // ==========================================
+  // 11. WhatsApp Bot Default Settings, Templates & Demo Contacts
+  // ==========================================
+  console.log("\n📱 Seeding WhatsApp Bot defaults & demo parent contacts...");
+  const nowIso = new Date().toISOString();
+  await db
+    .insert(schema.whatsappSettings)
+    .values({
+      id: "default",
+      senderName: DEFAULT_SENDER_NAME,
+      senderPhone: DEFAULT_SENDER_PHONE,
+      providerMode: "SIMULATION",
+      triggerMode: "HYBRID",
+      autoScheduleEnabled: true,
+      scheduledTime: "09:30",
+      scheduledDays: "[1,2,3,4,5]",
+      timezone: DEFAULT_TIMEZONE,
+      notifyStatuses: '["Alfa"]',
+      activeTemplateKode: "PRESENSI_HARIAN",
+      vercelScheduleName: DEFAULT_SCHEDULE_NAME,
+      messageDelayMs: 3000,
+      quietHoursStart: "20:00",
+      quietHoursEnd: "06:00",
+      retryLimit: 3,
+      updatedAt: nowIso,
+    })
+    .onConflictDoNothing()
+    .catch(() => {});
+
+  await db
+    .insert(schema.whatsappSessionStatus)
+    .values({
+      id: "default",
+      status: "DISCONNECTED",
+      requestedAction: "NONE",
+      updatedAt: nowIso,
+    })
+    .onConflictDoNothing()
+    .catch(() => {});
+
+  for (const tpl of DEFAULT_WHATSAPP_TEMPLATES) {
+    await db
+      .insert(schema.whatsappTemplates)
+      .values({
+        kode: tpl.kode,
+        nama: tpl.nama,
+        kategori: tpl.kategori,
+        isiTemplate: tpl.isiTemplate,
+        isActive: true,
+        updatedAt: nowIso,
+      })
+      .onConflictDoNothing()
+      .catch(() => {});
+  }
+
+  for (const demo of DEFAULT_DEMO_RECIPIENTS) {
+    const existing = await db
+      .select()
+      .from(schema.students)
+      .where(eq(schema.students.nis, demo.nis))
+      .limit(1);
+    if (existing[0] && !existing[0].namaOrtu && !existing[0].noWaOrtu) {
+      await db
+        .update(schema.students)
+        .set({
+          namaOrtu: demo.namaOrtu,
+          noWaOrtu: demo.noWaOrtu,
+          waOptIn: true,
+        })
+        .where(eq(schema.students.id, existing[0].id));
+      console.log(
+        `   ✅ Kontak WA Ortu Demo: ${existing[0].namaLengkap} (${demo.nis}) -> ${demo.namaOrtu} (${demo.noWaOrtu})`
+      );
+    }
   }
 
   // ==========================================

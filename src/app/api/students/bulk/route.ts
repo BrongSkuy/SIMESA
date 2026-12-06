@@ -5,6 +5,7 @@ import { students, classes } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { eq } from "drizzle-orm";
 import { getRequestAuth } from "@/lib/rbac-server";
+import { normalizeIndonesiaPhone } from "@/lib/whatsapp";
 
 // POST /api/students/bulk — bulk import students from Excel data
 export async function POST(request: NextRequest) {
@@ -70,6 +71,11 @@ export async function POST(request: NextRequest) {
       try {
         const existing = existingStudents.find(s => s.nis === row.nis);
 
+        const normalizedWa = row.noWaOrtu
+          ? normalizeIndonesiaPhone(String(row.noWaOrtu))
+          : null;
+        const cleanNamaOrtu = row.namaOrtu ? String(row.namaOrtu).trim() : null;
+
         if (existing) {
            // Item 6: Update existing + Sync auth user table in transaction
            await db.transaction(async (tx) => {
@@ -78,7 +84,9 @@ export async function POST(request: NextRequest) {
                 kelas: row.kelas,
                 angkatan: row.angkatan,
                 jenisKelamin: row.jenisKelamin as "L" | "P",
-                status: "aktif"
+                status: "aktif",
+                ...(cleanNamaOrtu ? { namaOrtu: cleanNamaOrtu } : {}),
+                ...(normalizedWa ? { noWaOrtu: normalizedWa } : {}),
              }).where(eq(students.id, existing.id));
 
              if (existing.userId) {
@@ -112,6 +120,8 @@ export async function POST(request: NextRequest) {
                angkatan: row.angkatan,
                jenisKelamin: row.jenisKelamin as "L" | "P",
                status: "aktif",
+               namaOrtu: cleanNamaOrtu,
+               noWaOrtu: normalizedWa,
              });
            } catch (e) {
              // Rollback: if DB insert fails, remove the ghost auth user!

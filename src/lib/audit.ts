@@ -29,6 +29,11 @@ export const AUDIT_MODULES = [
   "E_RAPOR",
   "MANAJEMEN_PENGGUNA",
   "SISTEM",
+  "WHATSAPP_BOT",
+  "PERPUSTAKAAN",
+  "LMS",
+  "MADING",
+  "EVALUASI_GURU",
 ] as const;
 
 export type AuditModule = (typeof AUDIT_MODULES)[number];
@@ -42,6 +47,11 @@ export const MODULE_LABELS: Record<AuditModule, string> = {
   E_RAPOR: "E-Rapor Siswa",
   MANAJEMEN_PENGGUNA: "Manajemen Pengguna",
   SISTEM: "Sistem dan Pengaturan",
+  WHATSAPP_BOT: "Notifikasi WhatsApp",
+  PERPUSTAKAAN: "Perpustakaan Digital",
+  LMS: "Pembelajaran Daring",
+  MADING: "Mading dan Informasi",
+  EVALUASI_GURU: "Evaluasi Pengajaran Guru",
 };
 
 export const ACTION_LABELS: Record<AuditAction, string> = {
@@ -63,6 +73,10 @@ export const ROLE_LABELS: Record<string, string> = {
   guru: "Guru Mapel",
   wali_kelas: "Wali Kelas",
   guru_bk: "Guru BK",
+  guru_piket: "Guru Piket",
+  pembina_ekskul: "Pembina Ekskul",
+  staf_perpus: "Staf Perpustakaan",
+  staf_sarpras: "Staf Sarpras",
   siswa: "Siswa",
 };
 
@@ -271,6 +285,36 @@ export function getModuleBadgeStyle(module: AuditModule): {
         bg: "bg-sky-50",
         text: "text-sky-700",
         border: "border-sky-200",
+      };
+    case "WHATSAPP_BOT":
+      return {
+        bg: "bg-emerald-50",
+        text: "text-emerald-700",
+        border: "border-emerald-200",
+      };
+    case "PERPUSTAKAAN":
+      return {
+        bg: "bg-teal-50",
+        text: "text-teal-700",
+        border: "border-teal-200",
+      };
+    case "LMS":
+      return {
+        bg: "bg-blue-50",
+        text: "text-blue-700",
+        border: "border-blue-200",
+      };
+    case "MADING":
+      return {
+        bg: "bg-cyan-50",
+        text: "text-cyan-700",
+        border: "border-cyan-200",
+      };
+    case "EVALUASI_GURU":
+      return {
+        bg: "bg-violet-50",
+        text: "text-violet-700",
+        border: "border-violet-200",
       };
     case "SISTEM":
     default:

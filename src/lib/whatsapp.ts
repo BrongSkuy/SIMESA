@@ -1,0 +1,385 @@
+/**
+ * Konstanta, tipe, dan fungsi utilitas murni (client-safe) untuk Fitur 14:
+ * Notifikasi Kehadiran melalui WhatsApp Bot (Self-Hosted di Vercel).
+ *
+ * Standar UI dan UX SIMESA:
+ * - Tidak menggunakan simbol garis miring ('/'), bullet mentah, maupun em-dash pada teks tampilan.
+ * - Menggunakan istilah baku 'siswa' dan 'siswi'.
+ * - Menggunakan bahasa Indonesia yang ramah pengguna tanpa jargon teknis internal.
+ */
+
+export const DEFAULT_SENDER_PHONE = "6285882689121";
+export const DEFAULT_SENDER_NAME = "SIMESA SMK Penerbangan Dirghantara";
+export const DEFAULT_SCHEDULE_NAME = "simesa-wa-attendance-daily";
+export const DEFAULT_TIMEZONE = "Asia/Jakarta";
+export const WHATSAPP_SCHEDULE_TOPIC = "whatsapp-schedule-trigger";
+export const WHATSAPP_QUEUE_TOPIC = "whatsapp-attendance-dispatch";
+
+export const WHATSAPP_PROVIDER_MODES = [
+  "BAILEYS_SELFHOSTED",
+  "SIMULATION",
+] as const;
+export type WhatsappProviderMode = (typeof WHATSAPP_PROVIDER_MODES)[number];
+
+export const WHATSAPP_TRIGGER_MODES = [
+  "SCHEDULED_DAILY",
+  "REALTIME_ON_ALFA",
+  "HYBRID",
+] as const;
+export type WhatsappTriggerMode = (typeof WHATSAPP_TRIGGER_MODES)[number];
+
+export const WHATSAPP_ATTENDANCE_STATUSES = [
+  "Alfa",
+  "Sakit",
+  "Izin",
+  "Hadir",
+] as const;
+export type WhatsappAttendanceStatus =
+  (typeof WHATSAPP_ATTENDANCE_STATUSES)[number];
+
+export const WHATSAPP_LOG_CATEGORIES = [
+  "Notifikasi Terjadwal",
+  "Notifikasi Alfa",
+  "Siaran Pengumuman",
+  "Uji Kirim",
+] as const;
+export type WhatsappLogCategory = (typeof WHATSAPP_LOG_CATEGORIES)[number];
+
+export const WHATSAPP_LOG_STATUSES = [
+  "Antrean",
+  "Terkirim",
+  "Gagal",
+  "Simulasi",
+] as const;
+export type WhatsappLogStatus = (typeof WHATSAPP_LOG_STATUSES)[number];
+
+export const WHATSAPP_SESSION_STATES = [
+  "DISCONNECTED",
+  "CONNECTING",
+  "QR_READY",
+  "PAIRING_CODE_READY",
+  "CONNECTED",
+  "ERROR",
+] as const;
+export type WhatsappSessionState = (typeof WHATSAPP_SESSION_STATES)[number];
+
+export const WHATSAPP_TEMPLATE_CATEGORIES = [
+  "Presensi",
+  "Pengumuman",
+  "Kedisiplinan",
+] as const;
+export type WhatsappTemplateCategory =
+  (typeof WHATSAPP_TEMPLATE_CATEGORIES)[number];
+
+export const PROVIDER_MODE_LABELS: Record<WhatsappProviderMode, string> = {
+  BAILEYS_SELFHOSTED: "Langsung dari Sistem (WhatsApp Tertaut)",
+  SIMULATION: "Mode Simulasi Aman (Tanpa Kirim ke HP)",
+};
+
+export const TRIGGER_MODE_LABELS: Record<WhatsappTriggerMode, string> = {
+  SCHEDULED_DAILY: "Terjadwal Harian di Jam Tertentu",
+  REALTIME_ON_ALFA: "Otomatis Seketika saat Siswa Alfa",
+  HYBRID: "Gabungan (Otomatis Alfa dan Rekap Terjadwal)",
+};
+
+export const SESSION_STATE_LABELS: Record<WhatsappSessionState, string> = {
+  DISCONNECTED: "Belum Terhubung",
+  CONNECTING: "Sedang Menghubungkan",
+  QR_READY: "Menunggu Pindai QR",
+  PAIRING_CODE_READY: "Kode Pairing Siap",
+  CONNECTED: "Terhubung",
+  ERROR: "Gangguan Koneksi",
+};
+
+export const WHATSAPP_DAY_OPTIONS = [
+  { value: 1, label: "Senin", short: "Sen" },
+  { value: 2, label: "Selasa", short: "Sel" },
+  { value: 3, label: "Rabu", short: "Rab" },
+  { value: 4, label: "Kamis", short: "Kam" },
+  { value: 5, label: "Jumat", short: "Jum" },
+  { value: 6, label: "Sabtu", short: "Sab" },
+  { value: 0, label: "Minggu", short: "Min" },
+] as const;
+
+export const WHATSAPP_TEMPLATE_VARIABLES = [
+  { key: "nama_ortu", label: "Nama Orang Tua", sample: "Ziyad" },
+  { key: "nama_siswa", label: "Nama Siswa", sample: "Andi Prasetyo" },
+  { key: "nis", label: "NIS Siswa", sample: "2024001" },
+  { key: "kelas", label: "Kelas", sample: "X-A" },
+  { key: "status_kehadiran", label: "Status Kehadiran", sample: "Alfa" },
+  { key: "tanggal", label: "Tanggal", sample: "6 Desember 2026" },
+  { key: "jam_kirim", label: "Jam Pengiriman", sample: "09:30 WIB" },
+  { key: "mapel", label: "Mata Pelajaran", sample: "Matematika" },
+  {
+    key: "ringkasan_mapel",
+    label: "Ringkasan Mapel",
+    sample: "Matematika (Alfa), Bahasa Indonesia (Hadir)",
+  },
+  {
+    key: "nama_sekolah",
+    label: "Nama Sekolah",
+    sample: "SMK Penerbangan Dirghantara",
+  },
+  {
+    key: "nama_pengirim",
+    label: "Nama Pengirim",
+    sample: DEFAULT_SENDER_NAME,
+  },
+] as const;
+
+export const DEFAULT_WHATSAPP_TEMPLATES: Array<{
+  kode: string;
+  nama: string;
+  kategori: WhatsappTemplateCategory;
+  isiTemplate: string;
+}> = [
+  {
+    kode: "PRESENSI_ALFA",
+    nama: "Notifikasi Siswa Tidak Hadir (Alfa)",
+    kategori: "Presensi",
+    isiTemplate:
+      "Assalamualaikum Wr. Wb. Yth. Bapak dan Ibu {{nama_ortu}},\n\n" +
+      "Kami menginformasikan dari {{nama_sekolah}} bahwa ananda {{nama_siswa}} (NIS {{nis}}, Kelas {{kelas}}) tercatat berstatus {{status_kehadiran}} pada mata pelajaran {{mapel}} tanggal {{tanggal}}.\n\n" +
+      "Mohon konfirmasi kepada Wali Kelas apabila ada keterangan izin atau sakit. Terima kasih atas perhatian Bapak dan Ibu.\n\n" +
+      "Salam hormat,\n{{nama_pengirim}}",
+  },
+  {
+    kode: "PRESENSI_HARIAN",
+    nama: "Laporan Kehadiran Harian Terjadwal",
+    kategori: "Presensi",
+    isiTemplate:
+      "Assalamualaikum Wr. Wb. Yth. Bapak dan Ibu {{nama_ortu}},\n\n" +
+      "Berikut laporan kehadiran ananda {{nama_siswa}} (NIS {{nis}}, Kelas {{kelas}}) pada tanggal {{tanggal}} (dikirim pukul {{jam_kirim}}):\n" +
+      "Status utama: {{status_kehadiran}}\n" +
+      "Rincian sesi: {{ringkasan_mapel}}\n\n" +
+      "Terima kasih atas kerja sama Bapak dan Ibu dalam memantau kedisiplinan belajar siswa di {{nama_sekolah}}.\n\n" +
+      "Salam hormat,\n{{nama_pengirim}}",
+  },
+  {
+    kode: "PENGUMUMAN_UMUM",
+    nama: "Siaran Pengumuman Resmi Sekolah",
+    kategori: "Pengumuman",
+    isiTemplate:
+      "Assalamualaikum Wr. Wb. Yth. Bapak dan Ibu {{nama_ortu}} (Orang Tua dari {{nama_siswa}}, Kelas {{kelas}}),\n\n" +
+      "Informasi resmi dari {{nama_sekolah}} pada tanggal {{tanggal}}:\n" +
+      "Silakan ubah isi pengumuman di sini sebelum mengirim siaran ke orang tua siswa.\n\n" +
+      "Salam hormat,\n{{nama_pengirim}}",
+  },
+];
+
+export const DEFAULT_DEMO_RECIPIENTS = [
+  {
+    nis: "2024001",
+    namaOrtu: "Ziyad",
+    noWaOrtu: "628815372813",
+  },
+  {
+    nis: "2024002",
+    namaOrtu: "Abdil",
+    noWaOrtu: "6281295227542",
+  },
+] as const;
+
+/**
+ * Menormalkan nomor telepon Indonesia ke format digit internasional tanpa tanda '+'
+ * Contoh:
+ * - "62 858-8268-9121" -> "6285882689121"
+ * - "+62 881-5372-813" -> "628815372813"
+ * - "+62 812-9522-7542" -> "6281295227542"
+ * - "0812-3456-7890" -> "6281234567890"
+ */
+export function normalizeIndonesiaPhone(
+  raw?: string | null
+): string | null {
+  if (!raw) return null;
+  const trimmed = String(raw).trim();
+  if (!trimmed) return null;
+
+  // Tolak jika mengandung huruf
+  if (/[a-zA-Z]/.test(trimmed)) return null;
+
+  let digits = trimmed.replace(/[^\d]/g, "");
+  if (!digits) return null;
+
+  if (digits.startsWith("0")) {
+    digits = "62" + digits.slice(1);
+  } else if (digits.startsWith("8") && digits.length >= 9 && digits.length <= 13) {
+    digits = "62" + digits;
+  }
+
+  if (!digits.startsWith("62")) return null;
+  if (digits.length < 10 || digits.length > 15) return null;
+
+  return digits;
+}
+
+/**
+ * Memformat nomor ternormalisasi "6285882689121" menjadi "+62 858-8268-9121".
+ */
+export function formatPhoneDisplay(normalized?: string | null): string {
+  if (!normalized) return "-";
+  const clean = normalizeIndonesiaPhone(normalized) || normalized.replace(/[^\d]/g, "");
+  if (!clean.startsWith("62") || clean.length < 10) return normalized;
+  const local = clean.slice(2);
+  if (local.length <= 7) return `+62 ${local}`;
+  const part1 = local.slice(0, 3);
+  const part2 = local.slice(3, 7);
+  const part3 = local.slice(7);
+  return `+62 ${part1}-${part2}-${part3}`;
+}
+
+/**
+ * Menyusun ekspresi cron 5-field yang valid untuk Vercel Schedules
+ * (hanya digit, '*', ',', '-', tanpa nama hari MON/TUE).
+ */
+export function buildCronExpression(
+  timeHHMM: string,
+  days: readonly number[]
+): string {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(timeHHMM.trim());
+  if (!match) {
+    throw new Error("Format jam pengiriman harus HH:MM antara 00:00 hingga 23:59");
+  }
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+
+  const validDays = Array.from(
+    new Set(days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))
+  ).sort((a, b) => a - b);
+
+  const dayField =
+    validDays.length === 0
+      ? "1-5"
+      : validDays.length === 7
+        ? "*"
+        : validDays.join(",");
+
+  return `${minute} ${hour} * * ${dayField}`;
+}
+
+/**
+ * Mengganti placeholder {{variabel}} pada teks template secara aman.
+ */
+export function renderWhatsappTemplate(
+  template: string,
+  variables: Record<string, string | null | undefined>
+): string {
+  return template.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (full, key) => {
+    const val = variables[key];
+    return val !== undefined && val !== null && String(val).trim() !== ""
+      ? String(val)
+      : full;
+  });
+}
+
+/**
+ * Kunci idempotensi agar pengiriman presensi tidak ganda.
+ */
+export function buildAttendanceKey(
+  studentId: string,
+  tanggal: string,
+  mapel: string,
+  triggerMode: string
+): string {
+  return `${studentId.trim()}|${tanggal.trim()}|${(mapel || "Umum").trim()}|${triggerMode.trim()}`;
+}
+
+/**
+ * Tautan cadangan WhatsApp Web / Aplikasi HP (wa.me) untuk pengiriman manual darurat.
+ */
+export function buildWaMeUrl(phone: string, text: string): string {
+  const normalized = normalizeIndonesiaPhone(phone) || phone.replace(/[^\d]/g, "");
+  return `https://wa.me/${normalized}?text=${encodeURIComponent(text)}`;
+}
+
+const BULAN_ID = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+] as const;
+
+export function formatTanggalIndonesiaLengkap(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec((isoDate || "").trim());
+  if (!match) return isoDate || "-";
+  const year = Number(match[1]);
+  const monthIdx = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  if (monthIdx < 0 || monthIdx > 11) return isoDate;
+  return `${day} ${BULAN_ID[monthIdx]} ${year}`;
+}
+
+export function parseJsonStringArray<T extends string>(
+  raw: string | null | undefined,
+  allowed: readonly T[],
+  fallback: T[]
+): T[] {
+  if (!raw) return [...fallback];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [...fallback];
+    const filtered = parsed.filter((v): v is T =>
+      (allowed as readonly string[]).includes(String(v))
+    );
+    return filtered.length > 0 ? filtered : [...fallback];
+  } catch {
+    return [...fallback];
+  }
+}
+
+export function parseJsonNumberArray(
+  raw: string | null | undefined,
+  fallback: number[]
+): number[] {
+  if (!raw) return [...fallback];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [...fallback];
+    const filtered = parsed
+      .map((v) => Number(v))
+      .filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
+    return filtered.length > 0 ? Array.from(new Set(filtered)) : [...fallback];
+  } catch {
+    return [...fallback];
+  }
+}
+
+export function getLogStatusBadgeClass(status: WhatsappLogStatus): string {
+  switch (status) {
+    case "Terkirim":
+      return "bg-emerald-50 text-emerald-700 border-emerald-200";
+    case "Simulasi":
+      return "bg-sky-50 text-sky-700 border-sky-200";
+    case "Antrean":
+      return "bg-amber-50 text-amber-800 border-amber-200";
+    case "Gagal":
+      return "bg-rose-50 text-rose-700 border-rose-200";
+    default:
+      return "bg-slate-100 text-slate-700 border-slate-200";
+  }
+}
+
+export function getSessionStatusBadgeClass(
+  status: WhatsappSessionState
+): string {
+  switch (status) {
+    case "CONNECTED":
+      return "bg-emerald-50 text-emerald-700 border-emerald-200";
+    case "QR_READY":
+    case "PAIRING_CODE_READY":
+    case "CONNECTING":
+      return "bg-amber-50 text-amber-800 border-amber-200";
+    case "ERROR":
+      return "bg-rose-50 text-rose-700 border-rose-200";
+    default:
+      return "bg-slate-100 text-slate-700 border-slate-200";
+  }
+}

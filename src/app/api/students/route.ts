@@ -5,6 +5,7 @@ import { students } from "@/db/schema";
 import { and, eq, like, or } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { getRequestAuth } from "@/lib/rbac-server";
+import { normalizeIndonesiaPhone } from "@/lib/whatsapp";
 
 // GET /api/students — list all students with optional search & filter
 export async function GET(request: NextRequest) {
@@ -68,7 +69,14 @@ export async function POST(request: NextRequest) {
   try {
     const parsed = await parseJsonBody(request, studentCreateSchema);
     if (!parsed.success) return parsed.response;
-    const { nis, namaLengkap, kelas, angkatan, jenisKelamin, foto } = parsed.data;
+    const { nis, namaLengkap, kelas, angkatan, jenisKelamin, foto, namaOrtu, noWaOrtu, waOptIn } = parsed.data;
+    const normalizedWa = noWaOrtu ? normalizeIndonesiaPhone(noWaOrtu) : null;
+    if (noWaOrtu && !normalizedWa) {
+      return NextResponse.json(
+        { error: "Format nomor WhatsApp orang tua tidak valid" },
+        { status: 400 }
+      );
+    }
 
     const existingStudent = await db.select().from(students).where(eq(students.nis, nis));
     if (existingStudent.length > 0) {
@@ -110,6 +118,9 @@ export async function POST(request: NextRequest) {
         jenisKelamin,
         foto: foto || null,
         status: "aktif",
+        namaOrtu: namaOrtu || null,
+        noWaOrtu: normalizedWa,
+        waOptIn: waOptIn ?? true,
       })
       .returning();
 

@@ -1,0 +1,17 @@
+{
+  "name": "simesa-whatsapp-bot-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node index.mjs"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.17.2",
+    "@vercel/oidc": "^4.0.0",
+    "@vercel/queue": "^0.11.1",
+    "@whiskeysockets/baileys": "^6.7.16",
+    "dotenv": "^17.2.0",
+    "pino": "^9.6.0"
+  }
+}

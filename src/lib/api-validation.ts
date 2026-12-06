@@ -13,6 +13,12 @@ import {
   MONITORING_ASPECTS,
 } from "@/lib/counseling";
 import { STATEMENT_LETTER_TYPES } from "@/lib/violations";
+import {
+  WHATSAPP_ATTENDANCE_STATUSES,
+  WHATSAPP_PROVIDER_MODES,
+  WHATSAPP_TEMPLATE_CATEGORIES,
+  WHATSAPP_TRIGGER_MODES,
+} from "@/lib/whatsapp";
 
 const nonEmptyTrimmed = (message: string, maxLen = 255) =>
   z
@@ -217,6 +223,9 @@ export const studentCreateSchema = z.object({
   angkatan: z.union([z.string(), z.number()]).transform((v) => String(v).trim()).pipe(z.string().min(1, "Semua field wajib diisi").max(20)),
   jenisKelamin: z.enum(["L", "P"], { error: "Jenis kelamin harus 'L' atau 'P'" }),
   foto: z.string().nullish(),
+  namaOrtu: optionalTrimmed(120),
+  noWaOrtu: optionalTrimmed(30),
+  waOptIn: z.boolean().optional(),
 });
 
 export const studentUpdateSchema = z.object({
@@ -227,6 +236,9 @@ export const studentUpdateSchema = z.object({
   jenisKelamin: z.enum(["L", "P"], { error: "Jenis kelamin harus 'L' atau 'P'" }),
   status: optionalTrimmed(30),
   foto: z.string().nullish(),
+  namaOrtu: z.string().trim().max(120).nullish(),
+  noWaOrtu: z.string().trim().max(30).nullish(),
+  waOptIn: z.boolean().optional(),
 });
 
 export const studentBulkSchema = z.object({
@@ -238,6 +250,8 @@ export const studentBulkSchema = z.object({
         kelas: z.union([z.string(), z.number()]).transform((v) => String(v ?? "")),
         angkatan: z.union([z.string(), z.number()]).transform((v) => String(v ?? "")),
         jenisKelamin: z.union([z.string(), z.number()]).transform((v) => String(v ?? "")),
+        namaOrtu: z.union([z.string(), z.number()]).nullish().transform((v) => (v == null ? undefined : String(v))),
+        noWaOrtu: z.union([z.string(), z.number()]).nullish().transform((v) => (v == null ? undefined : String(v))),
       }),
       { error: "Data siswa kosong" }
     )
@@ -614,4 +628,87 @@ export const homeVisitPatchSchema = z.object({
   kesimpulan: z.string().trim().max(2000).nullish(),
   waliKelasNama: z.string().trim().max(120).nullish(),
   statusKunjungan: z.enum(HOME_VISIT_STATUSES).optional(),
+});
+
+// ============================================================
+// 8. WhatsApp Bot & Notifikasi Kehadiran (Fitur 14)
+// ============================================================
+export const whatsappSettingsPutSchema = z.object({
+  senderName: nonEmptyTrimmed("Nama pengirim wajib diisi", 120),
+  senderPhone: nonEmptyTrimmed("Nomor WhatsApp pengirim wajib diisi", 30),
+  providerMode: z.enum(WHATSAPP_PROVIDER_MODES, {
+    error: "Mode pengiriman WhatsApp tidak valid",
+  }),
+  triggerMode: z.enum(WHATSAPP_TRIGGER_MODES, {
+    error: "Mode pemicu pengiriman tidak valid",
+  }),
+  autoScheduleEnabled: z.boolean(),
+  scheduledTime: z
+    .string({ error: "Jam pengiriman wajib diisi" })
+    .trim()
+    .regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Format jam harus HH:MM"),
+  scheduledDays: z
+    .array(z.number().int().min(0).max(6))
+    .min(1, "Pilih minimal satu hari pengiriman"),
+  timezone: optionalTrimmed(60),
+  notifyStatuses: z
+    .array(z.enum(WHATSAPP_ATTENDANCE_STATUSES))
+    .min(1, "Pilih minimal satu status kehadiran"),
+  activeTemplateKode: nonEmptyTrimmed("Template aktif wajib dipilih", 60),
+  messageDelayMs: z.number().int().min(1000).max(15000).optional(),
+  quietHoursStart: z
+    .string()
+    .trim()
+    .regex(/^([01]\d|2[0-3]):([0-5]\d)$/)
+    .optional(),
+  quietHoursEnd: z
+    .string()
+    .trim()
+    .regex(/^([01]\d|2[0-3]):([0-5]\d)$/)
+    .optional(),
+  retryLimit: z.number().int().min(1).max(10).optional(),
+});
+
+export const whatsappSessionPostSchema = z.object({
+  action: z.enum(["connect_qr", "connect_pairing", "disconnect"], {
+    error: "Aksi koneksi perangkat tidak valid",
+  }),
+  phone: optionalTrimmed(30),
+});
+
+export const whatsappRecipientPatchSchema = z.object({
+  studentId: nonEmptyTrimmed("ID siswa wajib diisi", 100),
+  namaOrtu: z.string().trim().max(120).nullish(),
+  noWaOrtu: z.string().trim().max(30).nullish(),
+  waOptIn: z.boolean().optional(),
+});
+
+export const whatsappTemplateUpsertSchema = z.object({
+  id: optionalTrimmed(100),
+  kode: nonEmptyTrimmed("Kode template wajib diisi", 60),
+  nama: nonEmptyTrimmed("Nama template wajib diisi", 120),
+  kategori: z.enum(WHATSAPP_TEMPLATE_CATEGORIES, {
+    error: "Kategori template tidak valid",
+  }),
+  isiTemplate: nonEmptyTrimmed("Isi teks pesan wajib diisi", 4000),
+  isActive: z.boolean().optional(),
+});
+
+export const whatsappBroadcastPostSchema = z.object({
+  targetScope: z.enum(["semua", "tingkat", "kelas", "selected"], {
+    error: "Target penerima siaran tidak valid",
+  }),
+  targetValue: optionalTrimmed(80),
+  studentIds: z.array(z.string().trim().min(1)).max(1000).optional(),
+  templateKode: optionalTrimmed(60),
+  pesan: nonEmptyTrimmed("Isi pesan siaran wajib diisi", 4000),
+  scheduleAt: optionalTrimmed(40), // Opsional YYYY-MM-DDTHH:MM WIB
+});
+
+export const whatsappTestPostSchema = z.object({
+  studentId: optionalTrimmed(100),
+  recipientName: optionalTrimmed(120),
+  recipientPhone: optionalTrimmed(30),
+  templateKode: optionalTrimmed(60),
+  customMessage: optionalTrimmed(4000),
 });
