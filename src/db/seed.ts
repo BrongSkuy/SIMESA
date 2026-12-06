@@ -884,6 +884,64 @@ async function seed() {
   }
 
   // ==========================================
+  // 10. Master Ekstrakurikuler & Keanggotaan
+  // ==========================================
+  const existingEkskulRows = await db.select().from(schema.extracurriculars);
+  if (existingEkskulRows.length === 0) {
+    const ahmadTeacher = allTeachers.find((t) => t.nip === "199005202012");
+    const budiTeacher = allTeachers.find((t) => t.nip === "197601012005");
+    const nowMs = Date.now();
+    await db
+      .insert(schema.extracurriculars)
+      .values([
+        {
+          nama: "Pramuka",
+          kategori: "Wajib",
+          deskripsi: "Pendidikan kepramukaan, kepemimpinan, dan kedisiplinan.",
+          jadwal: "Sabtu, 08:00 sampai 10:30 WIB",
+          lokasi: "Lapangan Utama",
+          pembinaUserId: ahmadTeacher?.userId || null,
+          pembinaNama: ahmadTeacher?.namaLengkap || "Ahmad Fauzi, S.Pd.",
+          kuota: 60,
+          isOpenRegistration: true,
+          isActive: true,
+          createdAt: nowMs,
+          updatedAt: nowMs,
+        },
+        {
+          nama: "Aeromodelling",
+          kategori: "Sains dan Dirgantara",
+          deskripsi: "Perakitan dan uji aerodinamika pesawat model dirgantara.",
+          jadwal: "Jumat, 14:00 sampai 16:30 WIB",
+          lokasi: "Hangar Praktik Avionika",
+          pembinaUserId: budiTeacher?.userId || null,
+          pembinaNama: budiTeacher?.namaLengkap || "Budi Santoso, S.Pd.",
+          kuota: 25,
+          isOpenRegistration: true,
+          isActive: true,
+          createdAt: nowMs,
+          updatedAt: nowMs,
+        },
+        {
+          nama: "Paskibra",
+          kategori: "Kepemimpinan dan Sosial",
+          deskripsi: "Latihan baris-berbaris dan tata upacara bendera sekolah.",
+          jadwal: "Rabu, 15:00 sampai 17:00 WIB",
+          lokasi: "Lapangan Upacara",
+          pembinaUserId: ahmadTeacher?.userId || null,
+          pembinaNama: ahmadTeacher?.namaLengkap || "Ahmad Fauzi, S.Pd.",
+          kuota: 35,
+          isOpenRegistration: true,
+          isActive: true,
+          createdAt: nowMs,
+          updatedAt: nowMs,
+        },
+      ])
+      .catch(() => {});
+    console.log(`   ✅ Seeded sample extracurriculars`);
+  }
+
+  // ==========================================
   // Done
   // ==========================================
   console.log("\n✨ Seeding complete!\n");

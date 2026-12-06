@@ -40,13 +40,14 @@ describe("Validasi Menu Navigasi Guru & Bebas Simbol Slash (Fitur Layout)", () =
     expect(hrefs).toContain("/guru/rekap");
   });
 
-  it("memastikan sub-menu Kesiswaan memuat rute Buku Poin dan Konseling BK", () => {
+  it("memastikan sub-menu Kesiswaan memuat rute Buku Poin, Konseling BK, dan Ekstrakurikuler", () => {
     const kesiswaanGroup = GURU_DROPDOWN_GROUPS.find((g) => g.label === "Kesiswaan");
     expect(kesiswaanGroup).toBeDefined();
 
     const hrefs = kesiswaanGroup!.items.map((i) => i.href);
     expect(hrefs).toContain("/guru/pelanggaran");
     expect(hrefs).toContain("/guru/konseling");
+    expect(hrefs).toContain("/guru/ekskul");
   });
 
   it("mempertahankan GURU_NAV_ITEMS untuk kompatibilitas dan rute backward", () => {
@@ -119,19 +120,24 @@ describe("Validasi Menu Navigasi Siswa (Ringkas Akademik dan Kesiswaan)", () => 
     expect(hrefs).toEqual(["/siswa/absensi", "/siswa/nilai", "/siswa/erapor"]);
   });
 
-  it("memastikan sub-menu Kesiswaan siswa memuat Buku Poin dan Konseling BK", () => {
+  it("memastikan sub-menu Kesiswaan siswa memuat Buku Poin, Konseling BK, dan Ekstrakurikuler", () => {
     const kesiswaan = SISWA_DROPDOWN_GROUPS.find((g) => g.label === "Kesiswaan");
     expect(kesiswaan).toBeDefined();
     const hrefs = kesiswaan!.items.map((i) => i.href);
-    expect(hrefs).toEqual(["/siswa/pelanggaran", "/siswa/konseling"]);
+    expect(hrefs).toEqual([
+      "/siswa/pelanggaran",
+      "/siswa/konseling",
+      "/siswa/ekskul",
+    ]);
   });
 
   it("mempertahankan SISWA_NAV_ITEMS untuk kompatibilitas backward", () => {
-    expect(SISWA_NAV_ITEMS).toHaveLength(6);
+    expect(SISWA_NAV_ITEMS).toHaveLength(7);
     const navHrefs = SISWA_NAV_ITEMS.map((item) => item.href);
     expect(navHrefs).toContain("/siswa");
     expect(navHrefs).toContain("/siswa/pelanggaran");
     expect(navHrefs).toContain("/siswa/konseling");
+    expect(navHrefs).toContain("/siswa/ekskul");
     expect(navHrefs).toContain("/siswa/leaderboard");
   });
 
@@ -176,11 +182,12 @@ describe("Validasi Menu Navigasi Siswa (Ringkas Akademik dan Kesiswaan)", () => 
     });
     expect(guruBkGroups.map((g) => g.label)).toEqual(["Kesiswaan"]);
 
-    // Pembina Ekskul murni tidak melihat dropdown Akademik/Kesiswaan
+    // Pembina Ekskul murni hanya melihat menu Ekstrakurikuler pada grup Kesiswaan
     const pembinaGroups = filterNavGroupsForAccess(GURU_DROPDOWN_GROUPS, {
       moduleAccess: computeModuleAccess(["PEMBINA_EKSKUL"], false),
     });
-    expect(pembinaGroups).toHaveLength(0);
+    expect(pembinaGroups.map((g) => g.label)).toEqual(["Kesiswaan"]);
+    expect(pembinaGroups[0].items.map((i) => i.href)).toEqual(["/guru/ekskul"]);
 
     // Kepala Sekolah tidak melihat Manajemen Akun & Manajemen Data
     const kepsekGroups = filterNavGroupsForAccess(ADMIN_DROPDOWN_GROUPS, {

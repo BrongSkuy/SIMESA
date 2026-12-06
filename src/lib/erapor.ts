@@ -16,11 +16,18 @@ import { DEFAULT_PERIODE } from "@/lib/utils";
 import {
   DEFAULT_KKM_FALLBACK,
   DEFAULT_KKM_KEY,
+  PREDICATE_CONFIG_KEY,
+  DEFAULT_PREDICATE_THRESHOLDS,
   computeKetuntasanStatus,
+  evaluatePredicateTier,
   parseEkskulList,
+  parsePredicateThresholds,
   type EraporEkskulItem,
+  type PredicateThresholds,
 } from "@/lib/erapor-utils";
 import { SCHOOL_IDENTITY } from "@/lib/school-letterhead";
+import { mergeModuleAndLegacyEkskul } from "@/lib/extracurricular";
+import { getApprovedStudentEkskulMapForPeriod } from "@/lib/extracurricular-server";
 
 export const DEFAULT_KKM = DEFAULT_KKM_FALLBACK;
 
@@ -185,6 +192,7 @@ export interface StudentReportCardData {
   periode: string;
   periodeDisplay: string;
   defaultKkm: number;
+  predicateThresholds?: PredicateThresholds;
   waliKelas: {
     nama: string;
     nip: string;
@@ -246,14 +254,26 @@ export interface ClassReportSummaryItem {
 }
 
 /**
+ * Membaca standar batas predikat A, B, C, D dari daftar baris curriculum_targets
+ * tanpa query tambahan ke database.
+ */
+function extractPredicateThresholds(
+  curriculumRows: Array<{ mapel: string; capaianKompetensi?: string | null }>
+): PredicateThresholds {
+  const row = curriculumRows.find((c) => c.mapel === PREDICATE_CONFIG_KEY);
+  return parsePredicateThresholds(row?.capaianKompetensi);
+}
+
+/**
  * Menghitung Predikat, Status, dan Narasi Capaian Pembelajaran Otomatis
- * Berbasis KKM dan Nilai Akhir (Bagi Rata).
+ * Berbasis KKM, Batas Nilai Predikat Sekolah, dan Nilai Akhir (Bagi Rata).
  */
 export function getPredikatAndDeskripsi(
   nilai: number | null,
   mapel: string,
   kkm: number = DEFAULT_KKM,
-  materiTemplate?: string | null
+  materiTemplate?: string | null,
+  thresholds: PredicateThresholds = DEFAULT_PREDICATE_THRESHOLDS
 ): {
   predikat: "A" | "B" | "C" | "D" | "-";
   statusKetuntasan: "Tuntas" | "Belum Tuntas" | "Belum Dinilai";
@@ -269,37 +289,36 @@ export function getPredikatAndDeskripsi(
     };
   }
 
-  const rounded = Number(nilai.toFixed(2));
   const materi = materiTemplate
     ? materiTemplate.trim()
     : `capaian pembelajaran ${mapel}`;
 
-  // Cek batas KKM terlebih dahulu agar nilai < KKM selalu berstatus Belum Tuntas
-  // meskipun KKM ditetapkan >= 80 atau >= 90
-  if (rounded < kkm) {
+  const tier = evaluatePredicateTier(nilai, kkm, thresholds);
+
+  if (tier.predikat === "D") {
     return {
       predikat: "D",
       statusKetuntasan: "Belum Tuntas",
       deskripsi: `Perlu pendampingan dan bimbingan belajar tambahan untuk meningkatkan penguasaan materi pada ${materi}.`,
-      kategori: "Perlu Bimbingan",
+      kategori: tier.kategori,
     };
   }
 
-  if (rounded >= 90) {
+  if (tier.predikat === "A") {
     return {
       predikat: "A",
       statusKetuntasan: "Tuntas",
       deskripsi: `Menunjukkan penguasaan yang sangat unggul dalam memahami seluruh materi ${materi} dengan kedisiplinan dan keterampilan yang amat baik.`,
-      kategori: "Sangat Baik",
+      kategori: tier.kategori,
     };
   }
 
-  if (rounded >= 80) {
+  if (tier.predikat === "B") {
     return {
       predikat: "B",
       statusKetuntasan: "Tuntas",
       deskripsi: `Menunjukkan penguasaan yang baik dan tuntas dalam memahami sebagian besar materi ${materi}.`,
-      kategori: "Baik",
+      kategori: tier.kategori,
     };
   }
 
@@ -307,7 +326,7 @@ export function getPredikatAndDeskripsi(
     predikat: "C",
     statusKetuntasan: "Tuntas",
     deskripsi: `Menunjukkan pemahaman yang cukup dan telah memenuhi kriteria ketuntasan minimal pada materi ${materi}.`,
-    kategori: "Cukup",
+    kategori: tier.kategori,
   };
 }
 
@@ -349,6 +368,7 @@ export async function getStudentReportCard(
     attendanceRows,
     curriculumRows,
     reportNotesRows,
+    moduleEkskulMap,
   ] = await Promise.all([
     db.select().from(classes).where(eq(classes.namaKelas, student.kelas)),
     db.select().from(teachers).all(),
@@ -385,6 +405,7 @@ export async function getStudentReportCard(
         )
       )
       .all(),
+    getApprovedStudentEkskulMapForPeriod([student.id], activePeriode),
   ]);
 
   // Map Wali Kelas & Kepala Sekolah
@@ -407,11 +428,11 @@ export async function getStudentReportCard(
     (c) => c.mapel === DEFAULT_KKM_KEY
   );
   const defaultKkm = defaultKkmRow ? defaultKkmRow.kkm : DEFAULT_KKM_FALLBACK;
-
+  const predicateThresholds = extractPredicateThresholds(curriculumRows);
   const kkmByMapel = new Map<string, number>();
   const capaianByMapel = new Map<string, string>();
   curriculumRows.forEach((c) => {
-    if (c.mapel === DEFAULT_KKM_KEY) return;
+    if (c.mapel === DEFAULT_KKM_KEY || c.mapel === PREDICATE_CONFIG_KEY) return;
     const key = c.mapel.trim().toLowerCase();
     kkmByMapel.set(key, c.kkm);
     if (c.capaianKompetensi) {
@@ -450,7 +471,8 @@ export async function getStudentReportCard(
           finalScore,
           subj.namaMapel,
           kkm,
-          materiTemplate
+          materiTemplate,
+          predicateThresholds
         );
 
         subjectItems.push({
@@ -481,7 +503,8 @@ export async function getStudentReportCard(
         finalScore,
         sc.mapel,
         kkm,
-        materiTemplate
+        materiTemplate,
+        predicateThresholds
       );
 
       subjectItems.push({
@@ -516,10 +539,12 @@ export async function getStudentReportCard(
 
   let predikatUmum = "-";
   if (scoredSubjects.length > 0) {
-    if (rataRata < defaultKkm) predikatUmum = "D (Perlu Bimbingan)";
-    else if (rataRata >= 90) predikatUmum = "A (Sangat Baik)";
-    else if (rataRata >= 80) predikatUmum = "B (Baik)";
-    else predikatUmum = "C (Cukup)";
+    const umumTier = evaluatePredicateTier(
+      rataRata,
+      defaultKkm,
+      predicateThresholds
+    );
+    predikatUmum = `${umumTier.predikat} (${umumTier.kategori})`;
   }
 
   // Hitung presensi per hari (mengecualikan presensi gerbang "Umum")
@@ -532,10 +557,15 @@ export async function getStudentReportCard(
     persentase: persentaseKehadiran,
   } = summarizeAttendanceDays(attendanceRows);
 
-  // Catatan Wali Kelas & Ekskul (jangan isi teks palsu bila memang belum diinput)
+  // Catatan Wali Kelas & Ekskul (otomatis dari modul Ekstrakurikuler + fallback catatan lama)
   const noteRow = reportNotesRows[0];
   const catatanWaliKelas = noteRow?.catatanWaliKelas?.trim() || "";
-  const ekskulList = parseEkskulList(noteRow);
+  const legacyEkskulList = parseEkskulList(noteRow);
+  const moduleEkskulList = moduleEkskulMap.get(student.id) || [];
+  const ekskulList = mergeModuleAndLegacyEkskul(
+    moduleEkskulList,
+    legacyEkskulList
+  );
   const primaryEkskul = ekskulList[0] || {
     nama: "",
     nilai: "",
@@ -556,6 +586,7 @@ export async function getStudentReportCard(
     periode: activePeriode,
     periodeDisplay,
     defaultKkm,
+    predicateThresholds,
     waliKelas: {
       nama: waliKelasNama,
       nip: waliKelasNip,
@@ -678,7 +709,7 @@ export async function getClassReportSummary(
   const defaultKkm = defaultKkmRow ? defaultKkmRow.kkm : DEFAULT_KKM_FALLBACK;
   const kkmByMapel = new Map<string, number>();
   curriculumRows.forEach((c) => {
-    if (c.mapel === DEFAULT_KKM_KEY) return;
+    if (c.mapel === DEFAULT_KKM_KEY || c.mapel === PREDICATE_CONFIG_KEY) return;
     kkmByMapel.set(c.mapel.trim().toLowerCase(), c.kkm);
   });
 
@@ -807,7 +838,7 @@ export async function getMultiClassReportSummary(
   const defaultKkm = defaultKkmRow ? defaultKkmRow.kkm : DEFAULT_KKM_FALLBACK;
   const kkmByMapel = new Map<string, number>();
   curriculumRows.forEach((c) => {
-    if (c.mapel === DEFAULT_KKM_KEY) return;
+    if (c.mapel === DEFAULT_KKM_KEY || c.mapel === PREDICATE_CONFIG_KEY) return;
     kkmByMapel.set(c.mapel.trim().toLowerCase(), c.kkm);
   });
 
@@ -1038,6 +1069,7 @@ export async function getBulkStudentReportCards(params: {
     allAttendance,
     allReportNotes,
     allCriteria,
+    moduleEkskulMap,
   ] = await Promise.all([
     db.select().from(classes).where(inArray(classes.namaKelas, kelasList)).all(),
     db.select().from(teachers).all(),
@@ -1073,6 +1105,7 @@ export async function getBulkStudentReportCards(params: {
       )
       .all(),
     db.select().from(spkCriteria).all(),
+    getApprovedStudentEkskulMapForPeriod(studentIds, activePeriode),
   ]);
 
   const academicCriteriaId = findAcademicCriteriaId(allCriteria);
@@ -1083,10 +1116,11 @@ export async function getBulkStudentReportCards(params: {
     allTeachers.map((t) => [t.namaLengkap.toLowerCase(), t.nip || "-"])
   );
 
+  const predicateThresholds = extractPredicateThresholds(curriculumRows);
   const kkmByMapel = new Map<string, number>();
   const capaianByMapel = new Map<string, string>();
   curriculumRows.forEach((c) => {
-    if (c.mapel === DEFAULT_KKM_KEY) return;
+    if (c.mapel === DEFAULT_KKM_KEY || c.mapel === PREDICATE_CONFIG_KEY) return;
     const key = c.mapel.trim().toLowerCase();
     kkmByMapel.set(key, c.kkm);
     if (c.capaianKompetensi) {
@@ -1157,7 +1191,8 @@ export async function getBulkStudentReportCards(params: {
             finalScore,
             subj.namaMapel,
             kkm,
-            materiTemplate
+            materiTemplate,
+            predicateThresholds
           );
 
           subjectItems.push({
@@ -1187,7 +1222,8 @@ export async function getBulkStudentReportCards(params: {
           finalScore,
           sc.mapel,
           kkm,
-          materiTemplate
+          materiTemplate,
+          predicateThresholds
         );
 
         subjectItems.push({
@@ -1221,10 +1257,12 @@ export async function getBulkStudentReportCards(params: {
 
     let predikatUmum = "-";
     if (scoredSubjects.length > 0) {
-      if (rataRata < defaultKkm) predikatUmum = "D (Perlu Bimbingan)";
-      else if (rataRata >= 90) predikatUmum = "A (Sangat Baik)";
-      else if (rataRata >= 80) predikatUmum = "B (Baik)";
-      else predikatUmum = "C (Cukup)";
+      const umumTier = evaluatePredicateTier(
+        rataRata,
+        defaultKkm,
+        predicateThresholds
+      );
+      predikatUmum = `${umumTier.predikat} (${umumTier.kategori})`;
     }
 
     const {
@@ -1248,6 +1286,7 @@ export async function getBulkStudentReportCards(params: {
       periode: activePeriode,
       periodeDisplay,
       defaultKkm,
+      predicateThresholds,
       waliKelas: { nama: waliKelasNama, nip: waliKelasNip },
       kepalaSekolah: { nama: kepalaSekolahNama, nip: kepalaSekolahNip },
       sekolah: {
@@ -1275,7 +1314,12 @@ export async function getBulkStudentReportCards(params: {
         persentase: persentaseKehadiran,
       },
       ...(() => {
-        const parsedEkskulList = parseEkskulList(noteRow);
+        const legacyEkskulList = parseEkskulList(noteRow);
+        const moduleEkskulList = moduleEkskulMap.get(student.id) || [];
+        const parsedEkskulList = mergeModuleAndLegacyEkskul(
+          moduleEkskulList,
+          legacyEkskulList
+        );
         return {
           ekskul: parsedEkskulList[0] || {
             nama: "",

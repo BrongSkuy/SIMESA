@@ -196,6 +196,28 @@ describe("Matriks Hak Akses Modul Terpusat (computeModuleAccess & canAccessNavHr
     expect(ekskul.canViewCounseling).toBe(false);
     expect(ekskul.canViewViolations).toBe(false);
     expect(ekskul.canViewLeaderboard).toBe(true);
+    expect(ekskul.canViewExtracurricular).toBe(true);
+    expect(ekskul.canManageExtracurricularMembers).toBe(true);
+    expect(ekskul.canManageExtracurricularMaster).toBe(false);
+    expect(canAccessNavHref("/guru/ekskul", ekskul)).toBe(true);
+    expect(canAccessNavHref("/admin/ekskul", ekskul)).toBe(false);
+
+    // Guru biasa tanpa peran PEMBINA_EKSKUL tidak mengakses modul Ekskul
+    expect(guru.canViewExtracurricular).toBe(false);
+    expect(canAccessNavHref("/guru/ekskul", guru)).toBe(false);
+
+    // Kepala Sekolah dapat memantau Ekskul (read-only), Admin & Superadmin kelola penuh
+    const ks = computeModuleAccess(["KEPALA_SEKOLAH"], true);
+    expect(ks.canViewExtracurricular).toBe(true);
+    expect(ks.canManageExtracurricularMaster).toBe(false);
+    expect(ks.canManageExtracurricularMembers).toBe(false);
+    expect(canAccessNavHref("/admin/ekskul", ks)).toBe(true);
+
+    const admin = computeModuleAccess(["ADMIN"], true);
+    expect(admin.canViewExtracurricular).toBe(true);
+    expect(admin.canManageExtracurricularMaster).toBe(true);
+    expect(admin.canManageExtracurricularMembers).toBe(true);
+    expect(canAccessNavHref("/admin/ekskul", admin)).toBe(true);
   });
 
   it("menggabungkan izin dengan benar untuk guru multi-role (GURU + GURU_BK + WALI_KELAS)", () => {
