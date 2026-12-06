@@ -20,12 +20,15 @@ import { SCHOOL_IDENTITY } from "@/lib/school-letterhead";
 import {
   buildAttendanceKey,
   buildCronExpression,
+  computeNextQuietHoursEndStamp,
   DEFAULT_SCHEDULE_NAME,
   DEFAULT_SENDER_NAME,
   DEFAULT_SENDER_PHONE,
   DEFAULT_TIMEZONE,
   DEFAULT_WHATSAPP_TEMPLATES,
   formatTanggalIndonesiaLengkap,
+  getCurrentWibParts,
+  isWithinQuietHours,
   normalizeIndonesiaPhone,
   parseJsonNumberArray,
   parseJsonStringArray,
@@ -38,7 +41,8 @@ import {
   type WhatsappLogStatus,
 } from "@/lib/whatsapp";
 
-const QUEUE_REGION = process.env.VERCEL_QUEUE_REGION || "sin1";
+const QUEUE_REGION =
+  process.env.VERCEL_QUEUE_REGION || process.env.VERCEL_REGION || "sin1";
 
 function getQueueClient(): QueueClient {
   return new QueueClient({ region: QUEUE_REGION });
@@ -544,6 +548,17 @@ export async function dispatchRealtimeAlfaNotifications(params: {
         nama_pengirim: settings.senderName,
       });
 
+      const nowDate = new Date();
+      const nowWib = getCurrentWibParts(nowDate);
+      const inQuietHours = isWithinQuietHours(
+        nowWib.timeHHMM,
+        settings.quietHoursStart,
+        settings.quietHoursEnd
+      );
+      const deferredStamp = inQuietHours
+        ? computeNextQuietHoursEndStamp(nowDate, settings.quietHoursEnd)
+        : null;
+
       const isSimulation = settings.providerMode === "SIMULATION";
       const logStatus: WhatsappLogStatus = isSimulation ? "Simulasi" : "Antrean";
 
@@ -556,13 +571,21 @@ export async function dispatchRealtimeAlfaNotifications(params: {
           recipientPhone: normalizedPhone,
           kategori: "Notifikasi Alfa",
           triggerMode: "REALTIME_ON_ALFA",
+          executionId:
+            !isSimulation && deferredStamp
+              ? `scheduled:${deferredStamp}`
+              : null,
           templateKode: alfaTemplate.kode,
           pesan,
           attendanceKey,
           status: logStatus,
           providerResponse: isSimulation
-            ? "Tercatat dalam mode simulasi aman"
-            : "Menunggu pengiriman oleh layanan WhatsApp",
+            ? inQuietHours
+              ? `Tercatat dalam mode simulasi aman (dalam jam tenang ${settings.quietHoursStart}-${settings.quietHoursEnd} WIB)`
+              : "Tercatat dalam mode simulasi aman"
+            : inQuietHours
+              ? `Ditunda hingga akhir jam tenang (${settings.quietHoursEnd} WIB)`
+              : "Menunggu pengiriman oleh layanan WhatsApp",
           sentByUserId: params.triggeredByUserId,
           createdAt: nowIso,
           sentAt: isSimulation ? nowIso : null,
@@ -572,7 +595,9 @@ export async function dispatchRealtimeAlfaNotifications(params: {
       if (isSimulation) {
         summary.simulated++;
       } else if (inserted) {
-        queuedLogIds.push(inserted.id);
+        if (!inQuietHours) {
+          queuedLogIds.push(inserted.id);
+        }
         summary.queued++;
       }
     }

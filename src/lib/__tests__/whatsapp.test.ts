@@ -9,8 +9,11 @@ import {
   buildAttendanceKey,
   buildCronExpression,
   buildWaMeUrl,
+  computeNextQuietHoursEndStamp,
   formatPhoneDisplay,
   formatTanggalIndonesiaLengkap,
+  getCurrentWibParts,
+  isWithinQuietHours,
   normalizeIndonesiaPhone,
   renderWhatsappTemplate,
 } from "@/lib/whatsapp";
@@ -121,5 +124,39 @@ describe("WhatsApp Bot Utilities (Fitur 14)", () => {
     const perpusAccess = computeModuleAccess(["STAF_PERPUS"]);
     expect(perpusAccess.canViewWhatsapp).toBe(false);
     expect(perpusAccess.canManageWhatsapp).toBe(false);
+  });
+
+  it("evaluates overnight and daytime quiet hours accurately", () => {
+    // Overnight window: 20:00 - 06:00
+    expect(isWithinQuietHours("21:30", "20:00", "06:00")).toBe(true);
+    expect(isWithinQuietHours("02:15", "20:00", "06:00")).toBe(true);
+    expect(isWithinQuietHours("06:00", "20:00", "06:00")).toBe(false);
+    expect(isWithinQuietHours("09:30", "20:00", "06:00")).toBe(false);
+    expect(isWithinQuietHours("19:59", "20:00", "06:00")).toBe(false);
+
+    // Same-day window: 12:00 - 13:30
+    expect(isWithinQuietHours("12:30", "12:00", "13:30")).toBe(true);
+    expect(isWithinQuietHours("14:00", "12:00", "13:30")).toBe(false);
+
+    // Disabled when start === end
+    expect(isWithinQuietHours("22:00", "20:00", "20:00")).toBe(false);
+  });
+
+  it("computes WIB date parts and next quiet-hours release timestamp", () => {
+    // 2026-12-06T14:30:00Z = 2026-12-06 21:30 WIB (Sunday = 0)
+    const nightUtc = new Date("2026-12-06T14:30:00.000Z");
+    const wib = getCurrentWibParts(nightUtc);
+    expect(wib.tanggal).toBe("2026-12-06");
+    expect(wib.timeHHMM).toBe("21:30");
+    expect(wib.dayOfWeek).toBe(0);
+    expect(computeNextQuietHoursEndStamp(nightUtc, "06:00")).toBe(
+      "2026-12-07T06:00"
+    );
+
+    // 2026-12-06T20:30:00Z = 2026-12-07 03:30 WIB -> releases same morning 06:00
+    const earlyMorningUtc = new Date("2026-12-06T20:30:00.000Z");
+    expect(computeNextQuietHoursEndStamp(earlyMorningUtc, "06:00")).toBe(
+      "2026-12-07T06:00"
+    );
   });
 });

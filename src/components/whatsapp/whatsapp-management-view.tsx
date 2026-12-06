@@ -9,10 +9,7 @@ import {
   KeyRound,
   Unplug,
   Save,
-  Users,
-  FileText,
   Send,
-  History,
   Search,
   Edit,
   CheckCircle2,
@@ -23,11 +20,11 @@ import {
   Eye,
   Loader2,
   Smartphone,
-  CalendarClock,
   Sparkles,
   ChevronLeft,
   ChevronRight,
   ShieldCheck,
+  MoonStar,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
@@ -38,7 +35,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
   SelectContent,
@@ -241,6 +237,8 @@ export function WhatsappManagementView() {
   const [activeTemplateKode, setActiveTemplateKode] =
     useState("PRESENSI_HARIAN");
   const [messageDelayMs, setMessageDelayMs] = useState(3000);
+  const [quietHoursStart, setQuietHoursStart] = useState("20:00");
+  const [quietHoursEnd, setQuietHoursEnd] = useState("06:00");
   const [savingSettings, setSavingSettings] = useState(false);
   const [sessionActionLoading, setSessionActionLoading] = useState<
     string | null
@@ -310,6 +308,8 @@ export function WhatsappManagementView() {
     );
     setActiveTemplateKode(data.activeTemplateKode || "PRESENSI_HARIAN");
     setMessageDelayMs(data.messageDelayMs || 3000);
+    setQuietHoursStart(data.quietHoursStart || "20:00");
+    setQuietHoursEnd(data.quietHoursEnd || "06:00");
   }, []);
 
   const fetchSessionOnly = useCallback(async () => {
@@ -549,6 +549,8 @@ export function WhatsappManagementView() {
           notifyStatuses,
           activeTemplateKode,
           messageDelayMs,
+          quietHoursStart,
+          quietHoursEnd,
         }),
       });
       const data = await res.json();
@@ -915,6 +917,33 @@ export function WhatsappManagementView() {
         },
       ]}
       sheetClassName="p-5 sm:p-6 space-y-5"
+      tabsLabel="Navigasi modul notifikasi WhatsApp"
+      activeTab={activeTab}
+      onTabChange={(key) => setActiveTab(key)}
+      tabs={[
+        { key: "jadwal", label: "Pengirim dan Jadwal" },
+        {
+          key: "penerima",
+          label: "Nomor Penerima",
+          badge: (
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/15 text-emerald-700">
+              {activeRecipientsCount}
+            </span>
+          ),
+        },
+        { key: "template", label: "Template Pesan" },
+        { key: "siaran", label: "Uji Kirim dan Siaran" },
+        {
+          key: "riwayat",
+          label: "Riwayat Pengiriman",
+          badge:
+            logsData.summary.totalAntrean > 0 ? (
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/20 text-amber-800">
+                {logsData.summary.totalAntrean}
+              </span>
+            ) : undefined,
+        },
+      ]}
       actions={
         <>
           <Button
@@ -950,38 +979,9 @@ export function WhatsappManagementView() {
         </>
       }
     >
-      <Tabs
-        value={activeTab}
-        onValueChange={(val) => setActiveTab(String(val || "jadwal"))}
-        className="space-y-5"
-      >
-        <div className="overflow-x-auto pb-1">
-          <TabsList className="h-9 bg-slate-100/90 border border-slate-200 p-1 rounded-xl">
-            <TabsTrigger value="jadwal" className="gap-1.5 rounded-lg px-3">
-              <CalendarClock className="h-3.5 w-3.5" />
-              Pengirim dan Jadwal
-            </TabsTrigger>
-            <TabsTrigger value="penerima" className="gap-1.5 rounded-lg px-3">
-              <Users className="h-3.5 w-3.5" />
-              Nomor Penerima
-            </TabsTrigger>
-            <TabsTrigger value="template" className="gap-1.5 rounded-lg px-3">
-              <FileText className="h-3.5 w-3.5" />
-              Template Pesan
-            </TabsTrigger>
-            <TabsTrigger value="siaran" className="gap-1.5 rounded-lg px-3">
-              <Send className="h-3.5 w-3.5" />
-              Uji Kirim dan Siaran
-            </TabsTrigger>
-            <TabsTrigger value="riwayat" className="gap-1.5 rounded-lg px-3">
-              <History className="h-3.5 w-3.5" />
-              Riwayat Pengiriman
-            </TabsTrigger>
-          </TabsList>
-        </div>
-
-        {/* TAB 1: PENGIRIM, KONEKSI PERANGKAT & JADWAL OTOMATIS */}
-        <TabsContent value="jadwal" className="space-y-5">
+      {/* TAB 1: PENGIRIM, KONEKSI PERANGKAT & JADWAL OTOMATIS */}
+      {activeTab === "jadwal" && (
+        <div className="space-y-5">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Kartu Kiri: Koneksi Perangkat WhatsApp Pengirim */}
             <div className="lg:col-span-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-4">
@@ -1252,6 +1252,23 @@ export function WhatsappManagementView() {
                 </div>
               </div>
 
+              {providerMode === "BAILEYS_SELFHOSTED" &&
+                sessionState !== "CONNECTED" && (
+                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-900">
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600" />
+                    <span>
+                      Mode pengiriman langsung dipilih, tetapi perangkat WhatsApp sekolah belum terhubung. Pesan akan ditampung di antrean hingga Anda menautkan perangkat pada panel sebelah kiri.
+                    </span>
+                  </div>
+                )}
+
+              {settings?.vercelScheduleSyncStatus && (
+                <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-[11px] text-slate-600">
+                  <Clock className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                  <span>{settings.vercelScheduleSyncStatus}</span>
+                </div>
+              )}
+
               <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 space-y-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
@@ -1384,8 +1401,41 @@ export function WhatsappManagementView() {
                   </div>
                 </div>
 
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1 border-t border-slate-200/70">
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="quiet-start"
+                      className="text-xs font-semibold flex items-center gap-1.5"
+                    >
+                      <MoonStar className="h-3.5 w-3.5 text-slate-500" />
+                      Mulai Jam Tenang (WIB)
+                    </Label>
+                    <Input
+                      id="quiet-start"
+                      type="time"
+                      value={quietHoursStart}
+                      onChange={(e) => setQuietHoursStart(e.target.value)}
+                      disabled={!canManage}
+                      className="h-9 text-xs font-mono bg-white"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="quiet-end" className="text-xs font-semibold">
+                      Selesai Jam Tenang (WIB)
+                    </Label>
+                    <Input
+                      id="quiet-end"
+                      type="time"
+                      value={quietHoursEnd}
+                      onChange={(e) => setQuietHoursEnd(e.target.value)}
+                      disabled={!canManage}
+                      className="h-9 text-xs font-mono bg-white"
+                    />
+                  </div>
+                </div>
+
                 <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Waktu eksekusi otomatis mengikuti zona waktu Asia Jakarta (WIB). Pada paket gratis server dapat menyesuaikan waktu mulai hingga 15 menit, sedangkan pada paket berbayar presisi hingga 1 menit.
+                  Waktu eksekusi otomatis mengikuti zona waktu Asia Jakarta (WIB) dan dipantau aktif oleh layanan server tanpa perlu membuka peramban. Notifikasi di dalam Jam Tenang otomatis ditunda hingga Jam Tenang berakhir.
                 </p>
               </div>
 
@@ -1409,18 +1459,20 @@ export function WhatsappManagementView() {
               )}
             </div>
           </div>
-        </TabsContent>
+        </div>
+      )}
 
-        {/* TAB 2: DAFTAR NOMOR PENERIMA (ORANG TUA SISWA) */}
-        <TabsContent value="penerima" className="space-y-4">
+      {/* TAB 2: DAFTAR NOMOR PENERIMA (ORANG TUA SISWA) */}
+      {activeTab === "penerima" && (
+        <div className="space-y-4">
           <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
             <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Search className="absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <Input
                 placeholder="Cari nama siswa, NIS, nama orang tua, atau nomor WhatsApp..."
                 value={recipientSearch}
                 onChange={(e) => setRecipientSearch(e.target.value)}
-                className="pl-8.5 h-9 text-xs bg-slate-50/50 focus:bg-white"
+                className="pl-10 h-10 rounded-xl text-xs bg-slate-50 border-slate-200 focus:bg-white"
               />
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -1428,7 +1480,7 @@ export function WhatsappManagementView() {
                 value={recipientKelas}
                 onValueChange={(val) => setRecipientKelas(val || "all")}
               >
-                <SelectTrigger className="w-[140px] h-9 text-xs">
+                <SelectTrigger className="w-[140px] h-10 rounded-xl text-xs bg-slate-50 border-slate-200">
                   <SelectValue placeholder="Semua Kelas" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1444,7 +1496,7 @@ export function WhatsappManagementView() {
                 value={recipientPhoneFilter}
                 onValueChange={(val) => setRecipientPhoneFilter(val || "all")}
               >
-                <SelectTrigger className="w-[170px] h-9 text-xs">
+                <SelectTrigger className="w-[175px] h-10 rounded-xl text-xs bg-slate-50 border-slate-200">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1457,7 +1509,7 @@ export function WhatsappManagementView() {
           </div>
 
           <div className="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
-            <div className="overflow-x-auto">
+            <div className="hidden md:block overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -1552,11 +1604,80 @@ export function WhatsappManagementView() {
                 </TableBody>
               </Table>
             </div>
-          </div>
-        </TabsContent>
 
-        {/* TAB 3: EDITOR TEMPLATE TEKS PESAN + PRATINJAU LANGSUNG */}
-        <TabsContent value="template" className="space-y-5">
+            {/* Tampilan Kartu Mobile Penerima (< md) */}
+            <div className="block md:hidden divide-y divide-slate-100">
+              {filteredRecipients.length === 0 ? (
+                <div className="py-10 text-center text-xs text-slate-500">
+                  Tidak ada data penerima yang sesuai dengan filter pencarian.
+                </div>
+              ) : (
+                filteredRecipients.map((row) => (
+                  <div key={row.id} className="p-4 space-y-2.5 bg-white">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-sm text-slate-900">
+                          {row.namaLengkap}
+                        </p>
+                        <p className="text-[11px] font-mono text-slate-500 tabular-nums">
+                          NIS {row.nis} · Kelas {row.kelas}
+                        </p>
+                      </div>
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border shrink-0 ${
+                          row.waOptIn && row.noWaOrtu
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : "bg-slate-100 text-slate-600 border-slate-200"
+                        }`}
+                      >
+                        {row.waOptIn && row.noWaOrtu
+                          ? "Aktif"
+                          : !row.noWaOrtu
+                            ? "Perlu Nomor"
+                            : "Nonaktif"}
+                      </span>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 border border-slate-100 p-2.5 text-xs space-y-1">
+                      <div className="flex justify-between gap-2">
+                        <span className="text-slate-500">Orang Tua</span>
+                        <span className="font-medium text-slate-800">
+                          {row.namaOrtu || "Belum diisi"}
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-slate-500">WhatsApp</span>
+                        <span className="font-mono font-semibold text-emerald-700 tabular-nums">
+                          {row.noWaOrtu
+                            ? formatPhoneDisplay(row.noWaOrtu)
+                            : "Belum terdaftar"}
+                        </span>
+                      </div>
+                    </div>
+                    {canManage && (
+                      <div className="flex justify-end">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-8 text-xs gap-1"
+                          onClick={() => openRecipientModal(row)}
+                        >
+                          <Edit className="h-3.5 w-3.5 text-emerald-700" />
+                          Ubah Kontak
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: EDITOR TEMPLATE TEKS PESAN + PRATINJAU LANGSUNG */}
+      {activeTab === "template" && (
+        <div className="space-y-5">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <div className="lg:col-span-7 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
@@ -1720,10 +1841,12 @@ export function WhatsappManagementView() {
               </div>
             </div>
           </div>
-        </TabsContent>
+        </div>
+      )}
 
-        {/* TAB 4: UJI KIRIM CEPAT & SIARAN PENGUMUMAN */}
-        <TabsContent value="siaran" className="space-y-5">
+      {/* TAB 4: UJI KIRIM CEPAT & SIARAN PENGUMUMAN */}
+      {activeTab === "siaran" && (
+        <div className="space-y-5">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {/* Panel Kiri: Uji Kirim Cepat */}
             <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-4">
@@ -2016,13 +2139,15 @@ export function WhatsappManagementView() {
               )}
             </div>
           </div>
-        </TabsContent>
+        </div>
+      )}
 
-        {/* TAB 5: RIWAYAT PENGIRIMAN */}
-        <TabsContent value="riwayat" className="space-y-4">
+      {/* TAB 5: RIWAYAT PENGIRIMAN */}
+      {activeTab === "riwayat" && (
+        <div className="space-y-4">
           <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
             <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Search className="absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <Input
                 placeholder="Cari penerima, nomor WhatsApp, atau cuplikan pesan..."
                 value={logSearch}
@@ -2030,7 +2155,7 @@ export function WhatsappManagementView() {
                   setLogSearch(e.target.value);
                   setLogPage(1);
                 }}
-                className="pl-8.5 h-9 text-xs bg-slate-50/50 focus:bg-white"
+                className="pl-10 h-10 rounded-xl text-xs bg-slate-50 border-slate-200 focus:bg-white"
               />
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -2041,7 +2166,7 @@ export function WhatsappManagementView() {
                   setLogPage(1);
                 }}
               >
-                <SelectTrigger className="w-[140px] h-9 text-xs">
+                <SelectTrigger className="w-[145px] h-10 rounded-xl text-xs bg-slate-50 border-slate-200">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -2060,7 +2185,7 @@ export function WhatsappManagementView() {
                   setLogPage(1);
                 }}
               >
-                <SelectTrigger className="w-[175px] h-9 text-xs">
+                <SelectTrigger className="w-[180px] h-10 rounded-xl text-xs bg-slate-50 border-slate-200">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -2076,7 +2201,7 @@ export function WhatsappManagementView() {
           </div>
 
           <div className="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
-            <div className="overflow-x-auto">
+            <div className="hidden md:block overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -2174,6 +2299,82 @@ export function WhatsappManagementView() {
               </Table>
             </div>
 
+            {/* Tampilan Kartu Mobile Riwayat Pengiriman (< md) */}
+            <div className="block md:hidden divide-y divide-slate-100">
+              {logsData.logs.length === 0 ? (
+                <div className="py-10 text-center text-xs text-slate-500">
+                  Belum ada riwayat pengiriman notifikasi WhatsApp.
+                </div>
+              ) : (
+                logsData.logs.map((log) => (
+                  <div key={log.id} className="p-4 space-y-2.5 bg-white">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-sm text-slate-900">
+                          {log.recipientName}
+                        </p>
+                        <p className="text-[11px] font-mono text-slate-500 tabular-nums">
+                          {formatPhoneDisplay(log.recipientPhone)}
+                        </p>
+                      </div>
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border shrink-0 ${getLogStatusBadgeClass(log.status)}`}
+                      >
+                        {log.status}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-slate-500">
+                      <span>{log.kategori}</span>
+                      <span className="tabular-nums">
+                        {formatDateTimeId(log.sentAt || log.createdAt)}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 line-clamp-2 bg-slate-50 rounded-lg p-2.5 border border-slate-100">
+                      {log.pesan}
+                    </p>
+                    <div className="flex items-center justify-end gap-1.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-8 px-2.5 text-xs gap-1"
+                        onClick={() => setDetailLog(log)}
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        Detail
+                      </Button>
+                      {canManage && log.status === "Gagal" && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-8 px-2.5 text-xs gap-1 text-amber-700 border-amber-200 hover:bg-amber-50"
+                          disabled={retryingLogId === log.id}
+                          onClick={() => void handleRetryLog(log.id)}
+                        >
+                          {retryingLogId === log.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <RotateCcw className="h-3.5 w-3.5" />
+                          )}
+                          Ulangi
+                        </Button>
+                      )}
+                      <a
+                        href={buildWaMeUrl(log.recipientPhone, log.pesan)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-medium"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        WhatsApp
+                      </a>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
             {logsData.totalPages > 1 && (
               <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-3">
                 <span className="text-xs text-slate-500">
@@ -2211,8 +2412,8 @@ export function WhatsappManagementView() {
               </div>
             )}
           </div>
-        </TabsContent>
-      </Tabs>
+        </div>
+      )}
 
       {/* Dialog Ubah Kontak Penerima */}
       <Dialog

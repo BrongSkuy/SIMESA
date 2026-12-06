@@ -317,6 +317,99 @@ export function formatTanggalIndonesiaLengkap(isoDate: string): string {
   return `${day} ${BULAN_ID[monthIdx]} ${year}`;
 }
 
+function parseTimeToMinutes(hhmm: string): number | null {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec((hhmm || "").trim());
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+/**
+ * Mengecek apakah jam saat ini (HH:MM) berada dalam rentang Jam Tenang.
+ * Mendukung rentang lintas tengah malam (misalnya 20:00 hingga 06:00).
+ */
+export function isWithinQuietHours(
+  currentHHMM: string,
+  quietStart: string,
+  quietEnd: string
+): boolean {
+  const current = parseTimeToMinutes(currentHHMM);
+  const start = parseTimeToMinutes(quietStart);
+  const end = parseTimeToMinutes(quietEnd);
+  if (current === null || start === null || end === null) return false;
+  if (start === end) return false;
+  if (start < end) {
+    return current >= start && current < end;
+  }
+  return current >= start || current < end;
+}
+
+/**
+ * Mengambil tanggal, jam (HH:MM), dan hari (0-6) saat ini dalam zona waktu WIB (Asia/Jakarta).
+ */
+export function getCurrentWibParts(now: Date = new Date()): {
+  tanggal: string;
+  timeHHMM: string;
+  dayOfWeek: number;
+  stamp: string;
+} {
+  const fmt = new Intl.DateTimeFormat("en-GB", {
+    timeZone: DEFAULT_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    weekday: "short",
+    hour12: false,
+  });
+  const parts = fmt.formatToParts(now);
+  const get = (type: string) =>
+    parts.find((p) => p.type === type)?.value || "";
+
+  const year = get("year");
+  const month = get("month");
+  const day = get("day");
+  const hour = get("hour") === "24" ? "00" : get("hour");
+  const minute = get("minute");
+  const weekdayMap: Record<string, number> = {
+    Sun: 0,
+    Mon: 1,
+    Tue: 2,
+    Wed: 3,
+    Thu: 4,
+    Fri: 5,
+    Sat: 6,
+  };
+  const dayOfWeek = weekdayMap[get("weekday")] ?? 1;
+  const tanggal = `${year}-${month}-${day}`;
+  const timeHHMM = `${hour}:${minute}`;
+  return {
+    tanggal,
+    timeHHMM,
+    dayOfWeek,
+    stamp: `${tanggal}T${timeHHMM}`,
+  };
+}
+
+/**
+ * Menghitung stempel waktu WIB (YYYY-MM-DDTHH:MM) berakhirnya jam tenang berikutnya.
+ */
+export function computeNextQuietHoursEndStamp(
+  now: Date,
+  quietEndHHMM: string
+): string {
+  const endMins = parseTimeToMinutes(quietEndHHMM) ?? 360;
+  const current = getCurrentWibParts(now);
+  const curMins = parseTimeToMinutes(current.timeHHMM) ?? 0;
+
+  if (curMins < endMins) {
+    return `${current.tanggal}T${quietEndHHMM}`;
+  }
+  const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  const nextWib = getCurrentWibParts(tomorrow);
+  return `${nextWib.tanggal}T${quietEndHHMM}`;
+}
+
 export function parseJsonStringArray<T extends string>(
   raw: string | null | undefined,
   allowed: readonly T[],
