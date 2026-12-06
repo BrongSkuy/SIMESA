@@ -67,10 +67,10 @@ export async function GET(
 
     return NextResponse.json(report);
   } catch (error: unknown) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Gagal mengambil pratinjau pantauan orang tua";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[GET /api/parent-monitoring/student/[id]] Error:", error);
+    return NextResponse.json(
+      { error: "Gagal mengambil pratinjau pantauan orang tua. Silakan coba lagi." },
+      { status: 500 }
+    );
   }
 }

@@ -19,6 +19,8 @@ import {
   BookOpen,
   ClipboardCheck,
   HeartHandshake,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import {
   AreaChart,
@@ -109,6 +111,8 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
   // Filter Tab Kehadiran
   const [attStatusFilter, setAttStatusFilter] = useState("all");
   const [attSearch, setAttSearch] = useState("");
+  const [attPage, setAttPage] = useState(1);
+  const ATT_PER_PAGE = 15;
 
   // Dialog Konfirmasi Orang Tua
   const [ackTarget, setAckTarget] = useState<AckModalState | null>(null);
@@ -168,6 +172,16 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
       return matchStatus && matchSearch;
     });
   }, [report, attStatusFilter, attSearch]);
+
+  const attTotalPages = Math.max(
+    1,
+    Math.ceil(filteredAttendance.length / ATT_PER_PAGE)
+  );
+  const safeAttPage = Math.min(attPage, attTotalPages);
+  const paginatedAttendance = filteredAttendance.slice(
+    (safeAttPage - 1) * ATT_PER_PAGE,
+    safeAttPage * ATT_PER_PAGE
+  );
 
   const openAckModal = (
     referenceType: ParentAckReferenceType,
@@ -275,6 +289,19 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
           <p className="text-xs max-w-md">
             Profil siswa belum ditemukan atau sedang tidak dapat dimuat. Silakan coba segarkan halaman atau hubungi Tata Usaha sekolah.
           </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-2"
+            onClick={() => void fetchReport(false)}
+            disabled={refreshing}
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 mr-1.5 ${refreshing ? "animate-spin" : ""}`}
+            />
+            Coba Muat Ulang
+          </Button>
         </div>
       </ModulePageShell>
     );
@@ -313,14 +340,22 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
         },
         {
           label: "Kehadiran Semester",
-          value: `${report.kehadiran.persentaseSemester}%`,
-          sublabel: `${report.kehadiran.totalHadir} Hadir dari ${report.kehadiran.totalSesi} sesi`,
+          value:
+            report.kehadiran.totalSesi > 0
+              ? `${report.kehadiran.persentaseSemester}%`
+              : "-",
+          sublabel:
+            report.kehadiran.totalSesi > 0
+              ? `${report.kehadiran.totalHadir} Hadir dari ${report.kehadiran.totalSesi} sesi`
+              : "Belum ada catatan sesi",
           tone:
-            report.kehadiran.persentaseSemester >= 85
-              ? "emerald"
-              : report.kehadiran.persentaseSemester >= 75
-                ? "amber"
-                : "rose",
+            report.kehadiran.totalSesi === 0
+              ? "default"
+              : report.kehadiran.persentaseSemester >= 85
+                ? "emerald"
+                : report.kehadiran.persentaseSemester >= 75
+                  ? "amber"
+                  : "rose",
         },
         {
           label: "Rata-rata Nilai",
@@ -691,13 +726,19 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
               <Input
                 placeholder="Cari mata pelajaran, tanggal, atau catatan..."
                 value={attSearch}
-                onChange={(e) => setAttSearch(e.target.value)}
+                onChange={(e) => {
+                  setAttSearch(e.target.value);
+                  setAttPage(1);
+                }}
                 className="pl-10 h-10 rounded-xl text-xs bg-slate-50 border-slate-200 focus:bg-white"
               />
             </div>
             <Select
               value={attStatusFilter}
-              onValueChange={(val) => setAttStatusFilter(val || "all")}
+              onValueChange={(val) => {
+                setAttStatusFilter(val || "all");
+                setAttPage(1);
+              }}
             >
               <SelectTrigger className="w-[175px] h-10 rounded-xl text-xs bg-slate-50 border-slate-200">
                 <SelectValue />
@@ -728,7 +769,7 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredAttendance.length === 0 ? (
+                  {paginatedAttendance.length === 0 ? (
                     <TableRow>
                       <TableCell
                         colSpan={5}
@@ -738,7 +779,7 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
                       </TableCell>
                     </TableRow>
                   ) : (
-                    filteredAttendance.map((row) => {
+                    paginatedAttendance.map((row) => {
                       const ack = ackMap.get(`ABSENSI_ALFA:${row.id}`);
                       return (
                         <TableRow key={row.id}>
@@ -756,15 +797,30 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
                             </span>
                           </TableCell>
                           <TableCell className="text-xs text-slate-600 max-w-xs">
-                            {row.catatan || "-"}
+                            {ack?.catatanOrangTua ? (
+                              <span>Catatan Ortu: {ack.catatanOrangTua}</span>
+                            ) : (
+                              row.catatan || "-"
+                            )}
                           </TableCell>
                           <TableCell className="text-right pr-5">
                             {row.status === "Alfa" ? (
                               ack ? (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <button
+                                  type="button"
+                                  disabled={isPreviewMode}
+                                  onClick={() =>
+                                    openAckModal(
+                                      "ABSENSI_ALFA",
+                                      row.id,
+                                      `${row.mapel} pada ${formatTanggalIndonesiaLengkap(row.tanggal)}`
+                                    )
+                                  }
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer disabled:cursor-default"
+                                >
                                   <CheckCircle2 className="h-3 w-3" />
                                   Diketahui {ack.acknowledgedByName}
-                                </span>
+                                </button>
                               ) : !isPreviewMode ? (
                                 <Button
                                   type="button"
@@ -801,12 +857,12 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
 
             {/* Mobile Cards */}
             <div className="block md:hidden divide-y divide-slate-100">
-              {filteredAttendance.length === 0 ? (
+              {paginatedAttendance.length === 0 ? (
                 <div className="py-10 text-center text-xs text-slate-500">
                   Tidak ada catatan presensi yang sesuai dengan filter.
                 </div>
               ) : (
-                filteredAttendance.map((row) => {
+                paginatedAttendance.map((row) => {
                   const ack = ackMap.get(`ABSENSI_ALFA:${row.id}`);
                   return (
                     <div key={row.id} className="p-4 space-y-2 bg-white">
@@ -825,16 +881,31 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
                           {row.status}
                         </span>
                       </div>
-                      {row.catatan && (
-                        <p className="text-xs text-slate-600">{row.catatan}</p>
+                      {(ack?.catatanOrangTua || row.catatan) && (
+                        <p className="text-xs text-slate-600">
+                          {ack?.catatanOrangTua
+                            ? `Catatan Ortu: ${ack.catatanOrangTua}`
+                            : row.catatan}
+                        </p>
                       )}
                       {row.status === "Alfa" && (
                         <div className="pt-1 flex justify-end">
                           {ack ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <button
+                              type="button"
+                              disabled={isPreviewMode}
+                              onClick={() =>
+                                openAckModal(
+                                  "ABSENSI_ALFA",
+                                  row.id,
+                                  `${row.mapel} pada ${formatTanggalIndonesiaLengkap(row.tanggal)}`
+                                )
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer disabled:cursor-default"
+                            >
                               <CheckCircle2 className="h-3 w-3" />
                               Diketahui {ack.acknowledgedByName}
-                            </span>
+                            </button>
                           ) : (
                             !isPreviewMode && (
                               <Button
@@ -862,6 +933,42 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
                 })
               )}
             </div>
+
+            {attTotalPages > 1 && (
+              <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <span className="text-xs text-slate-500">
+                  Halaman <strong className="text-slate-800">{safeAttPage}</strong>{" "}
+                  dari <strong className="text-slate-800">{attTotalPages}</strong> (
+                  {filteredAttendance.length} sesi)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 px-2.5 text-xs"
+                    disabled={safeAttPage <= 1}
+                    onClick={() => setAttPage((p) => Math.max(1, p - 1))}
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5 mr-1" />
+                    Sebelumnya
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 px-2.5 text-xs"
+                    disabled={safeAttPage >= attTotalPages}
+                    onClick={() =>
+                      setAttPage((p) => Math.min(attTotalPages, p + 1))
+                    }
+                  >
+                    Selanjutnya
+                    <ChevronRight className="h-3.5 w-3.5 ml-1" />
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

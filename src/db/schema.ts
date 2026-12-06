@@ -32,9 +32,6 @@ export const teachers = sqliteTable("teachers", {
   jenisKelamin: text("jenis_kelamin", { enum: ["L", "P"] }).notNull().default("L"),
   foto: text("foto"),
   status: text("status", { enum: ["aktif", "nonaktif"] }).notNull().default("aktif"),
-  namaOrtu: text("nama_ortu"),
-  noWaOrtu: text("no_wa_ortu"),
-  waOptIn: integer("wa_opt_in", { mode: "boolean" }).notNull().default(true),
 }, (table) => [
   index("teachers_user_idx").on(table.userId),
 ]);

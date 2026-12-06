@@ -161,10 +161,10 @@ export async function POST(request: NextRequest) {
       acknowledgement: saved,
     });
   } catch (error: unknown) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Gagal menyimpan konfirmasi orang tua";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[POST /api/parent-monitoring/acknowledge] Error:", error);
+    return NextResponse.json(
+      { error: "Gagal menyimpan konfirmasi orang tua. Silakan coba lagi." },
+      { status: 500 }
+    );
   }
 }

@@ -52,10 +52,10 @@ export async function GET() {
 
     return NextResponse.json(report);
   } catch (error: unknown) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Gagal memuat laporan pantauan orang tua";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[GET /api/parent-monitoring/me] Error:", error);
+    return NextResponse.json(
+      { error: "Gagal memuat laporan pantauan orang tua. Silakan coba lagi." },
+      { status: 500 }
+    );
   }
 }

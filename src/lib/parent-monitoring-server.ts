@@ -220,7 +220,7 @@ export async function getParentMonitoringReport(
   const totalAlfa = riwayatKehadiran.filter((r) => r.status === "Alfa").length;
   const totalSesi = riwayatKehadiran.length;
   const persentaseSemester =
-    totalSesi > 0 ? Math.round((totalHadir / totalSesi) * 100) : 100;
+    totalSesi > 0 ? Math.round((totalHadir / totalSesi) * 100) : 0;
 
   const mapelAttMap = new Map<
     string,
