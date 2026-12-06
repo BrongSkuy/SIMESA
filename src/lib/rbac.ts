@@ -307,6 +307,7 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     "manage:academic_grades",
     "manage:counseling_bk",
     "manage:violation_points",
+    "manage:extracurricular",
     "manage:library",
     "manage:sarpras",
   ],
@@ -555,6 +556,10 @@ export interface ModuleAccessFlags {
   canManageViolations: boolean;
   canManageViolationTypes: boolean;
   canManageViolationThresholds: boolean;
+  // Ekstrakurikuler
+  canViewExtracurricular: boolean;
+  canManageExtracurricularMaster: boolean;
+  canManageExtracurricularMembers: boolean;
   // SPK & Leaderboard
   canViewSpkConfig: boolean;
   canEditSpkConfig: boolean;
@@ -595,6 +600,8 @@ export function computeModuleAccess(
     admin || hasPermission(normalized, "manage:counseling_bk");
   const canManageViolations =
     admin || hasPermission(normalized, "manage:violation_points");
+  const canManageExtracurricularMembers =
+    admin || hasPermission(normalized, "manage:extracurricular");
   const isStudentOrAcademic = normalized.some(
     (r) =>
       r === "SISWA" ||
@@ -634,6 +641,11 @@ export function computeModuleAccess(
     canManageViolations,
     canManageViolationTypes: admin || normalized.includes("GURU_BK"),
     canManageViolationThresholds: admin,
+    // Ekstrakurikuler
+    canViewExtracurricular:
+      admin || hasAnalytics || canManageExtracurricularMembers,
+    canManageExtracurricularMaster: admin,
+    canManageExtracurricularMembers,
     // SPK & Leaderboard
     canViewSpkConfig: admin || hasAnalytics,
     canEditSpkConfig: admin,
@@ -694,6 +706,10 @@ export function canAccessNavHref(
     case "/admin/pelanggaran":
     case "/guru/pelanggaran":
       return access.canViewViolations;
+    case "/admin/ekskul":
+      return access.canManageExtracurricularMaster || access.isExecutiveReadOnly;
+    case "/guru/ekskul":
+      return access.canViewExtracurricular;
     case "/admin/spk":
       return access.canViewSpkConfig;
     case "/admin/leaderboard":

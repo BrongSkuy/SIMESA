@@ -12,6 +12,7 @@ import {
   ClipboardList,
   ArrowUpRight,
   Lock,
+  Award,
 } from "lucide-react";
 import {
   AreaChart,
@@ -197,6 +198,16 @@ export default function SiswaDashboard() {
           </div>
         }
       >
+        <Link href="/siswa/ekskul">
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5 cursor-pointer"
+          >
+            <Award className="h-3.5 w-3.5" />
+            Ekstrakurikuler
+          </Button>
+        </Link>
         <Link href="/siswa/absensi">
           <Button
             variant="outline"

@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, real, index } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, real, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 // ============================================================
 // App-specific tables (Better Auth manages its own tables)
@@ -384,6 +384,58 @@ export const activityLogs = sqliteTable("activity_logs", {
   index("activity_logs_created_at_idx").on(table.createdAt),
 ]);
 
+// --- Master Ekstrakurikuler ---
+export const extracurriculars = sqliteTable("extracurriculars", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  nama: text("nama").notNull().unique(),
+  kategori: text("kategori").notNull().default("Kepemimpinan dan Sosial"),
+  deskripsi: text("deskripsi"),
+  jadwal: text("jadwal"),
+  lokasi: text("lokasi"),
+  pembinaUserId: text("pembina_user_id"),
+  pembinaNama: text("pembina_nama"),
+  kuota: integer("kuota"),
+  isOpenRegistration: integer("is_open_registration", { mode: "boolean" })
+    .notNull()
+    .default(true),
+  isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+  createdAt: integer("created_at").$defaultFn(() => Date.now()),
+  updatedAt: integer("updated_at").$defaultFn(() => Date.now()),
+}, (table) => [
+  index("extracurriculars_pembina_idx").on(table.pembinaUserId),
+  index("extracurriculars_active_idx").on(table.isActive),
+]);
+
+// --- Keanggotaan & Nilai Ekstrakurikuler Siswa per Semester ---
+export const extracurricularEnrollments = sqliteTable("extracurricular_enrollments", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  extracurricularId: text("extracurricular_id").notNull(),
+  studentId: text("student_id").notNull(),
+  periode: text("periode").notNull(), // e.g. "2025/2026-Genap"
+  status: text("status", {
+    enum: ["Menunggu", "Disetujui", "Ditolak", "Keluar"],
+  }).notNull().default("Menunggu"),
+  nilaiPredikat: text("nilai_predikat"), // "Sangat Baik" | "Baik" | "Cukup" | "Kurang"
+  nilaiAngka: real("nilai_angka"), // Opsional 0..100
+  keterangan: text("keterangan"),
+  disetujuiOleh: text("disetujui_oleh"),
+  disetujuiAt: integer("disetujui_at"),
+  dinilaiOleh: text("dinilai_oleh"),
+  dinilaiAt: integer("dinilai_at"),
+  createdAt: integer("created_at").$defaultFn(() => Date.now()),
+  updatedAt: integer("updated_at").$defaultFn(() => Date.now()),
+}, (table) => [
+  uniqueIndex("extracurricular_enrollments_unique_idx").on(
+    table.extracurricularId,
+    table.studentId,
+    table.periode
+  ),
+  index("extracurricular_enrollments_ekskul_idx").on(table.extracurricularId),
+  index("extracurricular_enrollments_student_idx").on(table.studentId),
+  index("extracurricular_enrollments_periode_idx").on(table.periode),
+  index("extracurricular_enrollments_status_idx").on(table.status),
+]);
+
 // --- Pengaturan WhatsApp Bot (Fitur 14 - Self-Hosted di Vercel) ---
 export const whatsappSettings = sqliteTable("whatsapp_settings", {
   id: text("id").primaryKey().default("default"),
@@ -567,6 +619,10 @@ export type StudentReportNote = typeof studentReportNotes.$inferSelect;
 export type NewStudentReportNote = typeof studentReportNotes.$inferInsert;
 export type ActivityLog = typeof activityLogs.$inferSelect;
 export type NewActivityLog = typeof activityLogs.$inferInsert;
+export type ExtracurricularRow = typeof extracurriculars.$inferSelect;
+export type NewExtracurricularRow = typeof extracurriculars.$inferInsert;
+export type ExtracurricularEnrollmentRow = typeof extracurricularEnrollments.$inferSelect;
+export type NewExtracurricularEnrollmentRow = typeof extracurricularEnrollments.$inferInsert;
 export type WhatsappSettings = typeof whatsappSettings.$inferSelect;
 export type NewWhatsappSettings = typeof whatsappSettings.$inferInsert;
 export type WhatsappAuthState = typeof whatsappAuthState.$inferSelect;

@@ -29,6 +29,7 @@ import {
   HeartHandshake,
   Loader2,
   Activity,
+  Award,
   MessageSquare,
   type LucideIcon,
 } from "lucide-react";
@@ -157,6 +158,12 @@ export const ADMIN_DROPDOWN_GROUPS: NavDropdownGroup[] = [
         icon: HeartHandshake,
       },
       {
+        label: "Ekstrakurikuler",
+        description: "Kelola daftar ekskul, keanggotaan, dan nilai rapor",
+        href: "/admin/ekskul",
+        icon: Award,
+      },
+      {
         label: "Leaderboard",
         description: "Peringkat prestasi siswa",
         href: "/admin/leaderboard",
@@ -266,6 +273,12 @@ export const GURU_DROPDOWN_GROUPS: NavDropdownGroup[] = [
         href: "/guru/konseling",
         icon: HeartHandshake,
       },
+      {
+        label: "Ekstrakurikuler",
+        description: "Kelola anggota dan nilai ekstrakurikuler binaan",
+        href: "/guru/ekskul",
+        icon: Award,
+      },
     ],
   },
 ];
@@ -279,6 +292,7 @@ export const GURU_NAV_ITEMS = [
   { label: "Mata Pelajaran", href: "/guru/mapel", icon: BookOpen },
   { label: "Buku Poin", href: "/guru/pelanggaran", icon: ShieldAlert },
   { label: "Konseling BK", href: "/guru/konseling", icon: HeartHandshake },
+  { label: "Ekstrakurikuler", href: "/guru/ekskul", icon: Award },
   { label: "Leaderboard", href: "/guru/leaderboard", icon: Trophy },
 ];
 
@@ -325,6 +339,12 @@ export const SISWA_DROPDOWN_GROUPS: NavDropdownGroup[] = [
         href: "/siswa/konseling",
         icon: HeartHandshake,
       },
+      {
+        label: "Ekstrakurikuler",
+        description: "Daftar kegiatan ekskul pilihan dan nilai semester",
+        href: "/siswa/ekskul",
+        icon: Award,
+      },
     ],
   },
 ];
@@ -335,6 +355,7 @@ export const SISWA_NAV_ITEMS = [
   { label: "Nilai Saya", href: "/siswa/nilai", icon: ScrollText },
   { label: "Buku Poin", href: "/siswa/pelanggaran", icon: ShieldAlert },
   { label: "Konseling BK", href: "/siswa/konseling", icon: HeartHandshake },
+  { label: "Ekstrakurikuler", href: "/siswa/ekskul", icon: Award },
   { label: "Leaderboard", href: "/siswa/leaderboard", icon: Trophy },
 ];
 

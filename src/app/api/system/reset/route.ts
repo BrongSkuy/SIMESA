@@ -20,6 +20,8 @@ import {
   homeVisitLetters,
   studentReportNotes,
   curriculumTargets,
+  extracurricularEnrollments,
+  extracurriculars,
   whatsappLogs,
 } from "@/db/schema";
 import {
@@ -31,6 +33,7 @@ import {
 import { inArray } from "drizzle-orm";
 import { getRequestAuth, getRequestIp } from "@/lib/rbac-server";
 import { logActivity } from "@/lib/audit-server";
+import { ensureExtracurricularTables } from "@/lib/ekskul-db";
 
 // POST /api/system/reset — Reset (delete) all operational data (khusus SUPERADMIN)
 export async function POST() {
@@ -46,8 +49,11 @@ export async function POST() {
   }
 
   try {
+    await ensureExtracurricularTables();
     await db.transaction(async (tx) => {
       // Delete in order to avoid FK / orphan issues (most dependent first)
+      await tx.delete(extracurricularEnrollments);
+      await tx.delete(extracurriculars);
       await tx.delete(spkResults);
       await tx.delete(spkPublishStatus);
       await tx.delete(leaderboardArchives);

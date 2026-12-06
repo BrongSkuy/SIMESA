@@ -5,6 +5,137 @@
 
 export const DEFAULT_KKM_FALLBACK = 75;
 export const DEFAULT_KKM_KEY = "__DEFAULT__";
+export const PREDICATE_CONFIG_KEY = "__PREDIKAT__";
+
+export interface PredicateThresholds {
+  minA: number;
+  minB: number;
+  minC: number;
+}
+
+export const DEFAULT_PREDICATE_THRESHOLDS: PredicateThresholds = {
+  minA: 90,
+  minB: 80,
+  minC: 75,
+};
+
+/**
+ * Memvalidasi ambang batas predikat nilai rapor:
+ * 1 <= minC < minB < minA <= 100 (bilangan bulat).
+ */
+export function validatePredicateThresholds(
+  input: Partial<Record<keyof PredicateThresholds, number | string | null | undefined>>
+): { valid: true; data: PredicateThresholds } | { valid: false; error: string } {
+  const minA = parseKkmNumber(input.minA);
+  const minB = parseKkmNumber(input.minB);
+  const minC = parseKkmNumber(input.minC);
+
+  if (
+    minA === null ||
+    minB === null ||
+    minC === null ||
+    minC < 1 ||
+    minA > 100
+  ) {
+    return {
+      valid: false,
+      error: "Semua batas predikat (A, B, dan C) harus berupa bilangan bulat antara 1 sampai 100.",
+    };
+  }
+
+  if (!(minC < minB && minB < minA)) {
+    return {
+      valid: false,
+      error: "Urutan batas minimal harus naik: Predikat C < Predikat B < Predikat A.",
+    };
+  }
+
+  return {
+    valid: true,
+    data: { minA, minB, minC },
+  };
+}
+
+/**
+ * Mem-parse konfigurasi batas predikat dari kolom `capaian_kompetensi` (`__PREDIKAT__`)
+ * dengan fallback aman ke nilai default (A >= 90, B >= 80, C >= 75).
+ */
+export function parsePredicateThresholds(
+  rawJson?: string | null
+): PredicateThresholds {
+  if (!rawJson) return { ...DEFAULT_PREDICATE_THRESHOLDS };
+  try {
+    const parsed = JSON.parse(rawJson);
+    const checked = validatePredicateThresholds(parsed);
+    if (checked.valid) return checked.data;
+  } catch {
+    // fallback ke default
+  }
+  return { ...DEFAULT_PREDICATE_THRESHOLDS };
+}
+
+/**
+ * Mengevaluasi huruf predikat (A, B, C, D) dan kategori terhadap KKM mapel & batas predikat sekolah.
+ * Nilai < KKM selalu berpredikat D (Belum Tuntas) meskipun minC lebih rendah dari KKM mapel.
+ */
+export function evaluatePredicateTier(
+  nilai: number | null,
+  kkm: number = DEFAULT_KKM_FALLBACK,
+  thresholds: PredicateThresholds = DEFAULT_PREDICATE_THRESHOLDS
+): {
+  predikat: "A" | "B" | "C" | "D" | "-";
+  statusKetuntasan: "Tuntas" | "Belum Tuntas" | "Belum Dinilai";
+  kategori: string;
+} {
+  if (nilai === null || !Number.isFinite(nilai)) {
+    return {
+      predikat: "-",
+      statusKetuntasan: "Belum Dinilai",
+      kategori: "Belum Dinilai",
+    };
+  }
+
+  const rounded = Number(nilai.toFixed(2));
+  const safeKkm = Number.isFinite(kkm) ? kkm : DEFAULT_KKM_FALLBACK;
+
+  if (rounded < safeKkm) {
+    return {
+      predikat: "D",
+      statusKetuntasan: "Belum Tuntas",
+      kategori: "Perlu Bimbingan",
+    };
+  }
+
+  if (rounded >= thresholds.minA) {
+    return {
+      predikat: "A",
+      statusKetuntasan: "Tuntas",
+      kategori: "Sangat Baik",
+    };
+  }
+
+  if (rounded >= thresholds.minB) {
+    return {
+      predikat: "B",
+      statusKetuntasan: "Tuntas",
+      kategori: "Baik",
+    };
+  }
+
+  if (rounded >= thresholds.minC) {
+    return {
+      predikat: "C",
+      statusKetuntasan: "Tuntas",
+      kategori: "Cukup",
+    };
+  }
+
+  return {
+    predikat: "D",
+    statusKetuntasan: "Belum Tuntas",
+    kategori: "Perlu Bimbingan",
+  };
+}
 
 /**
  * Membersihkan input angka KKM dari karakter non-digit dan angka 0 di awal (leading zero),
@@ -121,7 +252,9 @@ export function deduplicateSubjectsForKkm(
 ): UniqueMapelKkmItem[] {
   const curriculumByKey = new Map<string, RawCurriculumForKkm>();
   for (const c of curriculumList) {
-    if (!c.mapel || c.mapel === DEFAULT_KKM_KEY) continue;
+    if (!c.mapel || c.mapel === DEFAULT_KKM_KEY || c.mapel === PREDICATE_CONFIG_KEY) {
+      continue;
+    }
     curriculumByKey.set(c.mapel.trim().toLowerCase(), c);
   }
 

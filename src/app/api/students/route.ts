@@ -20,7 +20,8 @@ export async function GET(request: NextRequest) {
     access.canViewAttendance ||
     access.canViewGrades ||
     access.canViewCounseling ||
-    access.canViewViolations;
+    access.canViewViolations ||
+    access.canViewExtracurricular;
   if (!canReadStudents) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

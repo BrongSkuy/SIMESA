@@ -10,7 +10,9 @@ import { logActivity } from "@/lib/audit-server";
 import {
   DEFAULT_KKM_FALLBACK,
   DEFAULT_KKM_KEY,
+  PREDICATE_CONFIG_KEY,
   parseKkmNumber,
+  parsePredicateThresholds,
 } from "@/lib/erapor-utils";
 
 export const dynamic = "force-dynamic";
@@ -34,10 +36,18 @@ export async function GET() {
     const list = await db.select().from(curriculumTargets).all();
     const defaultRow = list.find((item) => item.mapel === DEFAULT_KKM_KEY);
     const defaultKkm = defaultRow ? defaultRow.kkm : DEFAULT_KKM_FALLBACK;
-    const perMapel = list.filter((item) => item.mapel !== DEFAULT_KKM_KEY);
+    const predicateRow = list.find((item) => item.mapel === PREDICATE_CONFIG_KEY);
+    const predicateThresholds = parsePredicateThresholds(
+      predicateRow?.capaianKompetensi
+    );
+    const perMapel = list.filter(
+      (item) =>
+        item.mapel !== DEFAULT_KKM_KEY && item.mapel !== PREDICATE_CONFIG_KEY
+    );
 
     return NextResponse.json({
       defaultKkm,
+      predicateThresholds,
       data: perMapel,
     });
   } catch (err: unknown) {
@@ -132,7 +142,7 @@ export async function POST(request: NextRequest) {
 
     // Mode 2: Reset KKM per mapel kembali ke Default Sekolah
     const mapel = typeof body.mapel === "string" ? body.mapel.trim() : "";
-    if (!mapel || mapel === DEFAULT_KKM_KEY) {
+    if (!mapel || mapel === DEFAULT_KKM_KEY || mapel === PREDICATE_CONFIG_KEY) {
       return NextResponse.json(
         { error: "Nama mata pelajaran wajib diisi" },
         { status: 400 }
@@ -143,6 +153,7 @@ export async function POST(request: NextRequest) {
     const matchedRow = allExisting.find(
       (item) =>
         item.mapel !== DEFAULT_KKM_KEY &&
+        item.mapel !== PREDICATE_CONFIG_KEY &&
         item.mapel.trim().toLowerCase() === mapel.toLowerCase()
     );
 

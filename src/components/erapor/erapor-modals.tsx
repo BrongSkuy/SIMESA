@@ -484,6 +484,12 @@ export function EraporNoteModal({
         </DialogHeader>
 
         <div className="space-y-4 py-2 text-xs">
+          <div className="rounded-lg border border-blue-200/80 bg-blue-50/70 px-3 py-2 text-[11px] text-blue-900 leading-relaxed">
+            Nilai dan keterangan Ekstrakurikuler siswa terisi otomatis dari
+            penilaian Pembina Ekskul sehingga Wali Kelas cukup melengkapi
+            catatan karakter dan status pengesahan rapor.
+          </div>
+
           <div>
             <Label className="text-xs font-semibold mb-1 block">
               Catatan Perkembangan Karakter dan Kedisiplinan:

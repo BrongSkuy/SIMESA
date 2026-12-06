@@ -17,6 +17,7 @@ import {
   ShieldAlert,
   HeartHandshake,
   BookMarked,
+  Award,
 } from "lucide-react";
 import { StatCard } from "@/components/shared/stat-card";
 import { PageHeader } from "@/components/shared/page-header";
@@ -274,6 +275,18 @@ export default function GuruDashboard() {
                     >
                       <ShieldAlert className="h-3.5 w-3.5 text-rose-600" />
                       Buka Buku Poin
+                    </Button>
+                  </Link>
+                )}
+                {access.canViewExtracurricular && (
+                  <Link href="/guru/ekskul">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-1.5 cursor-pointer"
+                    >
+                      <Award className="h-3.5 w-3.5 text-indigo-600" />
+                      Kelola Ekstrakurikuler
                     </Button>
                   </Link>
                 )}
@@ -547,6 +560,28 @@ export default function GuruDashboard() {
                       </p>
                       <p className="text-xs text-slate-500 mt-0.5 transition-colors">
                         Sesi konseling, pantauan, &amp; dispensasi
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowRight className="h-4 w-4 text-slate-400 transition-colors" />
+                </Link>
+              )}
+
+              {access.canViewExtracurricular && (
+                <Link
+                  href="/guru/ekskul"
+                  className="flex items-center justify-between p-3 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-100 transition-all"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 transition-colors">
+                      <Award className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-slate-800 transition-colors">
+                        Ekstrakurikuler Binaan
+                      </p>
+                      <p className="text-xs text-slate-500 mt-0.5 transition-colors">
+                        Persetujuan anggota dan input nilai rapor
                       </p>
                     </div>
                   </div>

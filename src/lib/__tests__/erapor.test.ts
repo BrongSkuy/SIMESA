@@ -17,6 +17,11 @@ import {
   serializeEkskulList,
   getReportEkskulList,
   MULTI_EKSKUL_PREFIX,
+  PREDICATE_CONFIG_KEY,
+  DEFAULT_PREDICATE_THRESHOLDS,
+  validatePredicateThresholds,
+  parsePredicateThresholds,
+  evaluatePredicateTier,
 } from "../erapor-utils";
 
 describe("E-Rapor Akademik & Penilaian Bagi Rata Unit Tests", () => {
@@ -362,5 +367,57 @@ describe("E-Rapor & KKM Utility Helpers (Input Leading Zero, 3-Color Zone, Dedup
     expect(canTransitionEraporStatus("Disahkan", "Draf").allowed).toBe(true);
     expect(canTransitionEraporStatus("Diterbitkan", "Disahkan").allowed).toBe(true);
     expect(canTransitionEraporStatus("Diterbitkan", "Draf").allowed).toBe(true);
+  });
+
+  it("validates, parses, and applies configurable Predicate Thresholds (A, B, C, D) dynamically", () => {
+    // Validasi urutan ketat minA > minB > minC >= 1
+    expect(validatePredicateThresholds({ minA: 85, minB: 78, minC: 70 }).valid).toBe(true);
+    expect(validatePredicateThresholds({ minA: 80, minB: 80, minC: 70 }).valid).toBe(false);
+    expect(validatePredicateThresholds({ minA: 90, minB: 75, minC: 75 }).valid).toBe(false);
+    expect(validatePredicateThresholds({ minA: 101, minB: 80, minC: 70 }).valid).toBe(false);
+    expect(validatePredicateThresholds({ minA: 90, minB: 80, minC: 0 }).valid).toBe(false);
+
+    // Parsing fallback aman
+    expect(parsePredicateThresholds(null)).toEqual(DEFAULT_PREDICATE_THRESHOLDS);
+    expect(parsePredicateThresholds("invalid-json")).toEqual(DEFAULT_PREDICATE_THRESHOLDS);
+    expect(parsePredicateThresholds(JSON.stringify({ minA: 85, minB: 78, minC: 70 }))).toEqual({
+      minA: 85,
+      minB: 78,
+      minC: 70,
+    });
+    expect(parsePredicateThresholds(JSON.stringify({ minA: 70, minB: 80, minC: 90 }))).toEqual(
+      DEFAULT_PREDICATE_THRESHOLDS
+    );
+
+    // Evaluasi batas dinamis (misal A >= 85, B >= 78, C >= 70, KKM = 70)
+    const custom = { minA: 85, minB: 78, minC: 70 };
+    expect(evaluatePredicateTier(86, 70, custom).predikat).toBe("A");
+    expect(evaluatePredicateTier(84.99, 70, custom).predikat).toBe("B");
+    expect(evaluatePredicateTier(78, 70, custom).predikat).toBe("B");
+    expect(evaluatePredicateTier(77.99, 70, custom).predikat).toBe("C");
+    expect(evaluatePredicateTier(70, 70, custom).predikat).toBe("C");
+    expect(evaluatePredicateTier(69.99, 70, custom).predikat).toBe("D");
+
+    // KKM mapel (80) lebih tinggi dari minC (70) -> nilai 76 harus tetap D / Belum Tuntas!
+    const kkmOverridesC = getPredikatAndDeskripsi(76, "Avionika", 80, null, custom);
+    expect(kkmOverridesC.predikat).toBe("D");
+    expect(kkmOverridesC.statusKetuntasan).toBe("Belum Tuntas");
+
+    // Nilai 86 dengan custom threshold A >= 85 -> A / Tuntas
+    const customA = getPredikatAndDeskripsi(86, "Avionika", 80, null, custom);
+    expect(customA.predikat).toBe("A");
+    expect(customA.statusKetuntasan).toBe("Tuntas");
+
+    // Baris __PREDIKAT__ tidak boleh bocor ke deduplicateSubjectsForKkm
+    const deduped = deduplicateSubjectsForKkm(
+      [{ id: "1", namaMapel: "Matematika", guruPengampu: "Budi", kelasDiampu: "X-A" }],
+      [
+        { id: "p0", mapel: PREDICATE_CONFIG_KEY, kkm: 75, capaianKompetensi: JSON.stringify(custom) },
+        { id: "c0", mapel: DEFAULT_KKM_KEY, kkm: 75 },
+      ],
+      75
+    );
+    expect(deduped).toHaveLength(1);
+    expect(deduped[0].namaMapel).toBe("Matematika");
   });
 });

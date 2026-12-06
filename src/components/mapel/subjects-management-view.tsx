@@ -13,6 +13,7 @@ import {
   ChevronRight,
   SlidersHorizontal,
   Eye,
+  Award,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
@@ -36,8 +37,10 @@ import {
 import { cn } from "@/lib/utils";
 import {
   DEFAULT_KKM_FALLBACK,
+  DEFAULT_PREDICATE_THRESHOLDS,
   deduplicateSubjectsForKkm,
   parseKkmNumber,
+  type PredicateThresholds,
   type RawCurriculumForKkm,
   type UniqueMapelKkmItem,
 } from "@/lib/erapor-utils";
@@ -48,6 +51,7 @@ import {
   SubjectKkmDialog,
   DeleteSubjectDialog,
 } from "@/components/mapel/subjects-dialogs";
+import { PredicateThresholdsDialog } from "@/components/mapel/predicate-thresholds-dialog";
 
 interface SubjectRow {
   id: string;
@@ -89,6 +93,9 @@ export function SubjectsManagementView({
   const [classesList, setClassesList] = useState<ClassOption[]>([]);
   const [curriculumList, setCurriculumList] = useState<RawCurriculumForKkm[]>([]);
   const [defaultKkm, setDefaultKkm] = useState<number>(DEFAULT_KKM_FALLBACK);
+  const [predicateThresholds, setPredicateThresholds] =
+    useState<PredicateThresholds>(DEFAULT_PREDICATE_THRESHOLDS);
+  const [predicateDialogOpen, setPredicateDialogOpen] = useState(false);
   const [canManage, setCanManage] = useState<boolean>(false);
 
   const [loading, setLoading] = useState(true);
@@ -148,6 +155,9 @@ export function SubjectsManagementView({
         const currData = await currRes.json();
         if (typeof currData.defaultKkm === "number") {
           setDefaultKkm(currData.defaultKkm);
+        }
+        if (currData.predicateThresholds) {
+          setPredicateThresholds(currData.predicateThresholds);
         }
         setCurriculumList(Array.isArray(currData.data) ? currData.data : []);
       }
@@ -535,7 +545,7 @@ export function SubjectsManagementView({
       tabsLabel="Mode tampilan mata pelajaran"
       tabs={[
         { key: "all", label: "Semua Mapel" },
-        { key: "kkm", label: "Standar KKM" },
+        { key: "kkm", label: "Standar KKM & Predikat" },
       ]}
       activeTab={viewMode}
       onTabChange={(k) => setViewMode(k as "all" | "kkm")}
@@ -625,6 +635,17 @@ export function SubjectsManagementView({
             onValueChange={setDefaultKkmInput}
             saving={savingDefaultKkm}
             onSubmit={handleSaveDefaultKkm}
+          />
+
+          <PredicateThresholdsDialog
+            open={predicateDialogOpen}
+            onOpenChange={setPredicateDialogOpen}
+            initialThresholds={predicateThresholds}
+            defaultKkm={defaultKkm}
+            onSaved={(next) => {
+              setPredicateThresholds(next);
+              fetchData();
+            }}
           />
 
           <SubjectKkmDialog
@@ -778,41 +799,86 @@ export function SubjectsManagementView({
         </div>
       </div>
 
-      {/* Kartu Ringkasan KKM Default Sekolah (Khusus Mode KKM) */}
+      {/* Kartu Ringkasan KKM Default & Batas Predikat Sekolah (Khusus Mode KKM & Predikat) */}
       {viewMode === "kkm" && (
-        <div className="rounded-2xl border border-blue-200/80 bg-gradient-to-r from-blue-50/90 via-white to-slate-50 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
-          <div className="flex items-start sm:items-center gap-3.5">
-            <div className="h-11 w-11 rounded-xl bg-[#0d1e38] text-amber-300 flex items-center justify-center shrink-0 font-mono font-extrabold text-base border border-amber-400/30 shadow-xs">
-              {defaultKkm}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="rounded-2xl border border-blue-200/80 bg-gradient-to-r from-blue-50/90 via-white to-slate-50 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+            <div className="flex items-start sm:items-center gap-3.5">
+              <div className="h-11 w-11 rounded-xl bg-[#0d1e38] text-amber-300 flex items-center justify-center shrink-0 font-mono font-extrabold text-base border border-amber-400/30 shadow-xs">
+                {defaultKkm}
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  KKM Default Standar Sekolah: {defaultKkm}
+                </h3>
+                <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                  Seluruh mata pelajaran tanpa KKM khusus otomatis mengikuti
+                  standar minimal ini.
+                </p>
+              </div>
             </div>
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">
-                KKM Default Standar Sekolah: {defaultKkm}
-              </h3>
-              <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-                Seluruh mata pelajaran yang belum memiliki angka KKM khusus
-                otomatis mengikuti standar default ini. Tabel di bawah
-                menampilkan 1 varian unik untuk setiap nama mata pelajaran.
-              </p>
-            </div>
+
+            {canManage ? (
+              <Button
+                type="button"
+                size="sm"
+                onClick={openDefaultKkmDialog}
+                className="gap-1.5 bg-[#0d1e38] hover:bg-[#163056] text-white text-xs shrink-0 cursor-pointer"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 text-amber-300" />
+                Ubah KKM Default
+              </Button>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs font-medium text-slate-600 shrink-0">
+                <Eye className="h-3.5 w-3.5 text-slate-500" />
+                Hanya Baca
+              </span>
+            )}
           </div>
 
-          {canManage ? (
-            <Button
-              type="button"
-              size="sm"
-              onClick={openDefaultKkmDialog}
-              className="gap-1.5 bg-[#0d1e38] hover:bg-[#163056] text-white text-xs shrink-0 cursor-pointer"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-amber-300" />
-              Ubah KKM Default
-            </Button>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs font-medium text-slate-600 shrink-0">
-              <Eye className="h-3.5 w-3.5 text-slate-500" />
-              Hanya Baca
-            </span>
-          )}
+          <div className="rounded-2xl border border-amber-200/80 bg-gradient-to-r from-amber-50/70 via-white to-slate-50 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+            <div className="flex items-start sm:items-center gap-3.5">
+              <div className="h-11 w-11 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0 border border-amber-200 shadow-xs">
+                <Award className="h-5 w-5" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-sm font-bold text-slate-900">
+                  Standar Batas Nilai Predikat E-Rapor
+                </h3>
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
+                  <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
+                    A min. {predicateThresholds.minA}
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-semibold">
+                    B min. {predicateThresholds.minB}
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-semibold">
+                    C min. {predicateThresholds.minC}
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-semibold">
+                    D di bawah {predicateThresholds.minC}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {canManage ? (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setPredicateDialogOpen(true)}
+                className="gap-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs shrink-0 cursor-pointer"
+              >
+                <Award className="h-3.5 w-3.5" />
+                Atur Predikat
+              </Button>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs font-medium text-slate-600 shrink-0">
+                <Eye className="h-3.5 w-3.5 text-slate-500" />
+                Hanya Baca
+              </span>
+            )}
+          </div>
         </div>
       )}
 

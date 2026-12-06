@@ -374,6 +374,73 @@ export const curriculumPostSchema = z.object({
   capaianKompetensi: optionalTrimmed(1000),
 });
 
+export const predicateThresholdsPutSchema = z.object({
+  minA: z.union([z.number(), z.string()]),
+  minB: z.union([z.number(), z.string()]),
+  minC: z.union([z.number(), z.string()]),
+});
+
+// ============================================================
+// 5b. Modul Ekstrakurikuler
+// ============================================================
+export const extracurricularCreateSchema = z.object({
+  nama: nonEmptyTrimmed("Nama ekstrakurikuler wajib diisi", 120),
+  kategori: optionalTrimmed(80),
+  deskripsi: optionalTrimmed(1000),
+  jadwal: optionalTrimmed(160),
+  lokasi: optionalTrimmed(160),
+  pembinaUserId: optionalTrimmed(100),
+  pembinaNama: optionalTrimmed(120),
+  kuota: z.union([z.number(), z.string()]).nullish(),
+  isOpenRegistration: z.boolean().optional(),
+});
+
+export const extracurricularPatchSchema = z.object({
+  nama: optionalTrimmed(120),
+  kategori: optionalTrimmed(80),
+  deskripsi: optionalTrimmed(1000),
+  jadwal: optionalTrimmed(160),
+  lokasi: optionalTrimmed(160),
+  pembinaUserId: optionalTrimmed(100),
+  pembinaNama: optionalTrimmed(120),
+  kuota: z.union([z.number(), z.string()]).nullish(),
+  isOpenRegistration: z.boolean().optional(),
+  isActive: z.boolean().optional(),
+});
+
+export const enrollmentCreateSchema = z.object({
+  extracurricularId: nonEmptyTrimmed("ID ekstrakurikuler wajib dipilih", 100),
+  studentId: optionalTrimmed(100), // opsional untuk siswa (otomatis akun sendiri), wajib untuk admin/pembina
+  periode: optionalTrimmed(60),
+});
+
+export const enrollmentPatchSchema = z.object({
+  status: z.enum(["Menunggu", "Disetujui", "Ditolak", "Keluar"]).optional(),
+  nilaiPredikat: z
+    .enum(["Sangat Baik", "Baik", "Cukup", "Kurang", ""])
+    .nullish(),
+  nilaiAngka: z.union([z.number(), z.string()]).nullish(),
+  keterangan: optionalTrimmed(1000),
+});
+
+export const enrollmentBatchGradesSchema = z.object({
+  extracurricularId: nonEmptyTrimmed("ID ekstrakurikuler wajib diisi", 100),
+  periode: optionalTrimmed(60),
+  grades: z
+    .array(
+      z.object({
+        enrollmentId: nonEmptyTrimmed("ID keanggotaan wajib diisi", 100),
+        nilaiPredikat: z
+          .enum(["Sangat Baik", "Baik", "Cukup", "Kurang", ""])
+          .nullish(),
+        nilaiAngka: z.union([z.number(), z.string()]).nullish(),
+        keterangan: optionalTrimmed(1000),
+      })
+    )
+    .min(1, "Minimal 1 data penilaian anggota wajib diisi")
+    .max(500),
+});
+
 // ============================================================
 // 6. Counseling BK & Dispensations
 // ============================================================
