@@ -18,6 +18,7 @@ import {
   RefreshCw,
   ArrowRight,
   Info,
+  AlertCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
@@ -84,6 +85,7 @@ export function StudentEkskulView() {
   const [data, setData] = useState<StudentEkskulPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -95,6 +97,7 @@ export function StudentEkskulView() {
     } else {
       setLoading(true);
     }
+    setFetchError(null);
     try {
       const res = await fetch("/api/students/me/extracurriculars");
       const json = await res.json().catch(() => null);
@@ -103,9 +106,12 @@ export function StudentEkskulView() {
       }
       setData(json as StudentEkskulPayload);
     } catch (err: unknown) {
-      toast.error(
-        err instanceof Error ? err.message : "Gagal memuat data ekstrakurikuler"
-      );
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Gagal memuat data ekstrakurikuler";
+      setFetchError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -307,6 +313,33 @@ export function StudentEkskulView() {
             Memuat data ekstrakurikuler Anda...
           </p>
         </div>
+      ) : fetchError ? (
+        <div
+          role="alert"
+          className="rounded-2xl border border-rose-200 bg-rose-50/80 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
+          <div className="flex items-start gap-3">
+            <AlertCircle className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="text-sm font-bold text-rose-900">
+                Gagal Memuat Data Ekstrakurikuler
+              </p>
+              <p className="text-xs text-rose-800 leading-relaxed">
+                {fetchError}. Silakan muat ulang untuk mencoba kembali.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => fetchData(false)}
+            className="gap-1.5 border-rose-300 bg-white text-rose-700 hover:bg-rose-100 cursor-pointer self-start sm:self-auto shrink-0"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Coba Muat Ulang
+          </Button>
+        </div>
       ) : (
         <>
           {/* TAB 1: EKSKUL SAYA */}
@@ -368,6 +401,18 @@ export function StudentEkskulView() {
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     {enrollments.map((row) => {
                       const info = catalogById.get(row.extracurricularId);
+                      const kategori =
+                        info?.kategori || row.extracurricularKategori;
+                      const pembinaNama =
+                        info?.pembinaNama || row.pembinaNama || "Pembina menyusul";
+                      const jadwal =
+                        info?.jadwal ||
+                        row.extracurricularJadwal ||
+                        "Jadwal menyusul";
+                      const lokasi =
+                        info?.lokasi ||
+                        row.extracurricularLokasi ||
+                        "Lokasi menyusul";
                       const isGraded = Boolean(
                         row.nilaiPredikat && row.nilaiPredikat.trim()
                       );
@@ -380,12 +425,12 @@ export function StudentEkskulView() {
                           <div className="space-y-3">
                             <div className="flex items-start justify-between gap-3">
                               <div className="min-w-0">
-                                {info?.kategori && (
+                                {kategori && (
                                   <Badge
                                     variant="outline"
                                     className="text-[10px] mb-1.5 bg-blue-50/70 text-blue-700 border-blue-200"
                                   >
-                                    {info.kategori}
+                                    {kategori}
                                   </Badge>
                                 )}
                                 <h3 className="text-base font-bold text-slate-900 truncate">
@@ -412,28 +457,20 @@ export function StudentEkskulView() {
                               </Badge>
                             </div>
 
-                            {info && (
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600">
-                                <div className="flex items-center gap-1.5">
-                                  <UserCheck className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                                  <span className="truncate">
-                                    {info.pembinaNama || "Pembina menyusul"}
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-1.5">
-                                  <Clock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                                  <span className="truncate">
-                                    {info.jadwal || "Jadwal menyusul"}
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-1.5 sm:col-span-2">
-                                  <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                                  <span className="truncate">
-                                    {info.lokasi || "Lokasi menyusul"}
-                                  </span>
-                                </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600">
+                              <div className="flex items-center gap-1.5">
+                                <UserCheck className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                                <span className="truncate">{pembinaNama}</span>
                               </div>
-                            )}
+                              <div className="flex items-center gap-1.5">
+                                <Clock className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                                <span className="truncate">{jadwal}</span>
+                              </div>
+                              <div className="flex items-center gap-1.5 sm:col-span-2">
+                                <MapPin className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                                <span className="truncate">{lokasi}</span>
+                              </div>
+                            </div>
 
                             {/* Kotak Nilai & Catatan Rapor */}
                             {row.status === "Disetujui" ? (
@@ -548,10 +585,11 @@ export function StudentEkskulView() {
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div className="relative flex-1 min-w-[220px] max-w-sm">
-                  <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                <div className="relative flex-1 min-w-[200px] sm:max-w-sm">
+                  <Search className="h-3.5 w-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                   <Input
+                    aria-label="Cari katalog ekstrakurikuler"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Cari nama ekskul, pembina, atau jadwal..."
@@ -562,7 +600,10 @@ export function StudentEkskulView() {
                   value={categoryFilter}
                   onValueChange={(v) => setCategoryFilter(v ?? "all")}
                 >
-                  <SelectTrigger className="w-[220px] h-9 text-xs">
+                  <SelectTrigger
+                    aria-label="Filter kategori katalog ekstrakurikuler"
+                    className="w-full sm:w-[220px] h-9 text-xs"
+                  >
                     <SelectValue placeholder="Semua Kategori" />
                   </SelectTrigger>
                   <SelectContent>

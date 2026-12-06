@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Award, RotateCcw, Loader2, Sparkles } from "lucide-react";
+import { Award, RotateCcw, Loader2, Calculator } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -209,61 +209,142 @@ export function PredicateThresholdsDialog({
             </div>
 
             {!validation.valid && (
-              <p className="text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+              <p
+                role="alert"
+                className="text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"
+              >
                 {validation.error}
               </p>
             )}
 
-            {/* Pratinjau Rentang Predikat */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Pratinjau Rentang Nilai Aktif
-              </p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-center">
-                  <span className="font-bold text-emerald-800 block">
-                    Predikat A
+            {/* Pratinjau Skala Predikat Aktif (4 Baris Jelas A ke D + Sorotan Uji Coba) */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-600">
+                  Pratinjau Skala Nilai Aktif
+                </p>
+                {!validation.valid ? (
+                  <span className="text-[11px] font-medium text-rose-700">
+                    Perbaiki urutan batas nilai
                   </span>
-                  <span className="font-mono text-[11px] text-emerald-700">
-                    {previewThresholds.minA} sampai 100
+                ) : (
+                  <span className="text-[11px] text-slate-500">
+                    Berlaku untuk nilai 0 sampai 100
                   </span>
-                </div>
-                <div className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 text-center">
-                  <span className="font-bold text-blue-800 block">
-                    Predikat B
-                  </span>
-                  <span className="font-mono text-[11px] text-blue-700">
-                    {previewThresholds.minB} sampai {previewThresholds.minA - 1}
-                  </span>
-                </div>
-                <div className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-center">
-                  <span className="font-bold text-amber-800 block">
-                    Predikat C
-                  </span>
-                  <span className="font-mono text-[11px] text-amber-700">
-                    {previewThresholds.minC} sampai {previewThresholds.minB - 1}
-                  </span>
-                </div>
-                <div className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-2 text-center">
-                  <span className="font-bold text-rose-800 block">
-                    Predikat D
-                  </span>
-                  <span className="font-mono text-[11px] text-rose-700">
-                    Di bawah {previewThresholds.minC}
-                  </span>
-                </div>
+                )}
               </div>
-              <p className="text-[11px] text-slate-500 leading-relaxed">
-                Catatan: Bila nilai siswa berada di bawah KKM khusus suatu mata
-                pelajaran (KKM default saat ini {defaultKkm}), status tetap{" "}
-                <strong className="text-slate-700">Belum Tuntas (D)</strong>.
+
+              <div
+                className={`divide-y divide-slate-200/80 rounded-lg border border-slate-200 bg-white overflow-hidden transition-opacity ${
+                  validation.valid ? "opacity-100" : "opacity-50"
+                }`}
+              >
+                {(
+                  [
+                    {
+                      grade: "A" as const,
+                      label: "Sangat Baik",
+                      range: `${previewThresholds.minA} sampai 100`,
+                      status: "Tuntas",
+                      badgeClass:
+                        "bg-emerald-600 text-white",
+                      activeRowClass:
+                        "bg-emerald-50/80 ring-1 ring-inset ring-emerald-300",
+                      statusClass:
+                        "text-emerald-700 bg-emerald-50 border-emerald-200",
+                    },
+                    {
+                      grade: "B" as const,
+                      label: "Baik",
+                      range: `${previewThresholds.minB} sampai ${previewThresholds.minA - 1},99`,
+                      status: "Tuntas",
+                      badgeClass:
+                        "bg-blue-600 text-white",
+                      activeRowClass:
+                        "bg-blue-50/80 ring-1 ring-inset ring-blue-300",
+                      statusClass:
+                        "text-blue-700 bg-blue-50 border-blue-200",
+                    },
+                    {
+                      grade: "C" as const,
+                      label: "Cukup",
+                      range: `${previewThresholds.minC} sampai ${previewThresholds.minB - 1},99`,
+                      status: "Tuntas",
+                      badgeClass:
+                        "bg-amber-500 text-white",
+                      activeRowClass:
+                        "bg-amber-50/80 ring-1 ring-inset ring-amber-300",
+                      statusClass:
+                        "text-amber-800 bg-amber-50 border-amber-200",
+                    },
+                    {
+                      grade: "D" as const,
+                      label: "Perlu Bimbingan",
+                      range: `Di bawah ${previewThresholds.minC}`,
+                      status: "Belum Tuntas",
+                      badgeClass:
+                        "bg-rose-600 text-white",
+                      activeRowClass:
+                        "bg-rose-50/80 ring-1 ring-inset ring-rose-300",
+                      statusClass:
+                        "text-rose-700 bg-rose-50 border-rose-200",
+                    },
+                  ] as const
+                ).map((tier) => {
+                  const isMatched =
+                    validation.valid && simResult?.predikat === tier.grade;
+                  return (
+                    <div
+                      key={tier.grade}
+                      className={`px-3 py-2 flex items-center justify-between gap-3 text-xs transition-colors ${
+                        isMatched ? tier.activeRowClass : "bg-white"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-bold ${tier.badgeClass}`}
+                        >
+                          {tier.grade}
+                        </span>
+                        <div className="min-w-0">
+                          <span className="font-semibold text-slate-900">
+                            {tier.label}
+                          </span>
+                          {isMatched && simScore.trim() && (
+                            <span className="ml-2 inline-flex items-center rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-semibold text-white">
+                              Nilai {simScore}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-mono tabular-nums text-xs font-semibold text-slate-700">
+                          {tier.range}
+                        </span>
+                        <span
+                          className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold border ${tier.statusClass}`}
+                        >
+                          {tier.status}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <p className="text-[11px] text-slate-600 leading-relaxed">
+                Catatan: Bila nilai berada di bawah KKM khusus suatu mata
+                pelajaran (KKM default saat ini {defaultKkm}), status otomatis
+                menjadi{" "}
+                <strong className="text-slate-800">Belum Tuntas (D)</strong>.
               </p>
             </div>
 
             {/* Simulator Cepat */}
             <div className="rounded-xl border border-slate-200 bg-white p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-blue-600 shrink-0" />
+                <Calculator className="h-4 w-4 text-blue-600 shrink-0" />
                 <Label
                   htmlFor="sim-score"
                   className="text-xs font-medium text-slate-700 whitespace-nowrap"
@@ -297,7 +378,7 @@ export function PredicateThresholdsDialog({
                   </span>
                 </div>
               ) : (
-                <span className="text-[11px] text-slate-400">
+                <span className="text-[11px] text-slate-500">
                   Masukkan angka 0 sampai 100
                 </span>
               )}

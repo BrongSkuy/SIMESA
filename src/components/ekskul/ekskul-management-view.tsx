@@ -15,7 +15,7 @@ import {
   Pencil,
   Trash2,
   Save,
-  Sparkles,
+  FileText,
   Loader2,
   RefreshCw,
   Archive,
@@ -166,6 +166,7 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [includeArchived, setIncludeArchived] = useState(false);
 
   // Filter daftar ekskul
@@ -193,11 +194,16 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
   const [formState, setFormState] = useState<EkskulFormState>(EMPTY_FORM);
   const [submittingForm, setSubmittingForm] = useState(false);
 
-  // Dialog konfirmasi hapus/arsip
+  // Dialog konfirmasi hapus/arsip ekskul
   const [deleteTarget, setDeleteTarget] = useState<ExtracurricularItem | null>(
     null
   );
   const [deleting, setDeleting] = useState(false);
+
+  // Dialog konfirmasi hapus anggota
+  const [removeEnrollmentTarget, setRemoveEnrollmentTarget] =
+    useState<ExtracurricularEnrollmentItem | null>(null);
+  const [removingEnrollment, setRemovingEnrollment] = useState(false);
 
   // Dialog tambah anggota manual
   const [addMemberOpen, setAddMemberOpen] = useState(false);
@@ -215,6 +221,7 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
       } else {
         setLoading(true);
       }
+      setFetchError(null);
       try {
         const [ekskulRes, enrollmentRes, predikatRes] = await Promise.all([
           fetch(
@@ -281,9 +288,12 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
           }
         }
       } catch (err: unknown) {
-        toast.error(
-          err instanceof Error ? err.message : "Gagal memuat data ekstrakurikuler"
-        );
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Gagal memuat data ekstrakurikuler";
+        setFetchError(message);
+        toast.error(message);
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -576,7 +586,10 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
     }
   };
 
-  const handleRemoveEnrollment = async (row: ExtracurricularEnrollmentItem) => {
+  const handleConfirmRemoveEnrollment = async () => {
+    if (!removeEnrollmentTarget || removingEnrollment) return;
+    const row = removeEnrollmentTarget;
+    setRemovingEnrollment(true);
     setActionBusyId(row.id);
     try {
       const res = await fetch(`/api/extracurriculars/enrollments/${row.id}`, {
@@ -587,12 +600,14 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
         throw new Error(json?.error || "Gagal menghapus keanggotaan");
       }
       toast.success(json?.message || "Data keanggotaan berhasil dihapus");
+      setRemoveEnrollmentTarget(null);
       await fetchAllData(true);
     } catch (err: unknown) {
       toast.error(
         err instanceof Error ? err.message : "Gagal menghapus keanggotaan"
       );
     } finally {
+      setRemovingEnrollment(false);
       setActionBusyId(null);
     }
   };
@@ -742,6 +757,65 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
       nilaiPredikat: validPred,
       keterangan: getDefaultEkskulDescription(validPred, ekskulName),
     });
+  };
+
+  const handleDiscardGradingDrafts = () => {
+    setGradeDrafts((prev) => {
+      const next = { ...prev };
+      for (const row of gradingMembers) {
+        next[row.id] = {
+          nilaiPredikat: row.nilaiPredikat || "",
+          nilaiAngka:
+            row.nilaiAngka !== null && row.nilaiAngka !== undefined
+              ? String(row.nilaiAngka)
+              : "",
+          keterangan: row.keterangan || "",
+          dirty: false,
+        };
+      }
+      return next;
+    });
+    toast.info("Perubahan nilai yang belum disimpan telah dibatalkan");
+  };
+
+  const handleAutoFillEmptyDescriptions = () => {
+    if (!selectedGradingEkskul) return;
+    let filled = 0;
+    setGradeDrafts((prev) => {
+      const next = { ...prev };
+      for (const row of gradingMembers) {
+        const cur = prev[row.id] || {
+          nilaiPredikat: row.nilaiPredikat || "",
+          nilaiAngka:
+            row.nilaiAngka !== null && row.nilaiAngka !== undefined
+              ? String(row.nilaiAngka)
+              : "",
+          keterangan: row.keterangan || "",
+          dirty: false,
+        };
+        if (cur.nilaiPredikat && !cur.keterangan.trim()) {
+          next[row.id] = {
+            ...cur,
+            keterangan: getDefaultEkskulDescription(
+              cur.nilaiPredikat,
+              selectedGradingEkskul.nama
+            ),
+            dirty: true,
+          };
+          filled++;
+        }
+      }
+      return next;
+    });
+    if (filled > 0) {
+      toast.success(
+        `Saran deskripsi otomatis diisi untuk ${filled} siswa. Jangan lupa klik Simpan Semua Nilai.`
+      );
+    } else {
+      toast.info(
+        "Semua siswa yang sudah memiliki predikat telah terisi deskripsinya."
+      );
+    }
   };
 
   const handleSaveAllGrades = async () => {
@@ -945,6 +1019,34 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
               Memuat data ekstrakurikuler...
             </p>
           </div>
+        ) : fetchError ? (
+          <div
+            role="alert"
+            className="rounded-2xl border border-rose-200 bg-rose-50/80 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+            <div className="flex items-start gap-3">
+              <AlertCircle className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-rose-900">
+                  Gagal Memuat Data Ekstrakurikuler
+                </p>
+                <p className="text-xs text-rose-800 leading-relaxed">
+                  {fetchError}. Periksa koneksi atau muat ulang halaman untuk
+                  mencoba kembali.
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => fetchAllData(false)}
+              className="gap-1.5 border-rose-300 bg-white text-rose-700 hover:bg-rose-100 cursor-pointer self-start sm:self-auto shrink-0"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Coba Muat Ulang
+            </Button>
+          </div>
         ) : (
           <>
             {/* TAB 1: DAFTAR EKSKUL */}
@@ -952,9 +1054,10 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
               <div className="space-y-5">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                   <div className="flex flex-1 flex-wrap items-center gap-2.5">
-                    <div className="relative flex-1 min-w-[220px] max-w-sm">
-                      <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <div className="relative flex-1 min-w-[200px] sm:max-w-sm">
+                      <Search className="h-3.5 w-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                       <Input
+                        aria-label="Cari ekstrakurikuler"
                         value={searchEkskul}
                         onChange={(e) => setSearchEkskul(e.target.value)}
                         placeholder="Cari nama ekskul, pembina, atau jadwal..."
@@ -965,7 +1068,10 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
                       value={categoryFilter}
                       onValueChange={(v) => setCategoryFilter(v ?? "all")}
                     >
-                      <SelectTrigger className="w-[210px] h-9 text-xs">
+                      <SelectTrigger
+                        aria-label="Filter kategori ekstrakurikuler"
+                        className="w-full sm:w-[210px] h-9 text-xs"
+                      >
                         <SelectValue placeholder="Semua Kategori" />
                       </SelectTrigger>
                       <SelectContent>
@@ -1170,12 +1276,17 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
                             </div>
 
                             {item.canManageThis && !isReadOnly && (
-                              <div className="flex items-center gap-1">
+                              <div className="flex items-center gap-1.5">
                                 <Button
                                   type="button"
                                   variant="ghost"
                                   size="icon"
-                                  className="h-7 w-7 text-slate-500 hover:text-slate-900 cursor-pointer"
+                                  aria-label={
+                                    item.isOpenRegistration
+                                      ? `Tutup pendaftaran ${item.nama}`
+                                      : `Buka pendaftaran ${item.nama}`
+                                  }
+                                  className="h-8 w-8 text-slate-600 hover:text-slate-900 cursor-pointer"
                                   disabled={actionBusyId === item.id}
                                   onClick={() => handleToggleRegistration(item)}
                                   title={
@@ -1194,7 +1305,8 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
                                   type="button"
                                   variant="ghost"
                                   size="icon"
-                                  className="h-7 w-7 text-slate-500 hover:text-blue-700 cursor-pointer"
+                                  aria-label={`Ubah data ${item.nama}`}
+                                  className="h-8 w-8 text-slate-600 hover:text-blue-700 cursor-pointer"
                                   onClick={() => openEditDialog(item)}
                                   title="Ubah data ekstrakurikuler"
                                 >
@@ -1205,7 +1317,8 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
                                     type="button"
                                     variant="ghost"
                                     size="icon"
-                                    className="h-7 w-7 text-slate-500 hover:text-rose-700 cursor-pointer"
+                                    aria-label={`Hapus atau arsipkan ${item.nama}`}
+                                    className="h-8 w-8 text-slate-600 hover:text-rose-700 cursor-pointer"
                                     onClick={() => setDeleteTarget(item)}
                                     title="Hapus atau arsipkan ekstrakurikuler"
                                   >
@@ -1228,9 +1341,10 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
               <div className="space-y-4">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                   <div className="flex flex-1 flex-wrap items-center gap-2.5">
-                    <div className="relative flex-1 min-w-[200px] max-w-xs">
-                      <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <div className="relative flex-1 min-w-[200px] sm:max-w-xs">
+                      <Search className="h-3.5 w-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                       <Input
+                        aria-label="Cari pendaftar atau anggota siswa"
                         value={memberSearch}
                         onChange={(e) => setMemberSearch(e.target.value)}
                         placeholder="Cari nama siswa, NIS, atau kelas..."
@@ -1241,7 +1355,10 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
                       value={memberEkskulFilter}
                       onValueChange={(v) => setMemberEkskulFilter(v ?? "all")}
                     >
-                      <SelectTrigger className="w-[210px] h-9 text-xs">
+                      <SelectTrigger
+                        aria-label="Filter ekstrakurikuler"
+                        className="w-full sm:w-[210px] h-9 text-xs"
+                      >
                         <SelectValue placeholder="Semua Ekskul" />
                       </SelectTrigger>
                       <SelectContent>
@@ -1253,20 +1370,38 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
                         ))}
                       </SelectContent>
                     </Select>
-                    <Select
-                      value={memberStatusFilter}
-                      onValueChange={(v) => setMemberStatusFilter(v ?? "all")}
+                    <div
+                      role="group"
+                      aria-label="Filter status pendaftaran"
+                      className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1"
                     >
-                      <SelectTrigger className="w-[175px] h-9 text-xs">
-                        <SelectValue placeholder="Semua Status" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">Semua Status</SelectItem>
-                        <SelectItem value="Menunggu">Menunggu</SelectItem>
-                        <SelectItem value="Disetujui">Disetujui</SelectItem>
-                        <SelectItem value="Ditolak">Ditolak</SelectItem>
-                      </SelectContent>
-                    </Select>
+                      {(
+                        [
+                          { key: "all", label: "Semua" },
+                          { key: "Menunggu", label: "Menunggu" },
+                          { key: "Disetujui", label: "Disetujui" },
+                          { key: "Ditolak", label: "Ditolak" },
+                        ] as const
+                      ).map((st) => {
+                        const active = memberStatusFilter === st.key;
+                        return (
+                          <button
+                            key={st.key}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => setMemberStatusFilter(st.key)}
+                            className={cn(
+                              "px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer",
+                              active
+                                ? "bg-white text-slate-900 shadow-2xs"
+                                : "text-slate-600 hover:text-slate-900"
+                            )}
+                          >
+                            {st.label}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   {canManageMembers && manageableEkskuls.length > 0 && (
@@ -1331,7 +1466,12 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
                           const busy = actionBusyId === row.id;
 
                           return (
-                            <TableRow key={row.id}>
+                            <TableRow
+                              key={row.id}
+                              className={cn(
+                                row.status === "Menunggu" && "bg-amber-50/35"
+                              )}
+                            >
                               <TableCell>
                                 <div>
                                   <p className="text-xs font-semibold text-slate-900">
@@ -1374,7 +1514,7 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
                                       : ""}
                                   </Badge>
                                 ) : (
-                                  <span className="text-[11px] text-slate-400">
+                                  <span className="text-[11px] text-slate-500">
                                     Belum dinilai
                                   </span>
                                 )}
@@ -1440,18 +1580,19 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
                                         type="button"
                                         variant="ghost"
                                         size="icon"
+                                        aria-label={`Hapus keanggotaan ${row.studentName} dari ${row.extracurricularNama}`}
                                         disabled={busy}
                                         onClick={() =>
-                                          handleRemoveEnrollment(row)
+                                          setRemoveEnrollmentTarget(row)
                                         }
-                                        className="h-7 w-7 text-slate-400 hover:text-rose-600 cursor-pointer"
+                                        className="h-8 w-8 text-slate-500 hover:text-rose-600 cursor-pointer"
                                         title="Hapus keanggotaan siswa"
                                       >
                                         <Trash2 className="h-3.5 w-3.5" />
                                       </Button>
                                     </div>
                                   ) : (
-                                    <span className="text-[11px] text-slate-400">
+                                    <span className="text-[11px] text-slate-500">
                                       Hanya lihat
                                     </span>
                                   )}
@@ -1464,6 +1605,47 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
                     </Table>
                   </div>
                 )}
+
+                {selectedGradingEkskul?.canManageThis &&
+                  !isReadOnly &&
+                  dirtyGradingCount > 0 && (
+                    <div className="sticky bottom-3 z-20 rounded-xl border border-blue-200 bg-[#0d1e38] text-white px-4 py-3 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <p className="text-xs font-medium">
+                        Ada{" "}
+                        <strong className="font-bold text-amber-300">
+                          {dirtyGradingCount} perubahan nilai
+                        </strong>{" "}
+                        pada {selectedGradingEkskul.nama} yang belum disimpan ke
+                        E-Rapor.
+                      </p>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={savingGrades}
+                          onClick={handleDiscardGradingDrafts}
+                          className="h-8 text-xs text-slate-200 hover:text-white hover:bg-white/10 cursor-pointer"
+                        >
+                          Batalkan
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={savingGrades}
+                          onClick={handleSaveAllGrades}
+                          className="h-8 text-xs bg-blue-600 hover:bg-blue-500 text-white gap-1.5 cursor-pointer"
+                        >
+                          {savingGrades ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Save className="h-3.5 w-3.5" />
+                          )}
+                          Simpan Semua Nilai ({dirtyGradingCount})
+                        </Button>
+                      </div>
+                    </div>
+                  )}
               </div>
             )}
 
@@ -1497,7 +1679,10 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
                       value={gradingEkskulId}
                       onValueChange={(v) => setGradingEkskulId(v ?? "")}
                     >
-                      <SelectTrigger className="w-[240px] h-9 text-xs font-semibold">
+                      <SelectTrigger
+                        aria-label="Pilih ekstrakurikuler untuk penilaian"
+                        className="w-full sm:w-[240px] h-9 text-xs font-semibold"
+                      >
                         <SelectValue placeholder="Pilih Ekstrakurikuler" />
                       </SelectTrigger>
                       <SelectContent>
@@ -1509,9 +1694,10 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
                       </SelectContent>
                     </Select>
 
-                    <div className="relative flex-1 min-w-[200px] max-w-xs">
-                      <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <div className="relative flex-1 min-w-[200px] sm:max-w-xs">
+                      <Search className="h-3.5 w-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                       <Input
+                        aria-label="Cari anggota ekskul yang dinilai"
                         value={gradingSearch}
                         onChange={(e) => setGradingSearch(e.target.value)}
                         placeholder="Cari anggota berdasarkan nama atau NIS..."
@@ -1521,21 +1707,47 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
                   </div>
 
                   {selectedGradingEkskul?.canManageThis && !isReadOnly && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={handleSaveAllGrades}
-                      disabled={savingGrades || dirtyGradingCount === 0}
-                      className="gap-1.5 bg-[#1e3a8a] hover:bg-[#1e3a8a]/90 text-white h-9 text-xs cursor-pointer self-start md:self-auto"
-                    >
-                      {savingGrades ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Save className="h-3.5 w-3.5" />
+                    <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+                      {gradingMembers.length > 0 && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={handleAutoFillEmptyDescriptions}
+                          className="gap-1.5 h-9 text-xs cursor-pointer"
+                        >
+                          <FileText className="h-3.5 w-3.5 text-blue-600" />
+                          Isi Deskripsi Kosong
+                        </Button>
                       )}
-                      Simpan Semua Nilai
-                      {dirtyGradingCount > 0 ? ` (${dirtyGradingCount})` : ""}
-                    </Button>
+                      {dirtyGradingCount > 0 && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={savingGrades}
+                          onClick={handleDiscardGradingDrafts}
+                          className="h-9 text-xs text-slate-600 hover:text-slate-900 cursor-pointer"
+                        >
+                          Batalkan
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={handleSaveAllGrades}
+                        disabled={savingGrades || dirtyGradingCount === 0}
+                        className="gap-1.5 bg-[#1e3a8a] hover:bg-[#1e3a8a]/90 text-white h-9 text-xs cursor-pointer"
+                      >
+                        {savingGrades ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Save className="h-3.5 w-3.5" />
+                        )}
+                        Simpan Semua Nilai
+                        {dirtyGradingCount > 0 ? ` (${dirtyGradingCount})` : ""}
+                      </Button>
+                    </div>
                   )}
                 </div>
 
@@ -1614,13 +1826,14 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
                                   <p className="text-[11px] text-slate-500">
                                     Kelas {row.studentKelas}
                                   </p>
-                                  <p className="text-[11px] text-slate-400 font-mono">
+                                  <p className="text-[11px] text-slate-500 font-mono">
                                     NIS {row.studentNis}
                                   </p>
                                 </div>
                               </TableCell>
                               <TableCell className="align-top pt-3">
                                 <Input
+                                  aria-label={`Nilai angka ${row.studentName}`}
                                   type="text"
                                   inputMode="numeric"
                                   value={draft.nilaiAngka}
@@ -1633,9 +1846,9 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
                                     )
                                   }
                                   placeholder="Opsional"
-                                  className="h-8 text-xs font-mono text-center w-24"
+                                  className="h-8 text-xs font-mono tabular-nums text-center w-24"
                                 />
-                                <p className="text-[10px] text-slate-400 mt-1">
+                                <p className="text-[10px] text-slate-500 mt-1">
                                   Rentang 0 sampai 100
                                 </p>
                               </TableCell>
@@ -1651,7 +1864,10 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
                                     });
                                   }}
                                 >
-                                  <SelectTrigger className="h-8 text-xs w-[155px]">
+                                  <SelectTrigger
+                                    aria-label={`Predikat rapor ${row.studentName}`}
+                                    className="h-8 text-xs w-[155px]"
+                                  >
                                     <SelectValue placeholder="Pilih predikat" />
                                   </SelectTrigger>
                                   <SelectContent>
@@ -1669,6 +1885,7 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
                               <TableCell className="align-top pt-3">
                                 <div className="space-y-1.5">
                                   <Textarea
+                                    aria-label={`Deskripsi capaian E-Rapor ${row.studentName}`}
                                     rows={2}
                                     value={draft.keterangan}
                                     disabled={!canEditRow}
@@ -1693,11 +1910,11 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
                                         }
                                         className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 hover:text-blue-900 cursor-pointer"
                                       >
-                                        <Sparkles className="h-3 w-3" />
+                                        <FileText className="h-3 w-3" />
                                         Isi Saran Deskripsi Otomatis
                                       </button>
                                       {row.dinilaiOleh && !draft.dirty && (
-                                        <span className="text-[10px] text-slate-400">
+                                        <span className="text-[10px] text-slate-500">
                                           Dinilai oleh {row.dinilaiOleh}
                                         </span>
                                       )}
@@ -1712,6 +1929,47 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
                     </Table>
                   </div>
                 )}
+
+                {selectedGradingEkskul?.canManageThis &&
+                  !isReadOnly &&
+                  dirtyGradingCount > 0 && (
+                    <div className="sticky bottom-3 z-20 rounded-xl border border-blue-200 bg-[#0d1e38] text-white px-4 py-3 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <p className="text-xs font-medium">
+                        Ada{" "}
+                        <strong className="font-bold text-amber-300">
+                          {dirtyGradingCount} perubahan nilai
+                        </strong>{" "}
+                        pada {selectedGradingEkskul.nama} yang belum disimpan ke
+                        E-Rapor.
+                      </p>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={savingGrades}
+                          onClick={handleDiscardGradingDrafts}
+                          className="h-8 text-xs text-slate-200 hover:text-white hover:bg-white/10 cursor-pointer"
+                        >
+                          Batalkan
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={savingGrades}
+                          onClick={handleSaveAllGrades}
+                          className="h-8 text-xs bg-blue-600 hover:bg-blue-500 text-white gap-1.5 cursor-pointer"
+                        >
+                          {savingGrades ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Save className="h-3.5 w-3.5" />
+                          )}
+                          Simpan Semua Nilai ({dirtyGradingCount})
+                        </Button>
+                      </div>
+                    </div>
+                  )}
               </div>
             )}
           </>
@@ -1985,6 +2243,59 @@ export function EkskulManagementView({ portal }: { portal: "admin" | "guru" }) {
             >
               {deleting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               Lanjutkan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* DIALOG KONFIRMASI HAPUS ANGGOTA */}
+      <Dialog
+        open={Boolean(removeEnrollmentTarget)}
+        onOpenChange={(open) => !open && setRemoveEnrollmentTarget(null)}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold">
+              Hapus Keanggotaan Siswa
+            </DialogTitle>
+            <DialogDescription className="text-xs leading-relaxed">
+              Anda akan menghapus{" "}
+              <strong className="text-slate-900">
+                {removeEnrollmentTarget?.studentName}
+              </strong>{" "}
+              dari ekstrakurikuler{" "}
+              <strong className="text-slate-900">
+                {removeEnrollmentTarget?.extracurricularNama}
+              </strong>
+              .
+              {removeEnrollmentTarget?.nilaiPredikat
+                ? ` Siswa ini sudah memiliki nilai rapor (${removeEnrollmentTarget.nilaiPredikat}) yang akan ikut terhapus dari E-Rapor semester aktif.`
+                : " Tindakan ini akan membatalkan keanggotaan siswa pada semester aktif."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setRemoveEnrollmentTarget(null)}
+              disabled={removingEnrollment}
+              className="cursor-pointer"
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={removingEnrollment}
+              onClick={handleConfirmRemoveEnrollment}
+              className="gap-1.5 cursor-pointer"
+            >
+              {removingEnrollment && (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              )}
+              Hapus Keanggotaan
             </Button>
           </DialogFooter>
         </DialogContent>
