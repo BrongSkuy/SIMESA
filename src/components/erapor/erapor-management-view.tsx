@@ -18,6 +18,7 @@ import {
   ShieldAlert,
   ArrowLeft,
   Building2,
+  Award,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
@@ -53,6 +54,7 @@ import {
   EraporNoteModal,
   EraporPublishClassModal,
 } from "@/components/erapor/erapor-modals";
+import { PredicateThresholdsDialog } from "@/components/mapel/predicate-thresholds-dialog";
 import type {
   StudentReportCardData,
   ClassReportSummaryItem,
@@ -167,6 +169,8 @@ export function EraporManagementView({
   // Modal Terbitkan Rapor Kelas State
   const [publishModalOpen, setPublishModalOpen] = useState(false);
   const [publishingClass, setPublishingClass] = useState(false);
+  const [predicateDialogOpen, setPredicateDialogOpen] = useState(false);
+  const [canConfigurePredicates, setCanConfigurePredicates] = useState(false);
 
   // Modal Catatan Wali Kelas State
   const [noteModalOpen, setNoteModalOpen] = useState(false);
@@ -204,6 +208,16 @@ export function EraporManagementView({
           allowedClasses: [],
         };
         setEraporAccess(access);
+        const roleList: string[] = Array.isArray(rolesData?.allRoles)
+          ? rolesData.allRoles
+          : [];
+        setCanConfigurePredicates(
+          portal === "admin" &&
+            roleList.some(
+              (r) =>
+                r.toUpperCase() === "SUPERADMIN" || r.toUpperCase() === "ADMIN"
+            )
+        );
 
         if (!access.canAccessManagement) {
           setKelasList([]);
@@ -264,7 +278,7 @@ export function EraporManagementView({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [portal]);
 
   // Kelompokkan kelas berdasarkan Tingkat (X, XI, XII) agar tab tetap rapi meski jumlah kelas banyak
   const tingkatGroups = useMemo(() => {
@@ -787,6 +801,16 @@ export function EraporManagementView({
       ]}
       actions={
         <>
+          {canConfigurePredicates && (
+            <button
+              type="button"
+              onClick={() => setPredicateDialogOpen(true)}
+              className="inline-flex items-center gap-1.5 bg-white/[0.08] hover:bg-white/15 border border-white/20 rounded-xl px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-xs transition-all cursor-pointer"
+            >
+              <Award className="w-3.5 h-3.5 text-amber-300" />
+              Batas Predikat
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -847,6 +871,18 @@ export function EraporManagementView({
       }
       afterSheet={
         <>
+          {/* MODAL ATUR BATAS NILAI PREDIKAT (KHUSUS ADMIN & SUPERADMIN) */}
+          {canConfigurePredicates && (
+            <PredicateThresholdsDialog
+              open={predicateDialogOpen}
+              onOpenChange={setPredicateDialogOpen}
+              defaultKkm={activeDefaultKkm}
+              onSaved={() => {
+                if (selectedKelas) loadClassSummary(selectedKelas);
+              }}
+            />
+          )}
+
           {/* MODAL CETAK SEMUA (MASSAL) */}
           <EraporBulkPrintModal
             open={bulkModalOpen}
