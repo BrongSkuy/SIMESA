@@ -384,12 +384,6 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
         {
           key: "ringkasan",
           label: "Ringkasan dan Kontak Wali",
-          badge:
-            report.peringatanCepat.length > 0 ? (
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/20 text-amber-800">
-                {report.peringatanCepat.length}
-              </span>
-            ) : undefined,
         },
         {
           key: "kehadiran",
