@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { attendance, students, academicYears, spkScores, spkCriteria, studentViolations } from "@/db/schema";
 import { eq, inArray, and, or, isNull } from "drizzle-orm";
-import { verifyTeacherClassAccess } from "@/lib/teacher-auth";
+import { verifyAttendanceAccess, verifyTeacherClassAccess } from "@/lib/teacher-auth";
 import { getRequestAuth } from "@/lib/rbac-server";
 import { ensureSpkDisciplineSchema } from "@/lib/spk-discipline-db";
 import { getSanctionThresholds } from "@/lib/violations-server";
@@ -30,42 +30,53 @@ export async function GET(request: NextRequest) {
   }
 
   let guruScopeMapels: string[] | null = null;
-  const isPiketUmum =
-    allRoles.includes("GURU_PIKET") && (!mapel || mapel === "Umum");
+  const isPiket = allRoles.includes("GURU_PIKET");
 
-  if (!access.isAdmin && !access.isExecutiveReadOnly && !isPiketUmum) {
+  if (!access.isAdmin && !access.isExecutiveReadOnly) {
     if (mapel === "Umum") {
-      return NextResponse.json(
-        { error: "Akses Ditolak: Kategori Umum tidak berlaku untuk akun Guru." },
-        { status: 403 }
+      // Wali Kelas (untuk kelas binaannya) dan Guru Piket (semua kelas) boleh memantau rekap Absen Pagi (Wali Kelas)
+      const umumCheck = await verifyAttendanceAccess(
+        authCtx,
+        kelas,
+        "Umum",
+        "read"
       );
-    }
+      if (!umumCheck.ok) {
+        return NextResponse.json(
+          { error: umumCheck.error },
+          { status: umumCheck.status }
+        );
+      }
+    } else if (isPiket && (!mapel || mapel === "Semua Mata Pelajaran")) {
+      // Guru Piket boleh melihat ringkasan kelas secara umum tanpa diblokir
+      guruScopeMapels = null;
+    } else {
+      const authCheck = await verifyTeacherClassAccess(userId, kelas);
+      if (!authCheck.ok) {
+        return NextResponse.json(
+          { error: authCheck.error },
+          { status: authCheck.status }
+        );
+      }
 
-    const authCheck = await verifyTeacherClassAccess(userId, kelas);
-    if (!authCheck.ok) {
-      return NextResponse.json(
-        { error: authCheck.error },
-        { status: authCheck.status }
-      );
-    }
+      if (!authCheck.isWaliKelas) {
+        guruScopeMapels = authCheck.taughtMapelsInClass;
+      }
 
-    if (!authCheck.isWaliKelas) {
-      guruScopeMapels = authCheck.taughtMapelsInClass;
-    }
-
-    if (
-      mapel &&
-      mapel !== "Semua Mata Pelajaran" &&
-      !authCheck.isWaliKelas &&
-      !authCheck.taughtMapelsInClass.includes(mapel)
-    ) {
-      return NextResponse.json(
-        {
-          error:
-            "Akses Ditolak: Anda tidak ditugaskan untuk mata pelajaran ini di kelas tersebut.",
-        },
-        { status: 403 }
-      );
+      if (
+        mapel &&
+        mapel !== "Semua Mata Pelajaran" &&
+        !authCheck.isWaliKelas &&
+        !authCheck.taughtMapelsInClass.includes(mapel)
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "Akses Ditolak: Anda tidak ditugaskan untuk mata pelajaran ini di kelas tersebut.",
+          },
+          { status: 403 }
+        );
+      }
     }
   }
 

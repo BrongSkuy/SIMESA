@@ -19,6 +19,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { getTodayWIB } from "@/lib/utils";
+import {
+  HOMEROOM_ATTENDANCE_LABEL,
+  mergeSubjectsByNameWithClasses,
+} from "@/lib/attendance-access";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
 import { useModuleAccess } from "@/components/layout/module-access-context";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
@@ -169,14 +173,9 @@ export default function AdminAbsensiPage() {
           setSelectedKelas(classesData[0].namaKelas);
         }
 
-        // De-duplicate subjects by namaMapel
+        // Gabungkan kelasDiampu bila 1 mapel diajar oleh lebih dari 1 guru
         if (Array.isArray(subjectsData) && subjectsData.length > 0) {
-          const uniqueMapel = Array.from(
-            new Map(
-              subjectsData.map((s: SubjectData) => [s.namaMapel, s])
-            ).values()
-          );
-          setSubjects(uniqueMapel);
+          setSubjects(mergeSubjectsByNameWithClasses(subjectsData as SubjectData[]));
         }
       })
       .catch(() => toast.error("Gagal memuat data awal"));
@@ -1114,7 +1113,7 @@ export default function AdminAbsensiPage() {
 
           <AttendanceHistoryMatrix
             selectedMapel={
-              selectedMapel === "Umum" ? "Umum / Wali Kelas" : selectedMapel
+              selectedMapel === "Umum" ? HOMEROOM_ATTENDANCE_LABEL : selectedMapel
             }
             loadingHistory={loadingHistory}
             historyData={historyData}
