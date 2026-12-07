@@ -3,10 +3,11 @@ import { db } from "@/db";
 import {
   extracurriculars,
   extracurricularEnrollments,
+  students,
   teachers,
 } from "@/db/schema";
 import { user } from "@/db/auth-schema";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { getRequestAuth } from "@/lib/rbac-server";
 import { ensureExtracurricularTables } from "@/lib/ekskul-db";
 import {
@@ -71,7 +72,16 @@ export async function GET(req: NextRequest) {
             nilaiPredikat: extracurricularEnrollments.nilaiPredikat,
           })
           .from(extracurricularEnrollments)
-          .where(eq(extracurricularEnrollments.periode, periode))
+          .innerJoin(
+            students,
+            eq(extracurricularEnrollments.studentId, students.id)
+          )
+          .where(
+            and(
+              eq(extracurricularEnrollments.periode, periode),
+              eq(students.status, "aktif")
+            )
+          )
           .all(),
         authCtx.access.isAdmin || authCtx.access.isExecutiveReadOnly
           ? Promise.resolve<string[]>([])

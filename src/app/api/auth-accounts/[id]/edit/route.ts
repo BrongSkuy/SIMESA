@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { parseJsonBody, authAccountEditSchema } from "@/lib/api-validation";
 import { db } from "@/db";
 import { user, userRoles } from "@/db/auth-schema";
-import { students, teachers, classes } from "@/db/schema";
+import { students, teachers, classes, extracurriculars } from "@/db/schema";
 import { and, eq, ne } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
@@ -19,6 +19,7 @@ import {
   syncWaliKelasAssignment,
 } from "@/lib/rbac-server";
 import { logActivity } from "@/lib/audit-server";
+import { ensureExtracurricularTables } from "@/lib/ekskul-db";
 
 // PUT /api/auth-accounts/[id]/edit — edit profil, peran utama, dan peran tambahan akun
 export async function PUT(
@@ -78,6 +79,7 @@ export async function PUT(
   }
 
   try {
+    await ensureExtracurricularTables();
     // Cek duplikasi username
     if (cleanUsername) {
       const existingUsers = await db
@@ -242,6 +244,11 @@ export async function PUT(
               .update(classes)
               .set({ waliKelas: cleanName })
               .where(eq(classes.waliKelas, oldTeacher.namaLengkap))
+              .run();
+            await tx
+              .update(extracurriculars)
+              .set({ pembinaNama: cleanName, updatedAt: Date.now() })
+              .where(eq(extracurriculars.pembinaUserId, id))
               .run();
           }
         } else {

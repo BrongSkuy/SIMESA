@@ -71,7 +71,16 @@ export async function GET() {
             status: extracurricularEnrollments.status,
           })
           .from(extracurricularEnrollments)
-          .where(eq(extracurricularEnrollments.periode, periode))
+          .innerJoin(
+            students,
+            eq(extracurricularEnrollments.studentId, students.id)
+          )
+          .where(
+            and(
+              eq(extracurricularEnrollments.periode, periode),
+              eq(students.status, "aktif")
+            )
+          )
           .all(),
         db
           .select({

@@ -19,6 +19,8 @@ import {
   studentReportNotes,
   curriculumTargets,
   activityLogs,
+  extracurriculars,
+  extracurricularEnrollments,
 } from "@/db/schema";
 import {
   buildStyledWorkbookBuffer,
@@ -34,6 +36,12 @@ import { calculateSPK } from "@/lib/spk";
 import { getTodayWIB } from "@/lib/utils";
 import { getRequestAuth, getRequestIp } from "@/lib/rbac-server";
 import { logActivity } from "@/lib/audit-server";
+import { ensureExtracurricularTables } from "@/lib/ekskul-db";
+import {
+  DEFAULT_KKM_KEY,
+  PREDICATE_CONFIG_KEY,
+  parsePredicateThresholds,
+} from "@/lib/erapor-utils";
 
 // GET /api/system/export-all — Export all operational data as a multi-sheet Excel file
 export async function GET() {
@@ -49,6 +57,8 @@ export async function GET() {
   }
 
   try {
+    await ensureExtracurricularTables();
+
     // Fetch all data
     const allStudents = await db.select().from(students);
     const allTeachers = await db.select().from(teachers);
@@ -67,7 +77,23 @@ export async function GET() {
     const allHomeVisits = await db.select().from(homeVisitLetters);
     const allReportNotes = await db.select().from(studentReportNotes);
     const allCurriculum = await db.select().from(curriculumTargets);
+    const allExtracurriculars = await db.select().from(extracurriculars);
+    const allEkskulEnrollments = await db.select().from(extracurricularEnrollments);
     const allAuditLogs = await db.select().from(activityLogs);
+
+    const ekskulById = new Map(allExtracurriculars.map((e) => [e.id, e]));
+    const approvedEkskulsByStudentPeriode = new Map<string, string[]>();
+    for (const enr of allEkskulEnrollments) {
+      if (enr.status !== "Disetujui") continue;
+      const ekskulName = ekskulById.get(enr.extracurricularId)?.nama;
+      if (!ekskulName) continue;
+      const key = `${enr.studentId}::${enr.periode}`;
+      const list = approvedEkskulsByStudentPeriode.get(key) || [];
+      list.push(
+        enr.nilaiPredikat ? `${ekskulName} (${enr.nilaiPredikat})` : ekskulName
+      );
+      approvedEkskulsByStudentPeriode.set(key, list);
+    }
 
     const sheets: StyledSheetConfig[] = [];
     const backupDate = getTodayWIB();
@@ -591,13 +617,20 @@ export async function GET() {
       ],
       allReportNotes.map((rn) => {
         const st = studentMap.get(rn.studentId);
+        const moduleEkskuls =
+          approvedEkskulsByStudentPeriode.get(`${rn.studentId}::${rn.periode}`) ||
+          [];
+        const ekskulSummary =
+          moduleEkskuls.length > 0
+            ? moduleEkskuls.join(", ")
+            : rn.ekskulNama || "-";
         return {
           Periode: rn.periode,
           NIS: st?.nis || "-",
           NamaSiswa: st?.namaLengkap || "-",
           Kelas: st?.kelas || "-",
           StatusRapor: rn.statusRapor,
-          Ekskul: rn.ekskulNama || "-",
+          Ekskul: ekskulSummary,
           Catatan: rn.catatanWaliKelas || "-",
         };
       }),
@@ -605,20 +638,91 @@ export async function GET() {
     );
 
     pushTableSheet(
+      "Master Ekstrakurikuler",
+      "Daftar Master Kegiatan Ekstrakurikuler Sekolah",
+      [
+        { key: "Nama", header: "Nama Ekskul", minWidth: 22 },
+        { key: "Kategori", header: "Kategori", minWidth: 20 },
+        { key: "Pembina", header: "Pembina", minWidth: 22 },
+        { key: "Jadwal", header: "Jadwal", minWidth: 24 },
+        { key: "Lokasi", header: "Lokasi", minWidth: 20 },
+        { key: "Kuota", header: "Kuota", width: 12, align: "center" },
+        { key: "Pendaftaran", header: "Pendaftaran", width: 14, align: "center" },
+        { key: "Status", header: "Status", width: 12, align: "center" },
+      ],
+      allExtracurriculars.map((ex) => ({
+        Nama: ex.nama,
+        Kategori: ex.kategori,
+        Pembina: ex.pembinaNama || "-",
+        Jadwal: ex.jadwal || "-",
+        Lokasi: ex.lokasi || "-",
+        Kuota: ex.kuota ?? "Tanpa Batas",
+        Pendaftaran: ex.isOpenRegistration ? "Dibuka" : "Ditutup",
+        Status: ex.isActive ? "Aktif" : "Diarsipkan",
+      })),
+      { theme: "emerald" }
+    );
+
+    pushTableSheet(
+      "Keanggotaan Ekskul",
+      "Data Keanggotaan & Nilai Ekstrakurikuler Siswa",
+      [
+        { key: "Periode", header: "Periode", width: 18, align: "center" },
+        { key: "NIS", header: "NIS", width: 14, align: "center", numFmt: "@" },
+        { key: "NamaSiswa", header: "Nama Siswa", minWidth: 24 },
+        { key: "Kelas", header: "Kelas", width: 12, align: "center" },
+        { key: "Ekskul", header: "Ekstrakurikuler", minWidth: 20 },
+        { key: "Status", header: "Status", width: 14, align: "center" },
+        { key: "Predikat", header: "Predikat", width: 14, align: "center" },
+        { key: "NilaiAngka", header: "Nilai Angka", width: 12, align: "center" },
+        { key: "Keterangan", header: "Keterangan Rapor", minWidth: 32 },
+        { key: "DinilaiOleh", header: "Dinilai Oleh", minWidth: 20 },
+      ],
+      allEkskulEnrollments.map((enr) => {
+        const st = studentMap.get(enr.studentId);
+        const ex = ekskulById.get(enr.extracurricularId);
+        return {
+          Periode: enr.periode,
+          NIS: st?.nis || "-",
+          NamaSiswa: st?.namaLengkap || "-",
+          Kelas: st?.kelas || "-",
+          Ekskul: ex?.nama || "-",
+          Status: enr.status,
+          Predikat: enr.nilaiPredikat || "-",
+          NilaiAngka: enr.nilaiAngka ?? "-",
+          Keterangan: enr.keterangan || "-",
+          DinilaiOleh: enr.dinilaiOleh || "-",
+        };
+      }),
+      { theme: "emerald" }
+    );
+
+    pushTableSheet(
       "KKM Kurikulum",
-      "Konfigurasi KKM & Capaian Kompetensi Mata Pelajaran",
+      "Konfigurasi KKM, Batas Predikat & Capaian Kompetensi",
       [
         { key: "Mapel", header: "Mata Pelajaran", minWidth: 24 },
         { key: "Tingkat", header: "Tingkat", width: 12, align: "center" },
         { key: "KKM", header: "KKM", width: 10, align: "center" },
         { key: "Capaian", header: "Capaian Kompetensi", minWidth: 36 },
       ],
-      allCurriculum.map((c) => ({
-        Mapel: c.mapel,
-        Tingkat: c.tingkat,
-        KKM: c.kkm,
-        Capaian: c.capaianKompetensi || "-",
-      })),
+      allCurriculum.map((c) => {
+        if (c.mapel === PREDICATE_CONFIG_KEY) {
+          const t = parsePredicateThresholds(c.capaianKompetensi);
+          return {
+            Mapel: "Standar Batas Predikat Sekolah",
+            Tingkat: c.tingkat,
+            KKM: "-",
+            Capaian: `A minimal ${t.minA}, B minimal ${t.minB}, C minimal ${t.minC}, D di bawah ${t.minC}`,
+          };
+        }
+        return {
+          Mapel: c.mapel === DEFAULT_KKM_KEY ? "KKM Default Sekolah" : c.mapel,
+          Tingkat: c.tingkat,
+          KKM: c.kkm,
+          Capaian: c.capaianKompetensi || "-",
+        };
+      }),
       { theme: "emerald" }
     );
 

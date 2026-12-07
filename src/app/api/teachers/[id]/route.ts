@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { parseJsonBody, teacherUpdateSchema } from "@/lib/api-validation";
 import { db } from "@/db";
-import { teachers, classes } from "@/db/schema";
+import { teachers, classes, extracurriculars } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getRequestAuth } from "@/lib/rbac-server";
+import { ensureExtracurricularTables } from "@/lib/ekskul-db";
 
 // PUT /api/teachers/[id] — update teacher
 export async function PUT(
@@ -24,6 +25,7 @@ export async function PUT(
   const body = parsed.data;
 
   try {
+    await ensureExtracurricularTables();
     const updated = await db.transaction(async (tx) => {
       const [oldTeacher] = await tx
         .select()
@@ -71,7 +73,7 @@ export async function PUT(
         throw new Error("NOT_FOUND");
       }
 
-      // Sync classes.waliKelas if teacher's name changed
+      // Sync classes.waliKelas & extracurriculars.pembinaNama if teacher's name changed
       if (
         body.namaLengkap &&
         oldTeacher.namaLengkap !== updatedTeacher.namaLengkap
@@ -80,6 +82,18 @@ export async function PUT(
           .update(classes)
           .set({ waliKelas: updatedTeacher.namaLengkap })
           .where(eq(classes.waliKelas, oldTeacher.namaLengkap))
+          .run();
+        if (updatedTeacher.userId) {
+          await tx
+            .update(extracurriculars)
+            .set({ pembinaNama: updatedTeacher.namaLengkap, updatedAt: Date.now() })
+            .where(eq(extracurriculars.pembinaUserId, updatedTeacher.userId))
+            .run();
+        }
+        await tx
+          .update(extracurriculars)
+          .set({ pembinaNama: updatedTeacher.namaLengkap, updatedAt: Date.now() })
+          .where(eq(extracurriculars.pembinaNama, oldTeacher.namaLengkap))
           .run();
       }
 
@@ -146,6 +160,7 @@ export async function DELETE(
   const { id } = await params;
 
   try {
+    await ensureExtracurricularTables();
     const result = await db.transaction(async (tx) => {
       // Find the teacher first to get their name and userId
       const teacherList = await tx.select().from(teachers).where(eq(teachers.id, id));
@@ -158,11 +173,23 @@ export async function DELETE(
       const { subjects } = await import("@/db/schema");
       await tx.update(subjects).set({ teacherId: null }).where(eq(subjects.teacherId, id));
 
-      // Cleanup classes.waliKelas where it matches the teacher's name
+      // Cleanup classes.waliKelas & extracurriculars pembina references
       await tx
         .update(classes)
         .set({ waliKelas: null })
         .where(eq(classes.waliKelas, teacher.namaLengkap))
+        .run();
+      if (teacher.userId) {
+        await tx
+          .update(extracurriculars)
+          .set({ pembinaUserId: null, pembinaNama: null, updatedAt: Date.now() })
+          .where(eq(extracurriculars.pembinaUserId, teacher.userId))
+          .run();
+      }
+      await tx
+        .update(extracurriculars)
+        .set({ pembinaUserId: null, pembinaNama: null, updatedAt: Date.now() })
+        .where(eq(extracurriculars.pembinaNama, teacher.namaLengkap))
         .run();
 
       // Delete auth user if it exists
