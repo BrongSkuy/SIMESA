@@ -859,6 +859,12 @@ async function runScheduledDailyCheck() {
         { tanggal: nowWib.tanggal, scheduledTime, createdCount },
         "Jadwal harian otomatis WhatsApp diproses oleh layanan latar belakang"
       );
+      if (!isSimulation) {
+        // Langsung kirim detik itu juga tanpa menunggu siklus polling berikutnya
+        void processPendingDbLogs().catch((err) => {
+          logger.error({ err }, "Gagal memicu pengiriman instan setelah jadwal harian");
+        });
+      }
     }
   } catch (err) {
     logger.error({ err }, "Gagal mengecek jadwal harian otomatis WhatsApp");
@@ -1007,13 +1013,13 @@ async function main() {
     processPendingDbLogs().catch((err) => {
       logger.error({ err }, "Gagal memproses antrean database");
     });
-  }, 5000);
+  }, 3000);
 
   const dailyScheduleInterval = setInterval(() => {
     runScheduledDailyCheck().catch((err) => {
       logger.error({ err }, "Gagal menjalankan pengecekan jadwal harian");
     });
-  }, 45000);
+  }, 5000);
 
   // Jalankan pengecekan awal segera saat worker siap
   runScheduledDailyCheck().catch(() => {});

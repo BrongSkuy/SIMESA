@@ -527,23 +527,36 @@ export function WhatsappManagementView() {
     return () => clearInterval(timer);
   }, [session, fetchSessionOnly]);
 
-  // Auto-poll progres pengiriman setiap 3 detik saat sedang mengirim atau mendekati jam jadwal
+  // Auto-poll progres pengiriman secara otomatis tanpa perlu refresh halaman:
+  // - Cepat (setiap 2,5 detik) saat sedang mengirim, sudah masuk jam jadwal (minutesUntilSchedule === null),
+  //   atau mendekati jam jadwal (<= 5 menit).
+  // - Ringan (setiap 15 detik) saat menunggu jadwal yang masih lama agar hitung mundur selalu hidup.
+  const progressPhase = progress?.phase ?? null;
+  const minutesUntil = progress?.minutesUntilSchedule;
+  const isNearOrDueSchedule =
+    progressPhase === "WAITING_SCHEDULE" &&
+    (minutesUntil === null ||
+      (typeof minutesUntil === "number" && minutesUntil <= 5));
+  const shouldFastPollProgress =
+    progressPhase === "SENDING" || isNearOrDueSchedule;
+  const shouldSlowPollProgress =
+    progressPhase === "WAITING_SCHEDULE" && !isNearOrDueSchedule;
+
   useEffect(() => {
-    if (!progress) return;
-    const isNearSchedule =
-      progress.phase === "WAITING_SCHEDULE" &&
-      progress.minutesUntilSchedule !== null &&
-      progress.minutesUntilSchedule <= 5;
-    if (progress.phase !== "SENDING" && !isNearSchedule) {
+    if (!shouldFastPollProgress && !shouldSlowPollProgress) {
       return;
     }
+    const intervalMs = shouldFastPollProgress ? 2500 : 15000;
     const timer = setInterval(() => {
       void fetchProgressOnly();
-      void fetchLogs(logPage, logStatus, logKategori, logSearch);
-    }, 3000);
+      if (shouldFastPollProgress) {
+        void fetchLogs(logPage, logStatus, logKategori, logSearch);
+      }
+    }, intervalMs);
     return () => clearInterval(timer);
   }, [
-    progress,
+    shouldFastPollProgress,
+    shouldSlowPollProgress,
     fetchProgressOnly,
     fetchLogs,
     logPage,
