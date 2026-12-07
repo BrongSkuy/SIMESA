@@ -91,18 +91,25 @@ describe("WhatsApp Bot Utilities (Fitur 14)", () => {
     ).toThrow();
   });
 
-  it("enforces SIMESA copywriting standards (no slash or taruna/taruni)", () => {
-    const allTexts = [
+  it("enforces SIMESA copywriting standards on UI labels and message templates", () => {
+    const uiLabels = [
       ...Object.values(PROVIDER_MODE_LABELS),
       ...Object.values(TRIGGER_MODE_LABELS),
       ...Object.values(SESSION_STATE_LABELS),
-      ...DEFAULT_WHATSAPP_TEMPLATES.map((t) => `${t.nama} ${t.isiTemplate}`),
+      ...DEFAULT_WHATSAPP_TEMPLATES.map((t) => t.nama),
     ];
 
-    for (const text of allTexts) {
-      expect(text).not.toContain("/");
-      expect(text.toLowerCase()).not.toContain("taruna");
-      expect(text.toLowerCase()).not.toContain("taruni");
+    for (const label of uiLabels) {
+      expect(label).not.toContain("/");
+      expect(label.toLowerCase()).not.toContain("taruna");
+      expect(label.toLowerCase()).not.toContain("taruni");
+    }
+
+    for (const tpl of DEFAULT_WHATSAPP_TEMPLATES) {
+      expect(tpl.isiTemplate).toContain("Bapak/Ibu");
+      expect(tpl.isiTemplate).not.toContain("Bapak dan Ibu");
+      expect(tpl.isiTemplate.toLowerCase()).not.toContain("taruna");
+      expect(tpl.isiTemplate.toLowerCase()).not.toContain("taruni");
     }
   });
 

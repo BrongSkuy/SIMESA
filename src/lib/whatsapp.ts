@@ -138,32 +138,47 @@ export const DEFAULT_WHATSAPP_TEMPLATES: Array<{
     nama: "Notifikasi Siswa Tidak Hadir (Alfa)",
     kategori: "Presensi",
     isiTemplate:
-      "Assalamualaikum Wr. Wb. Yth. Bapak dan Ibu {{nama_ortu}},\n\n" +
-      "Kami menginformasikan dari {{nama_sekolah}} bahwa ananda {{nama_siswa}} (NIS {{nis}}, Kelas {{kelas}}) tercatat berstatus {{status_kehadiran}} pada mata pelajaran {{mapel}} tanggal {{tanggal}}.\n\n" +
-      "Mohon konfirmasi kepada Wali Kelas apabila ada keterangan izin atau sakit. Terima kasih atas perhatian Bapak dan Ibu.\n\n" +
-      "Salam hormat,\n{{nama_pengirim}}",
+      "Assalamu'alaikum Wr. Wb.\n" +
+      "Yth. Bapak/Ibu {{nama_ortu}},\n\n" +
+      "Kami informasikan dari *{{nama_sekolah}}* bahwa putra/putri Bapak/Ibu:\n\n" +
+      "Nama Siswa : *{{nama_siswa}}*\n" +
+      "NIS : {{nis}}\n" +
+      "Kelas : {{kelas}}\n" +
+      "Tanggal : {{tanggal}}\n" +
+      "Mata Pelajaran : {{mapel}}\n" +
+      "Status Kehadiran : *{{status_kehadiran}}*\n\n" +
+      "Mohon konfirmasi kepada Wali Kelas apabila terdapat keterangan izin atau sakit. Terima kasih atas perhatian dan kerja sama Bapak/Ibu.\n\n" +
+      "Hormat kami,\n*{{nama_pengirim}}*",
   },
   {
     kode: "PRESENSI_HARIAN",
     nama: "Laporan Kehadiran Harian Terjadwal",
     kategori: "Presensi",
     isiTemplate:
-      "Assalamualaikum Wr. Wb. Yth. Bapak dan Ibu {{nama_ortu}},\n\n" +
-      "Berikut laporan kehadiran ananda {{nama_siswa}} (NIS {{nis}}, Kelas {{kelas}}) pada tanggal {{tanggal}} (dikirim pukul {{jam_kirim}}):\n" +
-      "Status utama: {{status_kehadiran}}\n" +
-      "Rincian sesi: {{ringkasan_mapel}}\n\n" +
-      "Terima kasih atas kerja sama Bapak dan Ibu dalam memantau kedisiplinan belajar siswa di {{nama_sekolah}}.\n\n" +
-      "Salam hormat,\n{{nama_pengirim}}",
+      "Assalamu'alaikum Wr. Wb.\n" +
+      "Yth. Bapak/Ibu {{nama_ortu}},\n\n" +
+      "Berikut laporan kehadiran harian dari *{{nama_sekolah}}*:\n\n" +
+      "Nama Siswa : *{{nama_siswa}}*\n" +
+      "NIS : {{nis}}\n" +
+      "Kelas : {{kelas}}\n" +
+      "Tanggal : {{tanggal}} ({{jam_kirim}})\n" +
+      "Status Utama : *{{status_kehadiran}}*\n" +
+      "Rincian Sesi : {{ringkasan_mapel}}\n\n" +
+      "Terima kasih atas perhatian dan kerja sama Bapak/Ibu dalam memantau kedisiplinan belajar siswa.\n\n" +
+      "Hormat kami,\n*{{nama_pengirim}}*",
   },
   {
     kode: "PENGUMUMAN_UMUM",
     nama: "Siaran Pengumuman Resmi Sekolah",
     kategori: "Pengumuman",
     isiTemplate:
-      "Assalamualaikum Wr. Wb. Yth. Bapak dan Ibu {{nama_ortu}} (Orang Tua dari {{nama_siswa}}, Kelas {{kelas}}),\n\n" +
-      "Informasi resmi dari {{nama_sekolah}} pada tanggal {{tanggal}}:\n" +
-      "Silakan ubah isi pengumuman di sini sebelum mengirim siaran ke orang tua siswa.\n\n" +
-      "Salam hormat,\n{{nama_pengirim}}",
+      "Assalamu'alaikum Wr. Wb.\n" +
+      "Yth. Bapak/Ibu {{nama_ortu}}\n" +
+      "(Orang Tua/Wali dari {{nama_siswa}}, Kelas {{kelas}})\n\n" +
+      "Berikut informasi resmi dari *{{nama_sekolah}}* pada tanggal {{tanggal}}:\n\n" +
+      "Silakan tulis isi pengumuman resmi sekolah di bagian ini sebelum mengirim siaran kepada orang tua/wali siswa.\n\n" +
+      "Terima kasih atas perhatian Bapak/Ibu.\n\n" +
+      "Hormat kami,\n*{{nama_pengirim}}*",
   },
 ];
 
