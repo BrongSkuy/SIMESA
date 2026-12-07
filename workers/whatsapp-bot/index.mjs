@@ -7,11 +7,14 @@ import {
   randomUUID,
 } from "node:crypto";
 import { createClient } from "@libsql/client";
+import NodeCache from "@cacheable/node-cache";
 import pino from "pino";
 import makeWASocket, {
+  Browsers,
   BufferJSON,
   DisconnectReason,
   fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   initAuthCreds,
   makeCacheableSignalKeyStore,
   proto,
@@ -65,6 +68,44 @@ let pairingCodeRequested = false;
 let activeReconnectTimer = null;
 let lastDailyScheduleKey = "";
 const inFlightLogIds = new Set();
+
+// Cache retry & pesan terkirim untuk menjawab Signal retry receipt WhatsApp
+// (mencegah status "Menunggu pesan ini. Tindakan ini mungkin membutuhkan waktu beberapa saat.")
+const msgRetryCounterCache = new NodeCache({ stdTTL: 3600, useClones: false });
+const sentMessageCache = new Map();
+const MAX_SENT_MESSAGE_CACHE = 500;
+
+function rememberSentMessage(messageId, messagePayload) {
+  if (!messageId || !messagePayload) return;
+  sentMessageCache.set(messageId, messagePayload);
+  if (sentMessageCache.size > MAX_SENT_MESSAGE_CACHE) {
+    const oldestKey = sentMessageCache.keys().next().value;
+    if (oldestKey) sentMessageCache.delete(oldestKey);
+  }
+}
+
+async function loadMessageForRetry(key) {
+  const messageId = String(key?.id || "").trim();
+  if (!messageId) return undefined;
+
+  const cached = sentMessageCache.get(messageId);
+  if (cached) return cached;
+
+  try {
+    const res = await dbClient.execute({
+      sql: "SELECT pesan FROM whatsapp_logs WHERE provider_response LIKE ? ORDER BY created_at DESC LIMIT 1",
+      args: [`%(${messageId})%`],
+    });
+    if (res.rows.length > 0 && res.rows[0].pesan) {
+      const fallbackMsg = { conversation: String(res.rows[0].pesan) };
+      rememberSentMessage(messageId, fallbackMsg);
+      return fallbackMsg;
+    }
+  } catch (err) {
+    logger.warn({ err, messageId }, "Gagal memuat pesan untuk retry receipt");
+  }
+  return undefined;
+}
 
 function deriveKey() {
   const secret = process.env.BETTER_AUTH_SECRET || FALLBACK_DEV_SECRET;
@@ -236,13 +277,6 @@ async function useTursoAuthState() {
     });
   };
 
-  const removeData = async (key) => {
-    await dbClient.execute({
-      sql: "DELETE FROM whatsapp_auth_state WHERE key = ?",
-      args: [key],
-    });
-  };
-
   const creds = (await readData("creds")) || initAuthCreds();
 
   return {
@@ -254,6 +288,7 @@ async function useTursoAuthState() {
           await Promise.all(
             ids.map(async (id) => {
               let value = await readData(`${type}-${id}`);
+              if (value === null || value === undefined) return;
               if (type === "app-state-sync-key" && value) {
                 value = proto.Message.AppStateSyncKeyData.fromObject(value);
               }
@@ -263,15 +298,39 @@ async function useTursoAuthState() {
           return data;
         },
         set: async (data) => {
-          const tasks = [];
+          const statements = [];
+          const now = new Date().toISOString();
           for (const category of Object.keys(data)) {
-            for (const id of Object.keys(data[category])) {
-              const value = data[category][id];
+            const bucket = data[category];
+            if (!bucket) continue;
+            for (const id of Object.keys(bucket)) {
+              const value = bucket[id];
               const key = `${category}-${id}`;
-              tasks.push(value ? writeData(key, value) : removeData(key));
+              if (value === null || value === undefined) {
+                statements.push({
+                  sql: "DELETE FROM whatsapp_auth_state WHERE key = ?",
+                  args: [key],
+                });
+              } else {
+                const json = JSON.stringify(value, BufferJSON.replacer);
+                const encrypted = encryptAuthPayload(json);
+                statements.push({
+                  sql: `INSERT INTO whatsapp_auth_state (key, value, updated_at)
+                        VALUES (?, ?, ?)
+                        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+                  args: [key, encrypted, now],
+                });
+              }
             }
           }
-          await Promise.all(tasks);
+          if (statements.length > 0) {
+            await dbClient.batch(statements, "write");
+          }
+        },
+        clear: async () => {
+          await dbClient.execute(
+            "DELETE FROM whatsapp_auth_state WHERE key != 'creds'"
+          );
         },
       },
     },
@@ -298,6 +357,8 @@ async function disconnectSocket(clearAuth = false) {
   }
   if (clearAuth) {
     await clearTursoAuthState();
+    sentMessageCache.clear();
+    msgRetryCounterCache.flushAll();
   }
   await updateSessionStatus({
     status: "DISCONNECTED",
@@ -333,17 +394,31 @@ async function connectWhatsApp({ mode = "QR", phone = null } = {}) {
     });
 
     const { state, saveCreds } = await useTursoAuthState();
-    const { version } = await fetchLatestBaileysVersion();
+    let version;
+    try {
+      const waWebRes = await fetchLatestWaWebVersion({});
+      version = waWebRes?.version;
+    } catch {
+      // fallback ke versi bawaan Baileys
+    }
+    if (!version) {
+      const baileysRes = await fetchLatestBaileysVersion();
+      version = baileysRes.version;
+    }
 
     const sock = makeWASocket({
       version,
       logger: pino({ level: "silent" }),
-      printQRInTerminal: false,
       auth: {
         creds: state.creds,
         keys: makeCacheableSignalKeyStore(state.keys, pino({ level: "silent" })),
       },
-      browser: ["SIMESA Sekolah", "Chrome", "124.0.0"],
+      browser: Browsers.ubuntu("Chrome"),
+      countryCode: "ID",
+      msgRetryCounterCache,
+      enableAutoSessionRecreation: true,
+      enableRecentMessageCache: true,
+      getMessage: loadMessageForRetry,
       markOnlineOnConnect: false,
       syncFullHistory: false,
     });
@@ -488,9 +563,27 @@ async function deliverLogMessage(logRow) {
       return false;
     }
 
-    const jid = `${recipientPhone}@s.whatsapp.net`;
+    let jid = `${recipientPhone}@s.whatsapp.net`;
+    try {
+      const lookup = await socket.onWhatsApp(recipientPhone);
+      if (Array.isArray(lookup) && lookup[0]?.exists && lookup[0]?.jid) {
+        jid = lookup[0].jid;
+      }
+    } catch (lookupErr) {
+      logger.warn(
+        { err: lookupErr, recipientPhone },
+        "Gagal memverifikasi JID penerima, lanjut memakai format default"
+      );
+    }
+
     const result = await socket.sendMessage(jid, { text: pesan });
     const messageId = result?.key?.id || "ok";
+    if (result?.key?.id) {
+      rememberSentMessage(
+        result.key.id,
+        result.message || { conversation: pesan }
+      );
+    }
     const now = new Date().toISOString();
     await dbClient.execute({
       sql: "UPDATE whatsapp_logs SET status = 'Terkirim', provider_response = ?, sent_at = ? WHERE id = ?",
