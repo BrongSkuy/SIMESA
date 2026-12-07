@@ -4,6 +4,7 @@ import {
   curriculumTargets,
   extracurriculars,
   extracurricularEnrollments,
+  studentReportNotes,
   students,
 } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
@@ -76,6 +77,30 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     if (!parsed.success) return parsed.response;
     const data = parsed.data;
 
+    // Penguncian untuk Pembina bila E-Rapor siswa sudah Diterbitkan (Admin/Superadmin tetap bisa revisi)
+    if (!authCtx.access.isAdmin) {
+      const [reportNote] = await db
+        .select({ statusRapor: studentReportNotes.statusRapor })
+        .from(studentReportNotes)
+        .where(
+          and(
+            eq(studentReportNotes.studentId, existing.enrollment.studentId),
+            eq(studentReportNotes.periode, existing.enrollment.periode)
+          )
+        )
+        .limit(1);
+
+      if (reportNote?.statusRapor === "Diterbitkan") {
+        return NextResponse.json(
+          {
+            error:
+              "E-Rapor siswa ini sudah berstatus Diterbitkan. Perubahan nilai atau status ekstrakurikuler hanya dapat dilakukan oleh Administrator.",
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     const now = Date.now();
     const actorName = authCtx.session.user.name || "Pembina Ekskul";
     const updatePayload: Partial<typeof extracurricularEnrollments.$inferInsert> = {
@@ -92,11 +117,16 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       const approvedRows = await db
         .select({ id: extracurricularEnrollments.id })
         .from(extracurricularEnrollments)
+        .innerJoin(
+          students,
+          eq(extracurricularEnrollments.studentId, students.id)
+        )
         .where(
           and(
             eq(extracurricularEnrollments.extracurricularId, existing.ekskul.id),
             eq(extracurricularEnrollments.periode, existing.enrollment.periode),
-            eq(extracurricularEnrollments.status, "Disetujui")
+            eq(extracurricularEnrollments.status, "Disetujui"),
+            eq(students.status, "aktif")
           )
         )
         .all();
@@ -270,6 +300,29 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
               "Pendaftaran yang sudah disetujui hanya dapat dibatalkan oleh Pembina Ekskul atau Administrator.",
           },
           { status: 400 }
+        );
+      }
+    }
+
+    if (canManage && !authCtx.access.isAdmin && existing.enrollment.status === "Disetujui") {
+      const [reportNote] = await db
+        .select({ statusRapor: studentReportNotes.statusRapor })
+        .from(studentReportNotes)
+        .where(
+          and(
+            eq(studentReportNotes.studentId, existing.enrollment.studentId),
+            eq(studentReportNotes.periode, existing.enrollment.periode)
+          )
+        )
+        .limit(1);
+
+      if (reportNote?.statusRapor === "Diterbitkan") {
+        return NextResponse.json(
+          {
+            error:
+              "E-Rapor siswa ini sudah berstatus Diterbitkan. Penghapusan keanggotaan hanya dapat dilakukan oleh Administrator.",
+          },
+          { status: 403 }
         );
       }
     }

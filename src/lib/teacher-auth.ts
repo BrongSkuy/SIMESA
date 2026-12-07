@@ -1,7 +1,14 @@
 import { db } from "@/db";
 import { classes, subjects, teachers, type Teacher } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
-import { getHomeroomClassesForUser } from "@/lib/rbac-server";
+import {
+  getHomeroomClassesForUser,
+  type RequestAuthContext,
+} from "@/lib/rbac-server";
+import {
+  canUseHomeroomAttendance,
+  HOMEROOM_ATTENDANCE_MAPEL,
+} from "@/lib/attendance-access";
 
 export type TeacherSubjectAuthResult =
   | { ok: true; teacher: Teacher }
@@ -178,5 +185,82 @@ export async function verifyTeacherClassAccess(
     isWaliKelas,
     taughtMapelsInClass,
   };
+}
+
+export type AttendanceAuthResult =
+  | { ok: true; mapel: string }
+  | { ok: false; status: number; error: string };
+
+/**
+ * Verifikasi terpusat untuk akses presensi (GET / POST / DELETE / history):
+ * - ADMIN / SUPERADMIN: semua kelas & semua mapel termasuk "Umum"
+ * - KEPALA_SEKOLAH (mode === "read"): semua kelas & semua mapel termasuk "Umum"
+ * - GURU_PIKET: semua kelas untuk "Umum" ("Absen Pagi (Wali Kelas)")
+ * - WALI_KELAS: khusus kelas binaannya sendiri untuk "Umum" ("Absen Pagi (Wali Kelas)")
+ * - GURU Mapel: hanya mapel kurikulum yang benar-benar diajar pada kelas tersebut
+ */
+export async function verifyAttendanceAccess(
+  authCtx: RequestAuthContext,
+  kelas: string,
+  rawMapel: string | null | undefined,
+  mode: "read" | "write"
+): Promise<AttendanceAuthResult> {
+  const trimmedKelas = kelas.trim();
+  const trimmedMapel = (rawMapel || "").trim();
+  const resolvedMapel = trimmedMapel || HOMEROOM_ATTENDANCE_MAPEL;
+
+  if (!trimmedKelas) {
+    return { ok: false, status: 400, error: "Parameter kelas wajib diisi." };
+  }
+
+  if (authCtx.access.isAdmin) {
+    return { ok: true, mapel: resolvedMapel };
+  }
+
+  if (mode === "read" && authCtx.access.isExecutiveReadOnly) {
+    return { ok: true, mapel: resolvedMapel };
+  }
+
+  const isUmum = !trimmedMapel || trimmedMapel === HOMEROOM_ATTENDANCE_MAPEL;
+  if (isUmum) {
+    const isGuruPiket = authCtx.allRoles.includes("GURU_PIKET");
+    if (isGuruPiket) {
+      return { ok: true, mapel: HOMEROOM_ATTENDANCE_MAPEL };
+    }
+
+    const waliClasses = await getHomeroomClassesForUser(authCtx.userId);
+    if (
+      canUseHomeroomAttendance({
+        kelas: trimmedKelas,
+        waliClasses,
+        isGuruPiket: false,
+        isAdminOrExecutive: false,
+      })
+    ) {
+      return { ok: true, mapel: HOMEROOM_ATTENDANCE_MAPEL };
+    }
+
+    return {
+      ok: false,
+      status: 403,
+      error:
+        "Akses Ditolak: Absen Pagi (Wali Kelas) hanya dapat diakses oleh Wali Kelas kelas tersebut, Guru Piket, atau Administrator.",
+    };
+  }
+
+  const subjectCheck = await verifyTeacherSubjectAccess(
+    authCtx.userId,
+    trimmedKelas,
+    trimmedMapel
+  );
+  if (!subjectCheck.ok) {
+    return {
+      ok: false,
+      status: subjectCheck.status,
+      error: subjectCheck.error,
+    };
+  }
+
+  return { ok: true, mapel: trimmedMapel };
 }
 

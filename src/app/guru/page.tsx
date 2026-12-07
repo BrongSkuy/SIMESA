@@ -31,6 +31,7 @@ interface KelasRow {
   namaKelas: string;
   tingkat: string;
   waliKelas: string | null;
+  isWaliKelas?: boolean;
   subjects?: string[];
   statusAbsensiHariIni: "Sudah Diabsen" | "Belum Diabsen";
 }
@@ -388,9 +389,12 @@ export default function GuruDashboard() {
                           ))}
                         </div>
                       ) : (
-                        <p className="text-xs text-slate-400 italic mb-4 transition-colors">
-                          Penugasan Wali Kelas (Pantau Rekapitulasi)
-                        </p>
+                        <div className="flex flex-wrap gap-1.5 mb-4">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-xs text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200">
+                            <ClipboardCheck className="h-3 w-3 text-amber-600" />
+                            Absen Pagi (Wali Kelas)
+                          </span>
+                        </div>
                       )}
                     </div>
 
@@ -422,18 +426,31 @@ export default function GuruDashboard() {
                           </Link>
                         </>
                       ) : (
-                        <Link
-                          href={`/guru/rekap?kelas=${encodeURIComponent(kelas.namaKelas)}`}
-                          className="w-full"
-                        >
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="w-full gap-1.5 transition-colors"
+                        <>
+                          <Link
+                            href={`/guru/absensi?kelas=${encodeURIComponent(kelas.namaKelas)}&mapel=Umum`}
+                            className="flex-1"
                           >
-                            Lihat Rekap Kelas <ArrowRight className="h-3.5 w-3.5" />
-                          </Button>
-                        </Link>
+                            <Button
+                              className="w-full gap-1.5 bg-blue-600 hover:bg-blue-500 text-white font-medium shadow-xs"
+                              size="sm"
+                            >
+                              <ClipboardCheck className="h-3.5 w-3.5" />
+                              Absen Pagi
+                            </Button>
+                          </Link>
+                          <Link
+                            href={`/guru/rekap?kelas=${encodeURIComponent(kelas.namaKelas)}`}
+                          >
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="gap-1 transition-colors"
+                            >
+                              Rekap <ArrowRight className="h-3.5 w-3.5" />
+                            </Button>
+                          </Link>
+                        </>
                       )}
                     </div>
                   </div>

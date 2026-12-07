@@ -5,7 +5,7 @@ import { attendance, students, academicYears, spkPublishStatus } from "@/db/sche
 import { and, eq, inArray } from "drizzle-orm";
 import { DEFAULT_PERIODE, getTodayWIB } from "@/lib/utils";
 import { getRequestAuth } from "@/lib/rbac-server";
-import { verifyTeacherSubjectAccess } from "@/lib/teacher-auth";
+import { verifyAttendanceAccess } from "@/lib/teacher-auth";
 import { logActivity } from "@/lib/audit-server";
 import { dispatchRealtimeAlfaNotifications } from "@/lib/whatsapp-server";
 
@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { userId, allRoles, access } = authCtx;
+  const { access } = authCtx;
   if (!access.canViewAttendance) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -33,24 +33,20 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const isPiketUmum =
-    allRoles.includes("GURU_PIKET") && (!rawMapel || rawMapel === "Umum");
-
-  if (!access.isAdmin && !access.isExecutiveReadOnly && !isPiketUmum) {
-    const authCheck = await verifyTeacherSubjectAccess(
-      userId,
-      kelas,
-      rawMapel || ""
+  const authCheck = await verifyAttendanceAccess(
+    authCtx,
+    kelas,
+    rawMapel,
+    "read"
+  );
+  if (!authCheck.ok) {
+    return NextResponse.json(
+      { error: authCheck.error },
+      { status: authCheck.status }
     );
-    if (!authCheck.ok) {
-      return NextResponse.json(
-        { error: authCheck.error },
-        { status: authCheck.status }
-      );
-    }
   }
 
-  const mapel = rawMapel || "Umum";
+  const mapel = authCheck.mapel;
 
   // Get active students in this class
   const siswaKelas = await db
@@ -108,7 +104,7 @@ export async function POST(request: NextRequest) {
   if (!authCtx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const { session, userId, primaryRole, allRoles, access, reqHeaders } = authCtx;
+  const { session, primaryRole, access, reqHeaders } = authCtx;
   if (!access.canRecordAttendance) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -145,11 +141,9 @@ export async function POST(request: NextRequest) {
 
     const uniqueClasses = Array.from(new Set(targetStudents.map((s) => s.kelas)));
 
-    // Strict Curriculum Subject & Ownership Check for non-admin teachers (allow GURU_PIKET on Umum)
-    const isPiketUmum =
-      allRoles.includes("GURU_PIKET") && (!rawMapel || rawMapel === "Umum");
-
-    if (!access.isAdmin && !isPiketUmum) {
+    // Strict Curriculum Subject, Wali Kelas (homeroom Umum), & Guru Piket (all-class Umum) check
+    let mapel = rawMapel || "Umum";
+    if (!access.isAdmin) {
       if (uniqueClasses.length !== 1) {
         return NextResponse.json(
           { error: "Semua siswa dalam satu sesi presensi harus berasal dari kelas yang sama." },
@@ -157,10 +151,11 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const authCheck = await verifyTeacherSubjectAccess(
-        userId,
+      const authCheck = await verifyAttendanceAccess(
+        authCtx,
         uniqueClasses[0],
-        rawMapel || ""
+        rawMapel,
+        "write"
       );
       if (!authCheck.ok) {
         return NextResponse.json(
@@ -168,9 +163,8 @@ export async function POST(request: NextRequest) {
           { status: authCheck.status }
         );
       }
+      mapel = authCheck.mapel;
     }
-
-    const mapel = rawMapel || "Umum";
 
     const [activeYear] = await db
       .select()
@@ -276,7 +270,7 @@ export async function DELETE(request: NextRequest) {
   if (!authCtx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const { userId, allRoles, access } = authCtx;
+  const { access } = authCtx;
   if (!access.canRecordAttendance) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -293,25 +287,20 @@ export async function DELETE(request: NextRequest) {
     );
   }
 
-  // Strict Role & Ownership Check for DELETE (allow GURU_PIKET on Umum)
-  const isPiketUmum =
-    allRoles.includes("GURU_PIKET") && (!rawMapel || rawMapel === "Umum");
-
-  if (!access.isAdmin && !isPiketUmum) {
-    const authCheck = await verifyTeacherSubjectAccess(
-      userId,
-      kelas,
-      rawMapel || ""
+  const authCheck = await verifyAttendanceAccess(
+    authCtx,
+    kelas,
+    rawMapel,
+    "write"
+  );
+  if (!authCheck.ok) {
+    return NextResponse.json(
+      { error: authCheck.error },
+      { status: authCheck.status }
     );
-    if (!authCheck.ok) {
-      return NextResponse.json(
-        { error: authCheck.error },
-        { status: authCheck.status }
-      );
-    }
   }
 
-  const mapel = rawMapel || "Umum";
+  const mapel = authCheck.mapel;
 
   try {
     const [activeYear] = await db

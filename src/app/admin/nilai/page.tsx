@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { mergeSubjectsByNameWithClasses } from "@/lib/attendance-access";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
 import { useModuleAccess } from "@/components/layout/module-access-context";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
@@ -128,14 +129,14 @@ export default function AdminNilaiPage() {
           setSelectedCriteria(manualCriteria[0].id);
 
         if (Array.isArray(subjectsData) && subjectsData.length > 0) {
-          // De-duplicate subjects by namaMapel
-          const uniqueMapel: MapelRow[] = Array.from(
-            new Map(
-              subjectsData.map((s: MapelRow) => [s.namaMapel, s])
-            ).values()
+          // Gabungkan kelasDiampu bila 1 mapel diajar oleh lebih dari 1 guru
+          const uniqueMapel = mergeSubjectsByNameWithClasses(
+            subjectsData as MapelRow[]
           );
           setSubjects(uniqueMapel);
-          setSelectedMapel(uniqueMapel[0].namaMapel);
+          if (uniqueMapel.length > 0) {
+            setSelectedMapel(uniqueMapel[0].namaMapel);
+          }
         }
       })
       .catch(() => toast.error("Gagal memuat preferensi penilaian"));

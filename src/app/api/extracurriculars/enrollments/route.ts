@@ -238,6 +238,7 @@ export async function POST(req: NextRequest) {
           namaLengkap: students.namaLengkap,
           nis: students.nis,
           kelas: students.kelas,
+          status: students.status,
         })
         .from(students)
         .where(eq(students.id, requestedStudentId))
@@ -247,6 +248,15 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           { error: "Data siswa tidak ditemukan." },
           { status: 404 }
+        );
+      }
+      if (found.status !== "aktif") {
+        return NextResponse.json(
+          {
+            error:
+              "Siswa berstatus nonaktif tidak dapat ditambahkan ke ekstrakurikuler.",
+          },
+          { status: 400 }
         );
       }
       targetStudent = found;
@@ -270,10 +280,15 @@ export async function POST(req: NextRequest) {
           status: extracurricularEnrollments.status,
         })
         .from(extracurricularEnrollments)
+        .innerJoin(
+          students,
+          eq(extracurricularEnrollments.studentId, students.id)
+        )
         .where(
           and(
             eq(extracurricularEnrollments.extracurricularId, ekskul.id),
-            eq(extracurricularEnrollments.periode, periode)
+            eq(extracurricularEnrollments.periode, periode),
+            eq(students.status, "aktif")
           )
         )
         .all(),
@@ -334,11 +349,16 @@ export async function POST(req: NextRequest) {
 
     let savedRow;
     if (existingSameEkskul) {
-      // Daftar ulang bila sebelumnya Ditolak atau Keluar
+      // Daftar ulang bila sebelumnya Ditolak atau Keluar — bersihkan sisa nilai lama
       const [updated] = await db
         .update(extracurricularEnrollments)
         .set({
           status: nextStatus,
+          nilaiPredikat: null,
+          nilaiAngka: null,
+          keterangan: null,
+          dinilaiOleh: null,
+          dinilaiAt: null,
           disetujuiOleh: isStaffManager ? actorName : null,
           disetujuiAt: isStaffManager ? now : null,
           updatedAt: now,

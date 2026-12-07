@@ -34,6 +34,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import {
+  canUseHomeroomAttendance,
+  HOMEROOM_ATTENDANCE_LABEL,
+  HOMEROOM_ATTENDANCE_MAPEL,
+} from "@/lib/attendance-access";
 
 interface StudentRekap {
   id: string;
@@ -160,6 +165,8 @@ export default function GuruRekapPage() {
     "Semua Mata Pelajaran"
   );
   const [subjects, setSubjects] = useState<SubjectData[]>([]);
+  const [waliClasses, setWaliClasses] = useState<string[]>([]);
+  const [isGuruPiket, setIsGuruPiket] = useState(false);
   const [rekapData, setRekapData] = useState<StudentRekap[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadedQueryKey, setLoadedQueryKey] = useState<string>("");
@@ -194,6 +201,13 @@ export default function GuruRekapPage() {
         const assignedClasses: string[] = Array.isArray(subjectsRes?.classes)
           ? subjectsRes.classes
           : [];
+        const wClasses: string[] = Array.isArray(subjectsRes?.waliClasses)
+          ? subjectsRes.waliClasses
+          : [];
+        const piketFlag = Boolean(subjectsRes?.isGuruPiket);
+        setWaliClasses(wClasses);
+        setIsGuruPiket(piketFlag);
+
         const subjectsData: SubjectData[] = Array.isArray(subjectsRes?.subjects)
           ? subjectsRes.subjects.filter(
               (s: SubjectData) => s.namaMapel && s.namaMapel !== "Umum"
@@ -214,6 +228,19 @@ export default function GuruRekapPage() {
               ? queryKelas
               : filteredClasses[0].namaKelas;
           setSelectedClass(matched);
+          // Untuk Guru Piket murni tanpa mapel di kelas terpilih, default ke Absen Pagi (Wali Kelas)
+          const hasAnyTaughtSubject = subjectsData.some((s) =>
+            s.kelas?.includes(matched)
+          );
+          if (
+            piketFlag &&
+            !hasAnyTaughtSubject &&
+            !wClasses.some(
+              (w) => w.trim().toLowerCase() === matched.trim().toLowerCase()
+            )
+          ) {
+            setSelectedMapel(HOMEROOM_ATTENDANCE_MAPEL);
+          }
         }
       })
       .catch((err: unknown) => {
@@ -319,7 +346,7 @@ export default function GuruRekapPage() {
     return (
       <ModulePageShell
         title="Rekapitulasi Kelas Diampu"
-        eyebrow="Analitik Kelas | Portal Guru"
+        eyebrow="Analitik Kelas Portal Guru"
         description="Ringkasan kehadiran dan capaian nilai siswa pada kelas binaan Anda."
         icon={BarChart3}
         theme="navy"
@@ -338,10 +365,29 @@ export default function GuruRekapPage() {
     );
   }
 
+  const canViewHomeroomAttendance = canUseHomeroomAttendance({
+    kelas: selectedClass,
+    waliClasses,
+    isGuruPiket,
+  });
+
   const handleClassTabChange = (val: string) => {
     setSelectedClass(val);
+    const allowUmumForNewClass = canUseHomeroomAttendance({
+      kelas: val,
+      waliClasses,
+      isGuruPiket,
+    });
+    if (
+      selectedMapel === HOMEROOM_ATTENDANCE_MAPEL &&
+      !allowUmumForNewClass
+    ) {
+      setSelectedMapel("Semua Mata Pelajaran");
+      return;
+    }
     if (
       selectedMapel !== "Semua Mata Pelajaran" &&
+      selectedMapel !== HOMEROOM_ATTENDANCE_MAPEL &&
       !subjects.some(
         (m) => m.namaMapel === selectedMapel && m.kelas?.includes(val)
       )
@@ -408,7 +454,13 @@ export default function GuruRekapPage() {
             landscape: true,
             metadata: [
               { label: "Kelas", value: selectedClass },
-              { label: "Mata Pelajaran", value: selectedMapel },
+              {
+                label: "Mata Pelajaran",
+                value:
+                  selectedMapel === HOMEROOM_ATTENDANCE_MAPEL
+                    ? HOMEROOM_ATTENDANCE_LABEL
+                    : selectedMapel,
+              },
               { label: "Total Siswa", value: `${rekapData.length} Siswa` },
               { label: "Rata-rata Kehadiran", value: `${avgPersen}%` },
             ],
@@ -543,13 +595,24 @@ export default function GuruRekapPage() {
                           setSelectedMapel(val || "Semua Mata Pelajaran")
                         }
                       >
-                        <SelectTrigger className="w-full sm:w-[200px] h-8 text-xs transition-colors">
-                          <SelectValue placeholder="Pilih Mata Pelajaran" />
+                        <SelectTrigger className="w-full sm:w-[220px] h-8 text-xs transition-colors">
+                          <SelectValue placeholder="Pilih Mata Pelajaran">
+                            {(val) =>
+                              val === HOMEROOM_ATTENDANCE_MAPEL
+                                ? HOMEROOM_ATTENDANCE_LABEL
+                                : val || "Pilih Mata Pelajaran"
+                            }
+                          </SelectValue>
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="Semua Mata Pelajaran">
                             Semua Mata Pelajaran
                           </SelectItem>
+                          {canViewHomeroomAttendance && (
+                            <SelectItem value={HOMEROOM_ATTENDANCE_MAPEL}>
+                              {HOMEROOM_ATTENDANCE_LABEL}
+                            </SelectItem>
+                          )}
                           {subjects
                             .filter((m) => m.kelas?.includes(selectedClass))
                             .map((m) => (

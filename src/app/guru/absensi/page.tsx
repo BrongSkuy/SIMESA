@@ -22,6 +22,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { getTodayWIB } from "@/lib/utils";
+import {
+  buildTeacherAttendanceMapelOptions,
+  formatAttendanceMapelLabel,
+} from "@/lib/attendance-access";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
 import { AttendanceHistoryMatrix } from "@/components/absensi/attendance-history-matrix";
 import {
@@ -119,6 +123,7 @@ export default function GuruAbsensiPage() {
   const [classes, setClasses] = useState<KelasRow[]>([]);
   const [subjects, setSubjects] = useState<MapelRow[]>([]);
   const [waliClasses, setWaliClasses] = useState<string[]>([]);
+  const [isGuruPiket, setIsGuruPiket] = useState(false);
   const [loadingInitial, setLoadingInitial] = useState(true);
 
   const [selectedKelas, setSelectedKelas] = useState("");
@@ -141,16 +146,15 @@ export default function GuruAbsensiPage() {
     : false;
 
   const mapelOptions = useMemo(() => {
-    return subjects
-      .filter(
-        (s) => s.namaMapel !== "Umum" && s.kelas?.includes(selectedKelas)
-      )
-      .map((s) => ({
-        value: s.namaMapel,
-        label: s.namaMapel,
-        sublabel: "Mata Pelajaran Diampu",
-      }));
-  }, [selectedKelas, subjects]);
+    return buildTeacherAttendanceMapelOptions({
+      selectedKelas,
+      subjects,
+      waliClasses,
+      isGuruPiket,
+    });
+  }, [selectedKelas, subjects, waliClasses, isGuruPiket]);
+
+  const selectedMapelLabel = formatAttendanceMapelLabel(selectedMapel);
 
   const [historyData, setHistoryData] = useState<{
     dates: string[];
@@ -165,10 +169,12 @@ export default function GuruAbsensiPage() {
 
   // Fetch classes and curriculum subjects on mount
   useEffect(() => {
-    const queryKelas =
+    const searchParams =
       typeof window !== "undefined"
-        ? new URLSearchParams(window.location.search).get("kelas")
+        ? new URLSearchParams(window.location.search)
         : null;
+    const queryKelas = searchParams?.get("kelas") || null;
+    const queryMapel = searchParams?.get("mapel") || null;
 
     Promise.all([
       fetch("/api/classes").then((r) => {
@@ -184,7 +190,9 @@ export default function GuruAbsensiPage() {
         const wClasses: string[] = Array.isArray(subjectsRes?.waliClasses)
           ? subjectsRes.waliClasses
           : [];
+        const piketFlag = Boolean(subjectsRes?.isGuruPiket);
         setWaliClasses(wClasses);
+        setIsGuruPiket(piketFlag);
 
         const subjectsData: MapelRow[] = Array.isArray(subjectsRes?.subjects)
           ? subjectsRes.subjects.filter(
@@ -193,22 +201,27 @@ export default function GuruAbsensiPage() {
           : [];
         setSubjects(subjectsData);
 
-        const teachingClassSet = new Set<string>(
-          Array.isArray(subjectsRes?.teachingClasses)
-            ? subjectsRes.teachingClasses
-            : []
+        const attendanceClassSet = new Set<string>(
+          Array.isArray(subjectsRes?.attendanceClasses)
+            ? subjectsRes.attendanceClasses
+            : Array.isArray(subjectsRes?.classes)
+              ? subjectsRes.classes
+              : []
         );
-        if (teachingClassSet.size === 0) {
+        wClasses.forEach((k) => {
+          if (k) attendanceClassSet.add(k);
+        });
+        if (attendanceClassSet.size === 0) {
           subjectsData.forEach((s) => {
             s.kelas?.forEach((k) => {
-              if (k) teachingClassSet.add(k);
+              if (k) attendanceClassSet.add(k);
             });
           });
         }
 
         const filteredClasses = (
           Array.isArray(classesData) ? classesData : []
-        ).filter((c: KelasRow) => teachingClassSet.has(c.namaKelas));
+        ).filter((c: KelasRow) => attendanceClassSet.has(c.namaKelas));
         setClasses(filteredClasses);
 
         const matchedQueryClass =
@@ -222,10 +235,17 @@ export default function GuruAbsensiPage() {
 
         if (firstClass) {
           setSelectedKelas(firstClass);
-          const firstMapel =
-            subjectsData.find((s) => s.kelas?.includes(firstClass))
-              ?.namaMapel || "";
-          setSelectedMapel(firstMapel);
+          const initialOptions = buildTeacherAttendanceMapelOptions({
+            selectedKelas: firstClass,
+            subjects: subjectsData,
+            waliClasses: wClasses,
+            isGuruPiket: piketFlag,
+          });
+          const matchedQueryMapel =
+            queryMapel && initialOptions.some((o) => o.value === queryMapel)
+              ? queryMapel
+              : null;
+          setSelectedMapel(matchedQueryMapel || initialOptions[0]?.value || "");
         }
       })
       .catch((err: unknown) => {
@@ -241,11 +261,14 @@ export default function GuruAbsensiPage() {
   const handleKelasChange = (newKelas: string | null) => {
     if (!newKelas) return;
     setSelectedKelas(newKelas);
-    const validForClass = subjects.filter(
-      (s) => s.namaMapel !== "Umum" && s.kelas?.includes(newKelas)
-    );
-    if (!validForClass.some((s) => s.namaMapel === selectedMapel)) {
-      setSelectedMapel(validForClass[0]?.namaMapel || "");
+    const nextOptions = buildTeacherAttendanceMapelOptions({
+      selectedKelas: newKelas,
+      subjects,
+      waliClasses,
+      isGuruPiket,
+    });
+    if (!nextOptions.some((o) => o.value === selectedMapel)) {
+      setSelectedMapel(nextOptions[0]?.value || "");
     }
   };
 
@@ -431,7 +454,7 @@ export default function GuruAbsensiPage() {
             theme: "navy",
             metadata: [
               { label: "Kelas", value: selectedKelas },
-              { label: "Mata Pelajaran", value: selectedMapel },
+              { label: "Mata Pelajaran", value: selectedMapelLabel },
               { label: "Tanggal", value: tanggal },
               { label: "Total Siswa", value: `${siswaList.length} Siswa` },
             ],
@@ -526,7 +549,7 @@ export default function GuruAbsensiPage() {
             theme: "navy",
             metadata: [
               { label: "Kelas", value: selectedKelas },
-              { label: "Mata Pelajaran", value: selectedMapel },
+              { label: "Mata Pelajaran", value: selectedMapelLabel },
               { label: "Tanggal", value: tanggal },
               {
                 label: "Ringkasan",
@@ -713,7 +736,7 @@ export default function GuruAbsensiPage() {
           landscape: true,
           metadata: [
             { label: "Kelas", value: selectedKelas },
-            { label: "Mata Pelajaran", value: selectedMapel },
+            { label: "Mata Pelajaran", value: selectedMapelLabel },
             { label: "Jumlah Pertemuan", value: `${historyData.dates.length} Sesi` },
           ],
           columns: [
@@ -797,8 +820,8 @@ export default function GuruAbsensiPage() {
   return (
     <ModulePageShell
       title="Presensi & Absensi Siswa"
-      eyebrow="Operasional | Portal Guru"
-      description="Input kehadiran siswa spesifik pada mata pelajaran dan kelas yang Anda ampu."
+      eyebrow="Operasional Portal Guru"
+      description="Input kehadiran siswa untuk mata pelajaran diampu serta Absen Pagi bagi Wali Kelas dan Guru Piket."
       icon={ClipboardCheck}
       theme="navy"
       stats={
@@ -981,7 +1004,7 @@ export default function GuruAbsensiPage() {
             onChangeSession={handleChangeSession}
             chips={[
               { label: "Kelas", value: selectedKelas },
-              { label: "Mapel", value: selectedMapel },
+              { label: "Mapel", value: selectedMapelLabel },
               { label: "Tanggal", value: formatTanggalID(tanggal) },
             ]}
           >
@@ -1096,8 +1119,8 @@ export default function GuruAbsensiPage() {
                         </AlertDialogTitle>
                         <AlertDialogDescription>
                           Anda yakin ingin menghapus data absensi{" "}
-                          <b>{selectedKelas}</b> untuk mapel{" "}
-                          <b>{selectedMapel}</b> pada tanggal <b>{tanggal}</b>?
+                          <b>{selectedKelas}</b> untuk{" "}
+                          <b>{selectedMapelLabel}</b> pada tanggal <b>{tanggal}</b>?
                           Tindakan ini tidak dapat dibatalkan.
                         </AlertDialogDescription>
                       </AlertDialogHeader>
@@ -1296,7 +1319,7 @@ export default function GuruAbsensiPage() {
 
               {/* History Table */}
               <AttendanceHistoryMatrix
-                selectedMapel={selectedMapel}
+                selectedMapel={selectedMapelLabel}
                 loadingHistory={loadingHistory}
                 historyData={historyData}
                 windowSize={WINDOW_SIZE}

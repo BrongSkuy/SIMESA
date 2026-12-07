@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { attendance, students, academicYears } from "@/db/schema";
 import { eq, and, inArray } from "drizzle-orm";
 import { DEFAULT_PERIODE } from "@/lib/utils";
-import { verifyTeacherSubjectAccess } from "@/lib/teacher-auth";
+import { verifyAttendanceAccess } from "@/lib/teacher-auth";
 import { getRequestAuth } from "@/lib/rbac-server";
 
 // GET /api/attendance/history?kelas=..&mapel=..
@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { userId, allRoles, access } = authCtx;
+  const { access } = authCtx;
   if (!access.canViewAttendance) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -29,24 +29,20 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const isPiketUmum =
-    allRoles.includes("GURU_PIKET") && (!rawMapel || rawMapel === "Umum");
-
-  if (!access.isAdmin && !access.isExecutiveReadOnly && !isPiketUmum) {
-    const authCheck = await verifyTeacherSubjectAccess(
-      userId,
-      kelas,
-      rawMapel || ""
+  const authCheck = await verifyAttendanceAccess(
+    authCtx,
+    kelas,
+    rawMapel,
+    "read"
+  );
+  if (!authCheck.ok) {
+    return NextResponse.json(
+      { error: authCheck.error },
+      { status: authCheck.status }
     );
-    if (!authCheck.ok) {
-      return NextResponse.json(
-        { error: authCheck.error },
-        { status: authCheck.status }
-      );
-    }
   }
 
-  const mapel = rawMapel || "Umum";
+  const mapel = authCheck.mapel;
 
   try {
     const [activeYear] = await db

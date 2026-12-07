@@ -2,42 +2,56 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { classes, teachers, subjects as mapelSubjects } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import { getPortalForRole } from "@/lib/rbac";
+import { getHomeroomClassesForUser, getRequestAuth } from "@/lib/rbac-server";
 
 export async function GET() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const appRole = (session?.user as Record<string, unknown>)?.appRole as string | undefined;
-  const portal = getPortalForRole(appRole || "");
-
-  if (!session || (portal !== "/guru" && portal !== "/admin")) {
+  const authCtx = await getRequestAuth();
+  if (!authCtx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // Get teacher profile
-  const [teacherProfile] = await db
-    .select()
-    .from(teachers)
-    .where(eq(teachers.userId, session.user.id));
-
-  if (!teacherProfile) {
-    return NextResponse.json({ error: "Teacher profile not found" }, { status: 404 });
+  const portal = getPortalForRole(authCtx.primaryRole);
+  if (portal !== "/guru" && portal !== "/admin") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // Check if teacher is waliKelas for any class
-  const waliKelasCheck = await db
-    .select()
-    .from(classes)
-    .where(eq(classes.waliKelas, teacherProfile.namaLengkap));
+  const isGuruPiket = authCtx.allRoles.includes("GURU_PIKET");
+  const isFullClassScope =
+    authCtx.access.isAdmin ||
+    authCtx.access.isExecutiveReadOnly ||
+    isGuruPiket;
 
-  const waliClasses = waliKelasCheck.map((c) => c.namaKelas);
+  const [[teacherProfile], waliClasses, allClassesRows] = await Promise.all([
+    db
+      .select()
+      .from(teachers)
+      .where(eq(teachers.userId, authCtx.userId))
+      .limit(1),
+    getHomeroomClassesForUser(authCtx.userId),
+    isFullClassScope
+      ? db.select({ namaKelas: classes.namaKelas }).from(classes).all()
+      : Promise.resolve<Array<{ namaKelas: string }>>([]),
+  ]);
+
+  if (!teacherProfile && waliClasses.length === 0 && !isFullClassScope) {
+    return NextResponse.json(
+      { error: "Teacher profile not found" },
+      { status: 404 }
+    );
+  }
 
   // Get explicitly assigned curriculum subjects and classes (deduplicated by namaMapel)
-  const mySubjects = await db
-    .select({ namaMapel: mapelSubjects.namaMapel, kelas: mapelSubjects.kelasDiampu })
-    .from(mapelSubjects)
-    .where(eq(mapelSubjects.teacherId, teacherProfile.id));
+  const mySubjects = teacherProfile
+    ? await db
+        .select({
+          namaMapel: mapelSubjects.namaMapel,
+          kelas: mapelSubjects.kelasDiampu,
+        })
+        .from(mapelSubjects)
+        .where(eq(mapelSubjects.teacherId, teacherProfile.id))
+        .all()
+    : [];
 
   const subjectClassMap = new Map<string, Set<string>>();
   const assignedClasses = new Set<string>();
@@ -63,8 +77,16 @@ export async function GET() {
   }
 
   const teachingClasses = Array.from(assignedClasses);
-  // Combine waliClasses and teachingClasses uniquely (used by Rekap)
-  const teacherClassNames = Array.from(new Set([...waliClasses, ...teachingClasses]));
+  const allSchoolClassNames = allClassesRows.map((c) => c.namaKelas);
+
+  // Kelas yang boleh diakses di Absensi & Rekap:
+  // - Guru Piket / Admin / Kepsek: seluruh kelas sekolah (untuk Absen Pagi "Umum" + mapel yg diampu)
+  // - Wali Kelas / Guru: gabungan kelas perwalian + kelas mengajar
+  const attendanceClasses = isFullClassScope
+    ? Array.from(
+        new Set([...allSchoolClassNames, ...waliClasses, ...teachingClasses])
+      )
+    : Array.from(new Set([...waliClasses, ...teachingClasses]));
 
   const subjects = Array.from(subjectClassMap.entries()).map(
     ([namaMapel, kelasSet]) => ({
@@ -76,7 +98,10 @@ export async function GET() {
   return NextResponse.json({
     waliClasses,
     isWaliKelas: waliClasses.length > 0,
-    classes: teacherClassNames,
+    isGuruPiket,
+    canTakeHomeroomAttendanceAllClasses: isFullClassScope,
+    classes: attendanceClasses,
+    attendanceClasses,
     teachingClasses,
     subjects,
   });

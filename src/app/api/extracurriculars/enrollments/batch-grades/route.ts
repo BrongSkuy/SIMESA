@@ -4,6 +4,7 @@ import {
   curriculumTargets,
   extracurriculars,
   extracurricularEnrollments,
+  studentReportNotes,
 } from "@/db/schema";
 import { and, eq, inArray } from "drizzle-orm";
 import { getRequestAuth } from "@/lib/rbac-server";
@@ -65,7 +66,10 @@ export async function POST(req: NextRequest) {
 
     const [validRows, predRowList] = await Promise.all([
       db
-        .select({ id: extracurricularEnrollments.id })
+        .select({
+          id: extracurricularEnrollments.id,
+          studentId: extracurricularEnrollments.studentId,
+        })
         .from(extracurricularEnrollments)
         .where(
           and(
@@ -82,6 +86,33 @@ export async function POST(req: NextRequest) {
         .where(eq(curriculumTargets.mapel, PREDICATE_CONFIG_KEY))
         .limit(1),
     ]);
+
+    // Penguncian untuk Pembina bila ada siswa yang E-Rapornya sudah Diterbitkan
+    if (!authCtx.access.isAdmin && validRows.length > 0) {
+      const targetStudentIds = Array.from(
+        new Set(validRows.map((r) => r.studentId))
+      );
+      const publishedNotes = await db
+        .select({ studentId: studentReportNotes.studentId })
+        .from(studentReportNotes)
+        .where(
+          and(
+            inArray(studentReportNotes.studentId, targetStudentIds),
+            eq(studentReportNotes.periode, periode),
+            eq(studentReportNotes.statusRapor, "Diterbitkan")
+          )
+        )
+        .all();
+
+      if (publishedNotes.length > 0) {
+        return NextResponse.json(
+          {
+            error: `Terdapat ${publishedNotes.length} siswa yang E-Rapornya sudah berstatus Diterbitkan. Perubahan nilai ekstrakurikuler pada rapor terbit hanya dapat dilakukan oleh Administrator.`,
+          },
+          { status: 403 }
+        );
+      }
+    }
 
     const validIdSet = new Set(validRows.map((r) => r.id));
     const thresholds = parsePredicateThresholds(predRowList[0]?.capaianKompetensi);

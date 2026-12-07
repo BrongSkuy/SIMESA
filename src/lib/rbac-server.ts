@@ -1,11 +1,12 @@
 import { db } from "@/db";
 import { user, userRoles } from "@/db/auth-schema";
-import { classes, teachers } from "@/db/schema";
+import { classes, extracurriculars, teachers } from "@/db/schema";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import {
   computeModuleAccess,
+  isTeacherCategoryRole,
   parseRoleMetadata,
   type AppRole,
   type ModuleAccessFlags,
@@ -18,7 +19,35 @@ export interface AdditionalRoleDetail {
 }
 
 /**
- * Mengambil daftar peran lengkap milik seorang user dari database (Server-only)
+ * Mengambil nama-nama ekstrakurikuler aktif yang menunjuk user ini sebagai `pembinaUserId`.
+ * Aman dipanggil bahkan jika tabel belum diinisialisasi.
+ */
+export async function getAssignedEkskulNamesByPembina(
+  userId: string
+): Promise<string[]> {
+  try {
+    const rows = await db
+      .select({ nama: extracurriculars.nama })
+      .from(extracurriculars)
+      .where(
+        and(
+          eq(extracurriculars.pembinaUserId, userId),
+          eq(extracurriculars.isActive, true)
+        )
+      )
+      .all();
+    return rows
+      .map((r) => r.nama.trim())
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Mengambil daftar peran lengkap milik seorang user dari database (Server-only).
+ * Otomatis mengenali penugasan `extracurriculars.pembinaUserId` sebagai peran efektif `PEMBINA_EKSKUL`
+ * agar guru yang ditunjuk sebagai pembina di `/admin/ekskul` langsung memiliki akses `/guru/ekskul`.
  */
 export async function getUserFullRoles(userId: string): Promise<{
   primaryRole: AppRole;
@@ -26,18 +55,19 @@ export async function getUserFullRoles(userId: string): Promise<{
   additionalRoleDetails: AdditionalRoleDetail[];
   allRoles: AppRole[];
 }> {
-  const [userRecord] = await db
-    .select({ appRole: user.appRole })
-    .from(user)
-    .where(eq(user.id, userId))
-    .limit(1);
+  const [[userRecord], additionalRows] = await Promise.all([
+    db
+      .select({ appRole: user.appRole })
+      .from(user)
+      .where(eq(user.id, userId))
+      .limit(1),
+    db
+      .select({ role: userRoles.role, metadata: userRoles.metadata })
+      .from(userRoles)
+      .where(eq(userRoles.userId, userId)),
+  ]);
 
   const primaryRole = (userRecord?.appRole?.toUpperCase() as AppRole) || "SISWA";
-
-  const additionalRows = await db
-    .select({ role: userRoles.role, metadata: userRoles.metadata })
-    .from(userRoles)
-    .where(eq(userRoles.userId, userId));
 
   const additionalRoleDetails: AdditionalRoleDetail[] = additionalRows.map(
     (row) => {
@@ -53,6 +83,35 @@ export async function getUserFullRoles(userId: string): Promise<{
   const additionalRoles = additionalRoleDetails.map((r) => r.role);
 
   const allRolesSet = new Set<AppRole>([primaryRole, ...additionalRoles]);
+
+  // Sinkronisasi otomatis penugasan pembina ekskul dari tabel extracurriculars (khusus kategori guru)
+  if (isTeacherCategoryRole(primaryRole)) {
+    const managedEkskuls = await getAssignedEkskulNamesByPembina(userId);
+    if (managedEkskuls.length > 0) {
+      allRolesSet.add("PEMBINA_EKSKUL");
+      const existingPembinaIdx = additionalRoleDetails.findIndex(
+        (d) => d.role === "PEMBINA_EKSKUL"
+      );
+      if (existingPembinaIdx >= 0) {
+        const fromMeta = (additionalRoleDetails[existingPembinaIdx].ekskul || "")
+          .split(",")
+          .map((e) => e.trim())
+          .filter(Boolean);
+        const merged = Array.from(new Set([...managedEkskuls, ...fromMeta]));
+        additionalRoleDetails[existingPembinaIdx] = {
+          ...additionalRoleDetails[existingPembinaIdx],
+          ekskul: merged.join(", "),
+        };
+      } else if (primaryRole !== "PEMBINA_EKSKUL") {
+        additionalRoles.push("PEMBINA_EKSKUL");
+        additionalRoleDetails.push({
+          role: "PEMBINA_EKSKUL",
+          ekskul: managedEkskuls.join(", "),
+        });
+      }
+    }
+  }
+
   const allRoles = Array.from(allRolesSet);
 
   return { primaryRole, additionalRoles, additionalRoleDetails, allRoles };

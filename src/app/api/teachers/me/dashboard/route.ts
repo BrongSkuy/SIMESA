@@ -4,7 +4,7 @@ import { teachers, classes, attendance, students, subjects, academicYears } from
 import { eq, inArray, and, isNotNull, ne } from "drizzle-orm";
 import { DEFAULT_PERIODE, getTodayWIB } from "@/lib/utils";
 import { isTeacherCategoryRole } from "@/lib/rbac";
-import { getRequestAuth } from "@/lib/rbac-server";
+import { getHomeroomClassesForUser, getRequestAuth } from "@/lib/rbac-server";
 
 // GET /api/teachers/me/dashboard — get dashboard stats & classes for logged in teacher
 export async function GET() {
@@ -43,15 +43,24 @@ export async function GET() {
       tingkat: string;
       waliKelas: string | null;
       subjects: string[];
+      isWaliKelas?: boolean;
     }[] = [];
 
-    if (teacher) {
+    const homeroomClassNames = await getHomeroomClassesForUser(session.user.id);
+    const homeroomSet = new Set(
+      homeroomClassNames.map((k) => k.trim().toLowerCase())
+    );
+    const isGuruPiket = allRoles.includes("GURU_PIKET");
+
+    if (teacher || homeroomClassNames.length > 0 || isGuruPiket) {
       // Get subjects & classes explicitly assigned to teacher (curriculum only, exclude "Umum")
-      const mySubjects = await db
-        .select({ mapel: subjects.namaMapel, kelas: subjects.kelasDiampu })
-        .from(subjects)
-        .where(eq(subjects.teacherId, teacher.id))
-        .all();
+      const mySubjects = teacher
+        ? await db
+            .select({ mapel: subjects.namaMapel, kelas: subjects.kelasDiampu })
+            .from(subjects)
+            .where(eq(subjects.teacherId, teacher.id))
+            .all()
+        : [];
 
       const curriculumSubjects = mySubjects.filter(
         (s) => Boolean(s.mapel) && s.mapel !== "Umum"
@@ -67,17 +76,10 @@ export async function GET() {
       }
       const assignedKelasNames = Array.from(assignedKelasNamesSet);
 
-      // Get classes where teacher is Wali Kelas
-      const myWaliClasses = await db
-        .select()
-        .from(classes)
-        .where(eq(classes.waliKelas, teacher.namaLengkap))
-        .all();
-
-      const waliKelasNames = myWaliClasses.map((c) => c.namaKelas);
-
-      // Combine teaching classes + homeroom classes
-      const allClassNames = [...new Set([...assignedKelasNames, ...waliKelasNames])];
+      // Combine teaching classes + homeroom classes (from both classes.waliKelas & user_roles)
+      const allClassNames = [
+        ...new Set([...assignedKelasNames, ...homeroomClassNames]),
+      ];
 
       if (allClassNames.length > 0) {
         const fullClasses = await db
@@ -102,17 +104,30 @@ export async function GET() {
               }
             }
 
+            const isWaliOfThisClass = homeroomSet.has(
+              c.namaKelas.trim().toLowerCase()
+            );
+
             return {
               id: c.id,
               namaKelas: c.namaKelas,
               tingkat: c.tingkat,
               waliKelas: c.waliKelas,
               subjects: [...new Set(classSubjects)],
+              isWaliKelas: isWaliOfThisClass,
             };
           })
-          .filter(
-            (c) => c.subjects.length > 0 || c.waliKelas === teacher.namaLengkap
-          );
+          .filter((c) => c.subjects.length > 0 || c.isWaliKelas);
+      } else if (isGuruPiket) {
+        const allFullClasses = await db.select().from(classes).all();
+        assignedClasses = allFullClasses.map((c) => ({
+          id: c.id,
+          namaKelas: c.namaKelas,
+          tingkat: c.tingkat,
+          waliKelas: c.waliKelas,
+          subjects: [],
+          isWaliKelas: homeroomSet.has(c.namaKelas.trim().toLowerCase()),
+        }));
       }
     } else if (isExecutiveOrAdmin) {
       const allFullClasses = await db.select().from(classes).all();
@@ -151,8 +166,7 @@ export async function GET() {
             inArray(students.kelas, classNames),
             eq(attendance.tanggal, today),
             eq(attendance.periode, periode),
-            isNotNull(attendance.mapel),
-            ne(attendance.mapel, "Umum")
+            isNotNull(attendance.mapel)
           )
         )
         .all();
@@ -169,7 +183,7 @@ export async function GET() {
           )
         );
       } else {
-        // Pure homeroom class (no subject taught by this teacher in this class)
+        // Pure homeroom or piket class: check Absen Pagi ("Umum") or any attendance today
         hasAttendance = allAttendanceToday.some((a) => a.kelas === c.namaKelas);
       }
 
