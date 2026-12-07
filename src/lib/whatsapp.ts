@@ -476,3 +476,148 @@ export function getSessionStatusBadgeClass(
       return "bg-slate-100 text-slate-700 border-slate-200";
   }
 }
+
+export type WhatsappProgressPhase =
+  | "NO_TARGET"
+  | "WAITING_SCHEDULE"
+  | "SENDING"
+  | "COMPLETED"
+  | "COMPLETED_WITH_ERRORS"
+  | "SIMULATION_DONE";
+
+export interface WhatsappProgressComputationInput {
+  providerMode: WhatsappProviderMode;
+  autoScheduleEnabled: boolean;
+  scheduledTime: string;
+  nowTimeHHMM: string;
+  isScheduledDayActive: boolean;
+  eligibleTargetCount: number;
+  terkirimCount: number;
+  simulasiCount: number;
+  antreanCount: number;
+  gagalCount: number;
+  messageDelayMs: number;
+}
+
+export interface WhatsappProgressComputationResult {
+  phase: WhatsappProgressPhase;
+  percentage: number;
+  totalTarget: number;
+  completedCount: number;
+  remainingCount: number;
+  etaSeconds: number;
+  minutesUntilSchedule: number | null;
+}
+
+/**
+ * Menghitung persentase progres pengiriman WhatsApp hari ini (0% hingga 100%),
+ * fase status, dan estimasi sisa waktu secara deterministik.
+ */
+export function computeWhatsappProgressSnapshot(
+  input: WhatsappProgressComputationInput
+): WhatsappProgressComputationResult {
+  const isLive = input.providerMode === "BAILEYS_SELFHOSTED";
+  const delaySec = Math.max(2, Math.round((input.messageDelayMs || 3000) / 1000));
+
+  const nowMins = parseTimeToMinutes(input.nowTimeHHMM);
+  const schedMins = parseTimeToMinutes(input.scheduledTime);
+  const minutesUntilSchedule =
+    input.autoScheduleEnabled &&
+    input.isScheduledDayActive &&
+    nowMins !== null &&
+    schedMins !== null &&
+    schedMins > nowMins
+      ? schedMins - nowMins
+      : null;
+
+  // Hitung target dan jumlah selesai berdasarkan mode aktif
+  const activeLoggedTotal = isLive
+    ? input.terkirimCount + input.antreanCount + input.gagalCount
+    : input.terkirimCount + input.simulasiCount + input.antreanCount + input.gagalCount;
+
+  const totalTarget = Math.max(input.eligibleTargetCount, activeLoggedTotal);
+  const completedCount = isLive
+    ? input.terkirimCount
+    : input.terkirimCount + input.simulasiCount;
+
+  // 1. Sedang dalam proses pengiriman antrean
+  if (input.antreanCount > 0) {
+    const denom = Math.max(1, totalTarget);
+    const pct = Math.min(99, Math.round((completedCount / denom) * 100));
+    return {
+      phase: "SENDING",
+      percentage: pct,
+      totalTarget: denom,
+      completedCount,
+      remainingCount: input.antreanCount,
+      etaSeconds: input.antreanCount * delaySec,
+      minutesUntilSchedule,
+    };
+  }
+
+  // 2. Tidak ada target dan tidak ada log hari ini
+  if (totalTarget === 0) {
+    return {
+      phase: "NO_TARGET",
+      percentage: 0,
+      totalTarget: 0,
+      completedCount: 0,
+      remainingCount: 0,
+      etaSeconds: 0,
+      minutesUntilSchedule,
+    };
+  }
+
+  // 3. Ada siswa yang sudah selesai diproses hari ini
+  if (completedCount > 0 || input.gagalCount > 0) {
+    const processed = completedCount + input.gagalCount;
+    const pct = Math.min(100, Math.round((processed / totalTarget) * 100));
+
+    if (input.gagalCount > 0) {
+      return {
+        phase: "COMPLETED_WITH_ERRORS",
+        percentage: pct,
+        totalTarget,
+        completedCount,
+        remainingCount: Math.max(0, totalTarget - processed),
+        etaSeconds: 0,
+        minutesUntilSchedule,
+      };
+    }
+
+    if (!isLive && input.terkirimCount === 0 && input.simulasiCount > 0) {
+      return {
+        phase: "SIMULATION_DONE",
+        percentage: pct,
+        totalTarget,
+        completedCount,
+        remainingCount: Math.max(0, totalTarget - completedCount),
+        etaSeconds: 0,
+        minutesUntilSchedule,
+      };
+    }
+
+    if (completedCount >= totalTarget) {
+      return {
+        phase: "COMPLETED",
+        percentage: 100,
+        totalTarget,
+        completedCount,
+        remainingCount: 0,
+        etaSeconds: 0,
+        minutesUntilSchedule,
+      };
+    }
+  }
+
+  // 4. Ada target siap kirim, menunggu jadwal otomatis tiba
+  return {
+    phase: "WAITING_SCHEDULE",
+    percentage: Math.min(99, Math.round((completedCount / totalTarget) * 100)),
+    totalTarget,
+    completedCount,
+    remainingCount: Math.max(0, totalTarget - completedCount),
+    etaSeconds: Math.max(0, totalTarget - completedCount) * delaySec,
+    minutesUntilSchedule,
+  };
+}

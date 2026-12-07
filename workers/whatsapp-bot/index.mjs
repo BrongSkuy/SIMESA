@@ -628,7 +628,8 @@ async function runScheduledDailyCheck() {
     const diffMinutes = nowWib.minutes - targetMinutes;
     if (diffMinutes < 0 || diffMinutes > 30) return;
 
-    const runKey = `${nowWib.tanggal}|${scheduledTime}`;
+    const isSimulation = String(settings.provider_mode || "") === "SIMULATION";
+    const runKey = `${nowWib.tanggal}|${scheduledTime}|${settings.provider_mode || "SIMULATION"}`;
     if (lastDailyScheduleKey === runKey) return;
 
     let notifyStatuses = ["Alfa"];
@@ -657,7 +658,6 @@ async function runScheduledDailyCheck() {
       notifyStatuses.includes(String(r.status))
     );
     if (matching.length === 0) {
-      lastDailyScheduleKey = runKey;
       return;
     }
 
@@ -682,7 +682,6 @@ async function runScheduledDailyCheck() {
       ) || tplRes.rows[0];
     if (!activeTpl) return;
 
-    const isSimulation = String(settings.provider_mode || "") === "SIMULATION";
     const tanggalLabel = formatTanggalIndonesia(nowWib.tanggal);
     const nowIso = new Date().toISOString();
     let createdCount = 0;
@@ -700,8 +699,11 @@ async function runScheduledDailyCheck() {
       if (!phone || phone.length < 10) continue;
 
       const attendanceKey = `${studentId}|${nowWib.tanggal}|HARIAN|SCHEDULED_DAILY`;
+      const dupSql = isSimulation
+        ? "SELECT id FROM whatsapp_logs WHERE attendance_key = ? AND status IN ('Terkirim', 'Simulasi', 'Antrean') LIMIT 1"
+        : "SELECT id FROM whatsapp_logs WHERE attendance_key = ? AND status IN ('Terkirim', 'Antrean') LIMIT 1";
       const dupRes = await dbClient.execute({
-        sql: "SELECT id FROM whatsapp_logs WHERE attendance_key = ? AND status IN ('Terkirim', 'Simulasi', 'Antrean') LIMIT 1",
+        sql: dupSql,
         args: [attendanceKey],
       });
       if (dupRes.rows.length > 0) continue;

@@ -10,6 +10,7 @@ import {
   buildCronExpression,
   buildWaMeUrl,
   computeNextQuietHoursEndStamp,
+  computeWhatsappProgressSnapshot,
   formatPhoneDisplay,
   formatTanggalIndonesiaLengkap,
   getCurrentWibParts,
@@ -158,5 +159,73 @@ describe("WhatsApp Bot Utilities (Fitur 14)", () => {
     expect(computeNextQuietHoursEndStamp(earlyMorningUtc, "06:00")).toBe(
       "2026-12-07T06:00"
     );
+  });
+
+  it("computes live WhatsApp progress percentage (0% to 100%) and phases", () => {
+    const waiting = computeWhatsappProgressSnapshot({
+      providerMode: "BAILEYS_SELFHOSTED",
+      autoScheduleEnabled: true,
+      scheduledTime: "09:30",
+      nowTimeHHMM: "09:15",
+      isScheduledDayActive: true,
+      eligibleTargetCount: 4,
+      terkirimCount: 0,
+      simulasiCount: 0,
+      antreanCount: 0,
+      gagalCount: 0,
+      messageDelayMs: 3000,
+    });
+    expect(waiting.phase).toBe("WAITING_SCHEDULE");
+    expect(waiting.percentage).toBe(0);
+    expect(waiting.minutesUntilSchedule).toBe(15);
+
+    const sending = computeWhatsappProgressSnapshot({
+      providerMode: "BAILEYS_SELFHOSTED",
+      autoScheduleEnabled: true,
+      scheduledTime: "09:30",
+      nowTimeHHMM: "09:31",
+      isScheduledDayActive: true,
+      eligibleTargetCount: 4,
+      terkirimCount: 2,
+      simulasiCount: 0,
+      antreanCount: 2,
+      gagalCount: 0,
+      messageDelayMs: 3000,
+    });
+    expect(sending.phase).toBe("SENDING");
+    expect(sending.percentage).toBe(50);
+    expect(sending.etaSeconds).toBe(6);
+
+    const done = computeWhatsappProgressSnapshot({
+      providerMode: "BAILEYS_SELFHOSTED",
+      autoScheduleEnabled: true,
+      scheduledTime: "09:30",
+      nowTimeHHMM: "09:32",
+      isScheduledDayActive: true,
+      eligibleTargetCount: 4,
+      terkirimCount: 4,
+      simulasiCount: 1,
+      antreanCount: 0,
+      gagalCount: 0,
+      messageDelayMs: 3000,
+    });
+    expect(done.phase).toBe("COMPLETED");
+    expect(done.percentage).toBe(100);
+
+    const simDone = computeWhatsappProgressSnapshot({
+      providerMode: "SIMULATION",
+      autoScheduleEnabled: true,
+      scheduledTime: "09:30",
+      nowTimeHHMM: "09:32",
+      isScheduledDayActive: true,
+      eligibleTargetCount: 1,
+      terkirimCount: 0,
+      simulasiCount: 1,
+      antreanCount: 0,
+      gagalCount: 0,
+      messageDelayMs: 3000,
+    });
+    expect(simDone.phase).toBe("SIMULATION_DONE");
+    expect(simDone.percentage).toBe(100);
   });
 });

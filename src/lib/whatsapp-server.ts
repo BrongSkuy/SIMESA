@@ -21,6 +21,7 @@ import {
   buildAttendanceKey,
   buildCronExpression,
   computeNextQuietHoursEndStamp,
+  computeWhatsappProgressSnapshot,
   DEFAULT_SCHEDULE_NAME,
   DEFAULT_SENDER_NAME,
   DEFAULT_SENDER_PHONE,
@@ -39,6 +40,7 @@ import {
   type WhatsappAttendanceStatus,
   type WhatsappLogCategory,
   type WhatsappLogStatus,
+  type WhatsappProviderMode,
 } from "@/lib/whatsapp";
 
 const QUEUE_REGION =
@@ -362,14 +364,19 @@ export async function dispatchDailyAttendanceNotifications(params: {
       triggerMode
     );
 
-    // Idempotensi: hindari pengiriman ganda di hari & mode yang sama
+    // Idempotensi: pada Mode Langsung, log Simulasi tidak memblokir pengiriman nyata ke HP
+    const isSimulation = settings.providerMode === "SIMULATION";
+    const dupStatuses: WhatsappLogStatus[] = isSimulation
+      ? ["Terkirim", "Simulasi", "Antrean"]
+      : ["Terkirim", "Antrean"];
+
     const [alreadySent] = await db
       .select({ id: whatsappLogs.id })
       .from(whatsappLogs)
       .where(
         and(
           eq(whatsappLogs.attendanceKey, attendanceKey),
-          inArray(whatsappLogs.status, ["Terkirim", "Simulasi", "Antrean"])
+          inArray(whatsappLogs.status, dupStatuses)
         )
       )
       .limit(1);
@@ -400,7 +407,6 @@ export async function dispatchDailyAttendanceNotifications(params: {
       nama_pengirim: settings.senderName,
     });
 
-    const isSimulation = settings.providerMode === "SIMULATION";
     const logStatus: WhatsappLogStatus = isSimulation ? "Simulasi" : "Antrean";
 
     const [inserted] = await db
@@ -518,13 +524,18 @@ export async function dispatchRealtimeAlfaNotifications(params: {
         "REALTIME_ON_ALFA"
       );
 
+      const isSimulation = settings.providerMode === "SIMULATION";
+      const dupStatuses: WhatsappLogStatus[] = isSimulation
+        ? ["Terkirim", "Simulasi", "Antrean"]
+        : ["Terkirim", "Antrean"];
+
       const [existingLog] = await db
         .select({ id: whatsappLogs.id })
         .from(whatsappLogs)
         .where(
           and(
             eq(whatsappLogs.attendanceKey, attendanceKey),
-            inArray(whatsappLogs.status, ["Terkirim", "Simulasi", "Antrean"])
+            inArray(whatsappLogs.status, dupStatuses)
           )
         )
         .limit(1);
@@ -559,7 +570,6 @@ export async function dispatchRealtimeAlfaNotifications(params: {
         ? computeNextQuietHoursEndStamp(nowDate, settings.quietHoursEnd)
         : null;
 
-      const isSimulation = settings.providerMode === "SIMULATION";
       const logStatus: WhatsappLogStatus = isSimulation ? "Simulasi" : "Antrean";
 
       const [inserted] = await db
@@ -830,6 +840,8 @@ export async function getWhatsappLogsPaginated(filters: {
         totalAntrean: sql<number>`COALESCE(SUM(CASE WHEN ${whatsappLogs.status} = 'Antrean' THEN 1 ELSE 0 END), 0)`,
         totalGagal: sql<number>`COALESCE(SUM(CASE WHEN ${whatsappLogs.status} = 'Gagal' THEN 1 ELSE 0 END), 0)`,
         hariIni: sql<number>`COALESCE(SUM(CASE WHEN ${whatsappLogs.createdAt} >= ${todayStartUtcIso} THEN 1 ELSE 0 END), 0)`,
+        terkirimHariIni: sql<number>`COALESCE(SUM(CASE WHEN ${whatsappLogs.createdAt} >= ${todayStartUtcIso} AND ${whatsappLogs.status} = 'Terkirim' THEN 1 ELSE 0 END), 0)`,
+        simulasiHariIni: sql<number>`COALESCE(SUM(CASE WHEN ${whatsappLogs.createdAt} >= ${todayStartUtcIso} AND ${whatsappLogs.status} = 'Simulasi' THEN 1 ELSE 0 END), 0)`,
       })
       .from(whatsappLogs),
     db
@@ -859,8 +871,163 @@ export async function getWhatsappLogsPaginated(filters: {
       totalAntrean: Number(summaryRows[0]?.totalAntrean || 0),
       totalGagal: Number(summaryRows[0]?.totalGagal || 0),
       hariIni: Number(summaryRows[0]?.hariIni || 0),
+      terkirimHariIni: Number(summaryRows[0]?.terkirimHariIni || 0),
+      simulasiHariIni: Number(summaryRows[0]?.simulasiHariIni || 0),
       tanpaNomorWa,
       totalSiswaAktif: missingPhoneRows.length,
     },
+  };
+}
+
+/**
+ * Mengambil status dan persentase progres pengiriman WhatsApp hari ini (0% hingga 100%)
+ * untuk panel pemantauan live pada /admin/whatsapp.
+ */
+export async function getWhatsappTodayProgress() {
+  const settings = await getOrInitWhatsappSettings();
+  const nowWib = getCurrentWibParts(new Date());
+  const tanggal = nowWib.tanggal;
+  const todayStartUtcIso = new Date(`${tanggal}T00:00:00+07:00`).toISOString();
+
+  const allowedStatuses = parseJsonStringArray<WhatsappAttendanceStatus>(
+    settings.notifyStatuses,
+    WHATSAPP_ATTENDANCE_STATUSES,
+    ["Alfa"]
+  );
+  const scheduledDays = parseJsonNumberArray(
+    settings.scheduledDays,
+    [1, 2, 3, 4, 5]
+  );
+
+  const [activeYear] = await db
+    .select()
+    .from(academicYears)
+    .where(eq(academicYears.isActive, true))
+    .limit(1);
+  const periode = activeYear
+    ? `${activeYear.tahunAjaran}-${activeYear.semester}`
+    : DEFAULT_PERIODE;
+
+  const [dayAttendance, activeStudents, todayLogsRows] = await Promise.all([
+    db
+      .select({
+        studentId: attendance.studentId,
+        status: attendance.status,
+      })
+      .from(attendance)
+      .where(
+        and(eq(attendance.tanggal, tanggal), eq(attendance.periode, periode))
+      )
+      .all(),
+    db
+      .select({
+        id: students.id,
+        noWaOrtu: students.noWaOrtu,
+        waOptIn: students.waOptIn,
+      })
+      .from(students)
+      .where(eq(students.status, "aktif"))
+      .all(),
+    db
+      .select({
+        id: whatsappLogs.id,
+        status: whatsappLogs.status,
+        kategori: whatsappLogs.kategori,
+        sentAt: whatsappLogs.sentAt,
+        createdAt: whatsappLogs.createdAt,
+      })
+      .from(whatsappLogs)
+      .where(sql`${whatsappLogs.createdAt} >= ${todayStartUtcIso}`)
+      .orderBy(desc(whatsappLogs.createdAt))
+      .all(),
+  ]);
+
+  const matchedStudentIds = new Set(
+    dayAttendance
+      .filter((r) => allowedStatuses.includes(r.status as WhatsappAttendanceStatus))
+      .map((r) => r.studentId)
+  );
+
+  let eligibleWithPhoneCount = 0;
+  let missingPhoneCount = 0;
+  let optOutCount = 0;
+
+  for (const s of activeStudents) {
+    if (!matchedStudentIds.has(s.id)) continue;
+    if (!s.waOptIn) {
+      optOutCount++;
+    } else if (normalizeIndonesiaPhone(s.noWaOrtu)) {
+      eligibleWithPhoneCount++;
+    } else {
+      missingPhoneCount++;
+    }
+  }
+
+  const scheduledLogs = todayLogsRows.filter(
+    (l) => l.kategori === "Notifikasi Terjadwal"
+  );
+  const allTodayTerkirim = todayLogsRows.filter(
+    (l) => l.status === "Terkirim"
+  ).length;
+  const allTodaySimulasi = todayLogsRows.filter(
+    (l) => l.status === "Simulasi"
+  ).length;
+  const allTodayAntrean = todayLogsRows.filter(
+    (l) => l.status === "Antrean"
+  ).length;
+  const allTodayGagal = todayLogsRows.filter((l) => l.status === "Gagal").length;
+
+  const schedTerkirim = scheduledLogs.filter(
+    (l) => l.status === "Terkirim"
+  ).length;
+  const schedSimulasi = scheduledLogs.filter(
+    (l) => l.status === "Simulasi"
+  ).length;
+  const schedAntrean = scheduledLogs.filter(
+    (l) => l.status === "Antrean"
+  ).length;
+  const schedGagal = scheduledLogs.filter((l) => l.status === "Gagal").length;
+
+  const snapshot = computeWhatsappProgressSnapshot({
+    providerMode: settings.providerMode as WhatsappProviderMode,
+    autoScheduleEnabled: Boolean(settings.autoScheduleEnabled),
+    scheduledTime: settings.scheduledTime,
+    nowTimeHHMM: nowWib.timeHHMM,
+    isScheduledDayActive: scheduledDays.includes(nowWib.dayOfWeek),
+    eligibleTargetCount: eligibleWithPhoneCount,
+    terkirimCount: schedTerkirim,
+    simulasiCount: schedSimulasi,
+    antreanCount: allTodayAntrean > 0 ? allTodayAntrean : schedAntrean,
+    gagalCount: schedGagal,
+    messageDelayMs: settings.messageDelayMs,
+  });
+
+  const lastActivityLog = todayLogsRows.find((l) => l.sentAt || l.createdAt);
+
+  return {
+    tanggal,
+    nowTimeHHMM: nowWib.timeHHMM,
+    providerMode: settings.providerMode as WhatsappProviderMode,
+    scheduledTime: settings.scheduledTime,
+    autoScheduleEnabled: Boolean(settings.autoScheduleEnabled),
+    attendanceMatchedCount: matchedStudentIds.size,
+    eligibleWithPhoneCount,
+    missingPhoneCount,
+    optOutCount,
+    todayLogs: {
+      terkirim: allTodayTerkirim,
+      simulasi: allTodaySimulasi,
+      antrean: allTodayAntrean,
+      gagal: allTodayGagal,
+      total: todayLogsRows.length,
+    },
+    scheduledBatch: {
+      terkirim: schedTerkirim,
+      simulasi: schedSimulasi,
+      antrean: schedAntrean,
+      gagal: schedGagal,
+    },
+    ...snapshot,
+    lastActivityAt: lastActivityLog?.sentAt || lastActivityLog?.createdAt || null,
   };
 }

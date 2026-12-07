@@ -25,6 +25,9 @@ import {
   ChevronRight,
   ShieldCheck,
   MoonStar,
+  Trash2,
+  Zap,
+  Radio,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
@@ -77,6 +80,7 @@ import {
   type WhatsappAttendanceStatus,
   type WhatsappLogCategory,
   type WhatsappLogStatus,
+  type WhatsappProgressPhase,
   type WhatsappProviderMode,
   type WhatsappSessionState,
   type WhatsappTemplateCategory,
@@ -166,9 +170,44 @@ interface LogsResponse {
     totalAntrean: number;
     totalGagal: number;
     hariIni: number;
+    terkirimHariIni: number;
+    simulasiHariIni: number;
     tanpaNomorWa: number;
     totalSiswaAktif: number;
   };
+}
+
+interface TodayProgressData {
+  tanggal: string;
+  nowTimeHHMM: string;
+  providerMode: WhatsappProviderMode;
+  scheduledTime: string;
+  autoScheduleEnabled: boolean;
+  attendanceMatchedCount: number;
+  eligibleWithPhoneCount: number;
+  missingPhoneCount: number;
+  optOutCount: number;
+  todayLogs: {
+    terkirim: number;
+    simulasi: number;
+    antrean: number;
+    gagal: number;
+    total: number;
+  };
+  scheduledBatch: {
+    terkirim: number;
+    simulasi: number;
+    antrean: number;
+    gagal: number;
+  };
+  phase: WhatsappProgressPhase;
+  percentage: number;
+  totalTarget: number;
+  completedCount: number;
+  remainingCount: number;
+  etaSeconds: number;
+  minutesUntilSchedule: number | null;
+  lastActivityAt: string | null;
 }
 
 interface ClassRow {
@@ -205,6 +244,8 @@ export function WhatsappManagementView() {
   const [recipients, setRecipients] = useState<RecipientRow[]>([]);
   const [templates, setTemplates] = useState<TemplateRow[]>([]);
   const [classes, setClasses] = useState<ClassRow[]>([]);
+  const [progress, setProgress] = useState<TodayProgressData | null>(null);
+  const [switchingLiveMode, setSwitchingLiveMode] = useState(false);
   const [logsData, setLogsData] = useState<LogsResponse>({
     logs: [],
     total: 0,
@@ -217,6 +258,8 @@ export function WhatsappManagementView() {
       totalAntrean: 0,
       totalGagal: 0,
       hariIni: 0,
+      terkirimHariIni: 0,
+      simulasiHariIni: 0,
       tanpaNomorWa: 0,
       totalSiswaAktif: 0,
     },
@@ -292,6 +335,12 @@ export function WhatsappManagementView() {
   const [logSearch, setLogSearch] = useState("");
   const [detailLog, setDetailLog] = useState<LogRow | null>(null);
   const [retryingLogId, setRetryingLogId] = useState<string | null>(null);
+  const [deleteLogTarget, setDeleteLogTarget] = useState<
+    | { mode: "single"; log: LogRow }
+    | { mode: "bulk"; scope: "simulation" | "failed" | "all"; label: string }
+    | null
+  >(null);
+  const [deletingLogs, setDeletingLogs] = useState(false);
 
   const hydrateSettingsForm = useCallback((data: WhatsappSettingsData) => {
     setSenderName(data.senderName || DEFAULT_SENDER_NAME);
@@ -349,21 +398,40 @@ export function WhatsappManagementView() {
     [logPage, logStatus, logKategori, logSearch]
   );
 
+  const fetchProgressOnly = useCallback(async () => {
+    try {
+      const res = await fetch("/api/whatsapp/progress", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as TodayProgressData;
+      setProgress(data);
+    } catch {
+      // ignore silent poll error
+    }
+  }, []);
+
   const fetchAll = useCallback(
     async (silent = false) => {
       if (!silent) setRefreshing(true);
       try {
-        const [settingsRes, sessionRes, recipientsRes, templatesRes, classesRes, logsRes] =
-          await Promise.all([
-            fetch("/api/whatsapp/settings"),
-            fetch("/api/whatsapp/session"),
-            fetch("/api/whatsapp/recipients"),
-            fetch("/api/whatsapp/templates"),
-            fetch("/api/classes"),
-            fetch(
-              `/api/whatsapp/logs?page=${logPage}&limit=15&status=${logStatus}&kategori=${logKategori}&search=${encodeURIComponent(logSearch)}`
-            ),
-          ]);
+        const [
+          settingsRes,
+          sessionRes,
+          recipientsRes,
+          templatesRes,
+          classesRes,
+          logsRes,
+          progressRes,
+        ] = await Promise.all([
+          fetch("/api/whatsapp/settings"),
+          fetch("/api/whatsapp/session"),
+          fetch("/api/whatsapp/recipients"),
+          fetch("/api/whatsapp/templates"),
+          fetch("/api/classes"),
+          fetch(
+            `/api/whatsapp/logs?page=${logPage}&limit=15&status=${logStatus}&kategori=${logKategori}&search=${encodeURIComponent(logSearch)}`
+          ),
+          fetch("/api/whatsapp/progress", { cache: "no-store" }),
+        ]);
 
         if (settingsRes.ok) {
           const sData = (await settingsRes.json()) as WhatsappSettingsData;
@@ -410,6 +478,10 @@ export function WhatsappManagementView() {
           const lData = (await logsRes.json()) as LogsResponse;
           setLogsData(lData);
         }
+        if (progressRes.ok) {
+          const pData = (await progressRes.json()) as TodayProgressData;
+          setProgress(pData);
+        }
       } catch {
         toast.error("Gagal memuat data layanan notifikasi WhatsApp");
       } finally {
@@ -454,6 +526,31 @@ export function WhatsappManagementView() {
     }, 3000);
     return () => clearInterval(timer);
   }, [session, fetchSessionOnly]);
+
+  // Auto-poll progres pengiriman setiap 3 detik saat sedang mengirim atau mendekati jam jadwal
+  useEffect(() => {
+    if (!progress) return;
+    const isNearSchedule =
+      progress.phase === "WAITING_SCHEDULE" &&
+      progress.minutesUntilSchedule !== null &&
+      progress.minutesUntilSchedule <= 5;
+    if (progress.phase !== "SENDING" && !isNearSchedule) {
+      return;
+    }
+    const timer = setInterval(() => {
+      void fetchProgressOnly();
+      void fetchLogs(logPage, logStatus, logKategori, logSearch);
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [
+    progress,
+    fetchProgressOnly,
+    fetchLogs,
+    logPage,
+    logStatus,
+    logKategori,
+    logSearch,
+  ]);
 
   const activeRecipientsCount = useMemo(
     () => recipients.filter((r) => Boolean(r.noWaOrtu) && r.waOptIn).length,
@@ -559,6 +656,7 @@ export function WhatsappManagementView() {
       }
       setSettings(data.settings);
       hydrateSettingsForm(data.settings);
+      void fetchProgressOnly();
       toast.success(
         data.scheduleSync?.synced
           ? "Pengaturan tersimpan dan jadwal otomatis server telah disinkronkan."
@@ -570,6 +668,48 @@ export function WhatsappManagementView() {
       );
     } finally {
       setSavingSettings(false);
+    }
+  };
+
+  const handleQuickEnableLiveMode = async () => {
+    if (!canManage) return;
+    setSwitchingLiveMode(true);
+    try {
+      const res = await fetch("/api/whatsapp/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          senderName: senderName.trim(),
+          senderPhone: senderPhone.trim(),
+          providerMode: "BAILEYS_SELFHOSTED",
+          triggerMode,
+          autoScheduleEnabled,
+          scheduledTime,
+          scheduledDays: scheduledDays.length > 0 ? scheduledDays : [1, 2, 3, 4, 5],
+          timezone: "Asia/Jakarta",
+          notifyStatuses: notifyStatuses.length > 0 ? notifyStatuses : ["Alfa"],
+          activeTemplateKode,
+          messageDelayMs,
+          quietHoursStart,
+          quietHoursEnd,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Gagal mengaktifkan mode langsung");
+      }
+      setSettings(data.settings);
+      hydrateSettingsForm(data.settings);
+      await fetchProgressOnly();
+      toast.success(
+        "Mode Pengiriman Langsung ke HP aktif! Pesan sekarang akan benar-benar dikirim ke WhatsApp penerima."
+      );
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : "Gagal mengaktifkan mode langsung"
+      );
+    } finally {
+      setSwitchingLiveMode(false);
     }
   };
 
@@ -618,15 +758,34 @@ export function WhatsappManagementView() {
       const s = data.summary || {};
       const total = (s.simulated || 0) + (s.queued || 0);
       if (total === 0) {
-        toast.info(
-          "Tidak ada data presensi hari ini yang memenuhi kriteria pengiriman baru."
-        );
+        if ((s.skippedDuplicate || 0) > 0) {
+          toast.info(
+            `Tidak ada pengiriman baru: ${s.skippedDuplicate} siswa sudah pernah diproses hari ini. Ubah ke Mode Langsung atau hapus riwayat simulasi jika ingin mengirim ulang.`
+          );
+        } else if ((s.skippedNoPhone || 0) > 0) {
+          toast.info(
+            `Ditemukan ${s.skippedNoPhone} siswa yang sudah diabsen hari ini, tetapi belum memiliki nomor WhatsApp orang tua.`
+          );
+        } else if ((s.skippedOptOut || 0) > 0) {
+          toast.info(
+            `${s.skippedOptOut} siswa dilewati karena notifikasi orang tua dinonaktifkan.`
+          );
+        } else {
+          toast.info(
+            "Belum ada data presensi hari ini yang cocok dengan status kehadiran yang dipilih."
+          );
+        }
       } else {
         toast.success(
-          `Berhasil memproses ${total} notifikasi kehadiran (${s.simulated || 0} simulasi, ${s.queued || 0} antrean kirim).`
+          s.queued > 0
+            ? `Memproses ${s.queued} pesan ke antrean pengiriman langsung ke HP penerima.`
+            : `Tercatat ${s.simulated} pesan dalam Mode Simulasi (belum dikirim ke HP).`
         );
       }
-      await fetchLogs(1, logStatus, logKategori, logSearch);
+      await Promise.all([
+        fetchLogs(1, logStatus, logKategori, logSearch),
+        fetchProgressOnly(),
+      ]);
       setLogPage(1);
     } catch (err: unknown) {
       toast.error(
@@ -770,7 +929,10 @@ export function WhatsappManagementView() {
           ? "Pesan uji tercatat dalam Mode Simulasi dan tampil di Riwayat Pengiriman."
           : "Pesan uji masuk antrean pengiriman langsung ke perangkat WhatsApp."
       );
-      await fetchLogs(1, logStatus, logKategori, logSearch);
+      await Promise.all([
+        fetchLogs(1, logStatus, logKategori, logSearch),
+        fetchProgressOnly(),
+      ]);
       setLogPage(1);
     } catch (err: unknown) {
       toast.error(
@@ -812,7 +974,10 @@ export function WhatsappManagementView() {
           : `Siaran pengumuman diproses untuk ${data.createdCount} penerima (${data.simulatedCount} simulasi, ${data.queuedCount} antrean).`
       );
       setConfirmBroadcastOpen(false);
-      await fetchLogs(1, logStatus, logKategori, logSearch);
+      await Promise.all([
+        fetchLogs(1, logStatus, logKategori, logSearch),
+        fetchProgressOnly(),
+      ]);
       setLogPage(1);
     } catch (err: unknown) {
       toast.error(
@@ -835,13 +1000,57 @@ export function WhatsappManagementView() {
         throw new Error(data.error || "Gagal mengulang pengiriman");
       }
       toast.success("Pesan dimasukkan kembali ke antrean pengiriman.");
-      await fetchLogs(logPage, logStatus, logKategori, logSearch);
+      await Promise.all([
+        fetchLogs(logPage, logStatus, logKategori, logSearch),
+        fetchProgressOnly(),
+      ]);
     } catch (err: unknown) {
       toast.error(
         err instanceof Error ? err.message : "Gagal mengirim ulang pesan"
       );
     } finally {
       setRetryingLogId(null);
+    }
+  };
+
+  const handleConfirmDeleteLogs = async () => {
+    if (!deleteLogTarget || !canManage) return;
+    setDeletingLogs(true);
+    try {
+      if (deleteLogTarget.mode === "single") {
+        const res = await fetch(`/api/whatsapp/logs/${deleteLogTarget.log.id}`, {
+          method: "DELETE",
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Gagal menghapus riwayat pengiriman");
+        }
+        toast.success("1 riwayat pengiriman berhasil dihapus.");
+      } else {
+        const res = await fetch(
+          `/api/whatsapp/logs?scope=${deleteLogTarget.scope}`,
+          { method: "DELETE" }
+        );
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Gagal menghapus riwayat pengiriman");
+        }
+        toast.success(
+          `Berhasil menghapus ${data.deletedCount || 0} data ${deleteLogTarget.label}.`
+        );
+      }
+      setDeleteLogTarget(null);
+      setLogPage(1);
+      await Promise.all([
+        fetchLogs(1, logStatus, logKategori, logSearch),
+        fetchProgressOnly(),
+      ]);
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : "Gagal menghapus riwayat"
+      );
+    } finally {
+      setDeletingLogs(false);
     }
   };
 
@@ -910,10 +1119,15 @@ export function WhatsappManagementView() {
           tone: "blue",
         },
         {
-          label: "Terkirim Hari Ini",
-          value: logsData.summary.hariIni,
-          sublabel: `${logsData.summary.totalAntrean} antrean, ${logsData.summary.totalGagal} gagal`,
-          tone: logsData.summary.totalGagal > 0 ? "amber" : "emerald",
+          label: "Terkirim ke HP Hari Ini",
+          value: logsData.summary.terkirimHariIni,
+          sublabel: `${logsData.summary.simulasiHariIni} simulasi · ${logsData.summary.totalAntrean} antrean · ${logsData.summary.totalGagal} gagal`,
+          tone:
+            logsData.summary.totalGagal > 0
+              ? "amber"
+              : logsData.summary.terkirimHariIni > 0
+                ? "emerald"
+                : "default",
         },
       ]}
       sheetClassName="p-5 sm:p-6 space-y-5"
@@ -979,6 +1193,210 @@ export function WhatsappManagementView() {
         </>
       }
     >
+      {/* BANNER PERINGATAN MODE SIMULASI SAAT PERANGKAT SUDAH TERHUBUNG */}
+      {canManage &&
+        sessionState === "CONNECTED" &&
+        settings?.providerMode === "SIMULATION" && (
+          <div className="rounded-2xl border border-amber-300 bg-amber-50/90 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <p className="text-xs font-bold text-amber-950">
+                  Perangkat WhatsApp Sudah Terhubung, Tetapi Mode Pengiriman Masih Simulasi
+                </p>
+                <p className="text-xs text-amber-800 leading-relaxed">
+                  Saat ini semua pesan hanya dicatat sebagai Simulasi dan belum dikirim ke HP orang tua. Aktifkan Mode Langsung agar pesan benar-benar terkirim.
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+              disabled={switchingLiveMode}
+              onClick={() => void handleQuickEnableLiveMode()}
+            >
+              {switchingLiveMode ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Zap className="h-3.5 w-3.5" />
+              )}
+              Aktifkan Pengiriman Langsung ke HP
+            </Button>
+          </div>
+        )}
+
+      {/* PANEL LIVE PROGRES PENGIRIMAN HARI INI (0% HINGGA 100%) */}
+      {progress && (
+        <div className="rounded-2xl border border-slate-200/90 bg-gradient-to-br from-slate-50/90 via-white to-emerald-50/30 p-4 sm:p-5 shadow-xs space-y-3.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start sm:items-center gap-3">
+              <div
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
+                  progress.phase === "COMPLETED"
+                    ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                    : progress.phase === "SENDING"
+                      ? "bg-blue-50 border-blue-200 text-blue-700"
+                      : progress.phase === "COMPLETED_WITH_ERRORS"
+                        ? "bg-rose-50 border-rose-200 text-rose-700"
+                        : progress.phase === "SIMULATION_DONE"
+                          ? "bg-sky-50 border-sky-200 text-sky-700"
+                          : "bg-slate-100 border-slate-200 text-slate-600"
+                }`}
+              >
+                {progress.phase === "SENDING" ? (
+                  <Radio className="h-5 w-5 animate-pulse" />
+                ) : progress.phase === "COMPLETED" ? (
+                  <CheckCircle2 className="h-5 w-5" />
+                ) : progress.phase === "COMPLETED_WITH_ERRORS" ? (
+                  <AlertCircle className="h-5 w-5" />
+                ) : (
+                  <Clock className="h-5 w-5" />
+                )}
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-sm font-bold text-slate-900">
+                    Progres Pengiriman Hari Ini
+                  </h2>
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                      progress.phase === "COMPLETED"
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : progress.phase === "SENDING"
+                          ? "bg-blue-50 text-blue-700 border-blue-200"
+                          : progress.phase === "COMPLETED_WITH_ERRORS"
+                            ? "bg-rose-50 text-rose-700 border-rose-200"
+                            : progress.phase === "SIMULATION_DONE"
+                              ? "bg-sky-50 text-sky-700 border-sky-200"
+                              : progress.phase === "WAITING_SCHEDULE"
+                                ? "bg-amber-50 text-amber-800 border-amber-200"
+                                : "bg-slate-100 text-slate-600 border-slate-200"
+                    }`}
+                  >
+                    {progress.phase === "SENDING"
+                      ? "Sedang Mengirim"
+                      : progress.phase === "COMPLETED"
+                        ? "Selesai 100% Terkirim"
+                        : progress.phase === "SIMULATION_DONE"
+                          ? "Selesai (Mode Simulasi)"
+                          : progress.phase === "COMPLETED_WITH_ERRORS"
+                            ? "Selesai dengan Sebagian Gagal"
+                            : progress.phase === "WAITING_SCHEDULE"
+                              ? "Menunggu Jam Jadwal"
+                              : "Belum Ada Target Hari Ini"}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {progress.phase === "SENDING"
+                    ? `Mengirim ${progress.completedCount} dari ${progress.totalTarget} pesan · estimasi sisa sekitar ${progress.etaSeconds} detik (diperbarui otomatis).`
+                    : progress.phase === "COMPLETED"
+                      ? `Seluruh ${progress.completedCount} dari ${progress.totalTarget} notifikasi jadwal hari ini berhasil dikirim ke HP penerima${progress.lastActivityAt ? ` (terakhir ${formatDateTimeId(progress.lastActivityAt)})` : ""}.`
+                      : progress.phase === "SIMULATION_DONE"
+                        ? `${progress.completedCount} dari ${progress.totalTarget} notifikasi tercatat dalam Mode Simulasi (belum dikirim ke HP asli).`
+                        : progress.phase === "WAITING_SCHEDULE"
+                          ? progress.minutesUntilSchedule !== null
+                            ? `${progress.eligibleWithPhoneCount} siswa sudah diabsen dan siap dikirim otomatis dalam ${progress.minutesUntilSchedule} menit (pukul ${progress.scheduledTime} WIB).`
+                            : `${progress.eligibleWithPhoneCount} siswa sudah diabsen dan siap dikirim sesuai jadwal (${progress.scheduledTime} WIB).`
+                          : progress.phase === "COMPLETED_WITH_ERRORS"
+                            ? `${progress.completedCount} terkirim dan ${progress.scheduledBatch.gagal} gagal. Buka Riwayat Pengiriman untuk mengulangi pengiriman yang gagal.`
+                            : `Belum ada data absensi hari ini (${progress.tanggal}) yang sesuai kriteria notifikasi dan memiliki nomor orang tua.`}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 shrink-0">
+              <div className="text-right">
+                <span className="font-mono text-2xl font-extrabold text-slate-900 tabular-nums leading-none block">
+                  {progress.percentage}%
+                </span>
+                <span className="text-[11px] font-mono text-slate-500 tabular-nums">
+                  {progress.completedCount} dari {progress.totalTarget} target
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Progress Bar 0% -> 100% */}
+          <div className="h-2.5 w-full rounded-full bg-slate-200/90 overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-500 ${
+                progress.phase === "COMPLETED"
+                  ? "bg-emerald-600"
+                  : progress.phase === "SENDING"
+                    ? "bg-blue-600 animate-pulse"
+                    : progress.phase === "COMPLETED_WITH_ERRORS"
+                      ? "bg-amber-500"
+                      : progress.phase === "SIMULATION_DONE"
+                        ? "bg-sky-500"
+                        : "bg-slate-400"
+              }`}
+              style={{ width: `${Math.min(100, Math.max(0, progress.percentage))}%` }}
+            />
+          </div>
+
+          {/* 4 Mini Statistik Kesiapan & Pengiriman */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-0.5 text-xs">
+            <div className="rounded-xl border border-slate-200/70 bg-white px-3 py-2">
+              <span className="text-[11px] text-slate-500 block">
+                Terabsen Cocok Hari Ini
+              </span>
+              <span className="font-mono font-bold text-slate-900 tabular-nums">
+                {progress.attendanceMatchedCount} siswa
+              </span>
+              <span className="text-[10px] text-slate-400 block">
+                {progress.eligibleWithPhoneCount} siap · {progress.missingPhoneCount} tanpa nomor
+              </span>
+            </div>
+            <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/40 px-3 py-2">
+              <span className="text-[11px] text-emerald-700 block">
+                Terkirim ke HP
+              </span>
+              <span className="font-mono font-bold text-emerald-800 tabular-nums">
+                {progress.todayLogs.terkirim} pesan
+              </span>
+              <span className="text-[10px] text-emerald-700/75 block">
+                Jadwal hari ini: {progress.scheduledBatch.terkirim}
+              </span>
+            </div>
+            <div className="rounded-xl border border-amber-200/70 bg-amber-50/40 px-3 py-2">
+              <span className="text-[11px] text-amber-800 block">
+                Dalam Antrean
+              </span>
+              <span className="font-mono font-bold text-amber-900 tabular-nums">
+                {progress.todayLogs.antrean} pesan
+              </span>
+              <span className="text-[10px] text-amber-800/75 block">
+                {progress.etaSeconds > 0
+                  ? `Estimasi ±${progress.etaSeconds} detik`
+                  : "Tidak ada antrean aktif"}
+              </span>
+            </div>
+            <div className="rounded-xl border border-slate-200/70 bg-white px-3 py-2 flex items-center justify-between gap-2">
+              <div>
+                <span className="text-[11px] text-slate-500 block">
+                  Simulasi dan Gagal
+                </span>
+                <span className="font-mono font-bold text-slate-800 tabular-nums">
+                  {progress.todayLogs.simulasi} sim · {progress.todayLogs.gagal} gagal
+                </span>
+              </div>
+              {activeTab !== "riwayat" && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2 text-[11px] shrink-0"
+                  onClick={() => setActiveTab("riwayat")}
+                >
+                  Riwayat
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* TAB 1: PENGIRIM, KONEKSI PERANGKAT & JADWAL OTOMATIS */}
       {activeTab === "jadwal" && (
         <div className="space-y-5">
@@ -2197,6 +2615,42 @@ export function WhatsappManagementView() {
                   ))}
                 </SelectContent>
               </Select>
+              {canManage && logsData.summary.totalSimulasi > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-10 rounded-xl text-xs gap-1.5 text-amber-700 border-amber-200 hover:bg-amber-50"
+                  onClick={() =>
+                    setDeleteLogTarget({
+                      mode: "bulk",
+                      scope: "simulation",
+                      label: "riwayat simulasi",
+                    })
+                  }
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Hapus Simulasi
+                </Button>
+              )}
+              {canManage && logsData.total > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-10 rounded-xl text-xs gap-1.5 text-rose-600 border-rose-200 hover:bg-rose-50"
+                  onClick={() =>
+                    setDeleteLogTarget({
+                      mode: "bulk",
+                      scope: "all",
+                      label: "seluruh riwayat pengiriman",
+                    })
+                  }
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Bersihkan Riwayat
+                </Button>
+              )}
             </div>
           </div>
 
@@ -2290,6 +2744,20 @@ export function WhatsappManagementView() {
                             >
                               <ExternalLink className="h-3.5 w-3.5" />
                             </a>
+                            {canManage && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                aria-label="Hapus riwayat"
+                                className="h-7.5 px-2 text-xs text-rose-600 border-rose-200 hover:bg-rose-50"
+                                onClick={() =>
+                                  setDeleteLogTarget({ mode: "single", log })
+                                }
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>
@@ -2369,6 +2837,20 @@ export function WhatsappManagementView() {
                         <ExternalLink className="h-3.5 w-3.5" />
                         WhatsApp
                       </a>
+                      {canManage && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-8 px-2.5 text-xs gap-1 text-rose-600 border-rose-200 hover:bg-rose-50"
+                          onClick={() =>
+                            setDeleteLogTarget({ mode: "single", log })
+                          }
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Hapus
+                        </Button>
+                      )}
                     </div>
                   </div>
                 ))
@@ -2601,6 +3083,28 @@ export function WhatsappManagementView() {
         variant="default"
         loading={sendingBroadcast}
         onConfirm={handleConfirmBroadcast}
+      />
+
+      {/* Konfirmasi Hapus Riwayat Pengiriman */}
+      <ConfirmDialog
+        open={Boolean(deleteLogTarget)}
+        onOpenChange={(open) => {
+          if (!open && !deletingLogs) setDeleteLogTarget(null);
+        }}
+        title={
+          deleteLogTarget?.mode === "single"
+            ? "Hapus Riwayat Pengiriman Ini?"
+            : `Hapus ${deleteLogTarget?.label || "Riwayat"}?`
+        }
+        description={
+          deleteLogTarget?.mode === "single"
+            ? `Riwayat pesan kepada ${deleteLogTarget.log.recipientName} (${formatPhoneDisplay(deleteLogTarget.log.recipientPhone)}) akan dihapus permanen dari daftar riwayat.`
+            : `Seluruh ${deleteLogTarget?.label || "riwayat pengiriman"} akan dihapus permanen. Setelah dihapus, Anda dapat menguji kirim jadwal kembali pada hari yang sama.`
+        }
+        confirmLabel="Ya, Hapus Riwayat"
+        variant="destructive"
+        loading={deletingLogs}
+        onConfirm={handleConfirmDeleteLogs}
       />
     </ModulePageShell>
   );
