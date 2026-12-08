@@ -6,13 +6,16 @@ import {
   isValidCode128B,
 } from "../barcode";
 import {
+  DEFAULT_SAMPLE_LIBRARY_BOOKS,
   addDaysWib,
+  buildLibraryLoansReportHtml,
   calculateLoanFine,
   computeEffectiveLoanStatus,
   diffCalendarDays,
   formatRupiah,
   generateNextBookCode,
   validateEbookUrl,
+  type LibraryLoanDTO,
 } from "../library";
 import { canAccessNavHref, computeModuleAccess } from "../rbac";
 
@@ -132,6 +135,58 @@ describe("Aturan Bisnis Peminjaman, Denda & Keamanan Tautan Perpustakaan", () =>
     ).toBe("BK-PNB-005");
     expect(generateNextBookCode([], "Referensi")).toBe("BK-REF-001");
     expect(formatRupiah(12500)).toMatch(/^Rp 12[.,]500$/);
+  });
+
+  it("memastikan seluruh 8 buku katalog contoh memiliki kode Code-128B unik dan tautan E-Book valid", () => {
+    expect(DEFAULT_SAMPLE_LIBRARY_BOOKS).toHaveLength(8);
+    const codes = new Set<string>();
+    for (const book of DEFAULT_SAMPLE_LIBRARY_BOOKS) {
+      expect(isValidCode128B(book.kodeBuku)).toBe(true);
+      expect(codes.has(book.kodeBuku)).toBe(false);
+      codes.add(book.kodeBuku);
+      expect(validateEbookUrl(book.ebookUrl).valid).toBe(true);
+    }
+  });
+
+  it("menampilkan estimasi denda berjalan pada laporan PDF untuk pinjaman aktif terlambat", () => {
+    const sampleLoans: LibraryLoanDTO[] = [
+      {
+        id: "loan-1",
+        kodePeminjaman: "PJM-20261208-002",
+        bookId: "book-2",
+        bookKode: "BK-PNB-002",
+        bookJudul: "Sistem Instrumen dan Avionika Modern",
+        bookPenulis: "Dr. Hendra Wijaya",
+        bookLokasiRak: "Rak A-02",
+        borrowerUserId: "u2",
+        borrowerName: "Dewi Lestari",
+        borrowerType: "SISWA",
+        borrowerIdentity: "2024002",
+        borrowerKelas: "X-A",
+        tanggalPinjam: "2026-11-28",
+        tanggalJatuhTempo: "2026-12-05",
+        tanggalKembali: null,
+        status: "Dipinjam",
+        effectiveStatus: "Terlambat",
+        hariTerlambat: 0,
+        dendaNominal: 0,
+        estimasiHariTerlambat: 3,
+        estimasiDenda: 3000,
+        statusDenda: "Tidak Ada",
+        catatan: null,
+        processedBy: "Staf Perpustakaan",
+        processedByUserId: "perpus-1",
+        createdAt: "2026-11-28T00:00:00.000Z",
+        updatedAt: "2026-11-28T00:00:00.000Z",
+      },
+    ];
+    const html = buildLibraryLoansReportHtml(sampleLoans, {
+      filterSummary: "Semua Status",
+      printedAtWib: "2026-12-08",
+      printedBy: "Administrator",
+    });
+    expect(html).toContain("Estimasi Berjalan");
+    expect(html).toMatch(/Rp 3[.,]000/);
   });
 });
 

@@ -173,6 +173,7 @@ export function LibraryManagementView({
   const [maksBukuInput, setMaksBukuInput] = useState("3");
   const [dendaHilangInput, setDendaHilangInput] = useState("50000");
   const [savingSettings, setSavingSettings] = useState(false);
+  const [seedingDefaults, setSeedingDefaults] = useState(false);
 
   const loadAllData = useCallback(
     async (silent = false) => {
@@ -266,10 +267,11 @@ export function LibraryManagementView({
   }, [books, bookSearch, bookCategoryFilter, bookTypeFilter, bookStatusFilter]);
 
   const totalBookPages = Math.max(1, Math.ceil(filteredBooks.length / BOOKS_PER_PAGE));
+  const safeBookPage = Math.min(bookPage, totalBookPages);
   const pagedBooks = useMemo(() => {
-    const start = (bookPage - 1) * BOOKS_PER_PAGE;
+    const start = (safeBookPage - 1) * BOOKS_PER_PAGE;
     return filteredBooks.slice(start, start + BOOKS_PER_PAGE);
-  }, [filteredBooks, bookPage]);
+  }, [filteredBooks, safeBookPage]);
 
   const activeLoans = useMemo(() => {
     const q = activeLoanSearch.trim().toLowerCase();
@@ -314,10 +316,11 @@ export function LibraryManagementView({
     1,
     Math.ceil(filteredHistoryLoans.length / HISTORY_PER_PAGE)
   );
+  const safeHistoryPage = Math.min(historyPage, totalHistoryPages);
   const pagedHistoryLoans = useMemo(() => {
-    const start = (historyPage - 1) * HISTORY_PER_PAGE;
+    const start = (safeHistoryPage - 1) * HISTORY_PER_PAGE;
     return filteredHistoryLoans.slice(start, start + HISTORY_PER_PAGE);
-  }, [filteredHistoryLoans, historyPage]);
+  }, [filteredHistoryLoans, safeHistoryPage]);
 
   const filteredBorrowers = useMemo(() => {
     const q = borrowerQuery.trim().toLowerCase();
@@ -407,10 +410,39 @@ export function LibraryManagementView({
     }
   };
 
+  const liveScannedBook = useMemo(() => {
+    if (!scannedBook) return null;
+    return books.find((b) => b.id === scannedBook.id) || scannedBook;
+  }, [scannedBook, books]);
+
   const scannedBookActiveLoans = useMemo(() => {
-    if (!scannedBook) return [];
-    return activeLoans.filter((l) => l.bookId === scannedBook.id);
-  }, [scannedBook, activeLoans]);
+    if (!liveScannedBook) return [];
+    return activeLoans.filter((l) => l.bookId === liveScannedBook.id);
+  }, [liveScannedBook, activeLoans]);
+
+  const handleSeedDefaults = async () => {
+    if (readOnly || seedingDefaults) return;
+    setSeedingDefaults(true);
+    try {
+      const res = await fetch("/api/library/seed-defaults", {
+        method: "POST",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json.error || "Gagal memuat katalog contoh");
+      }
+      toast.success(
+        `Berhasil memuat ${json.insertedBooks || 0} buku contoh dan ${json.insertedLoans || 0} contoh peminjaman`
+      );
+      await loadAllData(true);
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : "Gagal memuat katalog contoh"
+      );
+    } finally {
+      setSeedingDefaults(false);
+    }
+  };
 
   const handleCreateLoan = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -742,7 +774,14 @@ export function LibraryManagementView({
       key: "katalog",
       label: "Katalog Buku",
       badge: (
-        <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/15 text-emerald-700">
+        <span
+          className={cn(
+            "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono",
+            activeTab === "katalog"
+              ? "bg-emerald-500/15 text-emerald-700"
+              : "bg-white/15 text-white"
+          )}
+        >
           {books.length}
         </span>
       ),
@@ -751,7 +790,14 @@ export function LibraryManagementView({
       key: "sirkulasi",
       label: "Peminjaman dan Pengembalian",
       badge: (
-        <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-blue-500/15 text-blue-700">
+        <span
+          className={cn(
+            "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono",
+            activeTab === "sirkulasi"
+              ? "bg-blue-500/15 text-blue-700"
+              : "bg-white/15 text-white"
+          )}
+        >
           {activeLoans.length}
         </span>
       ),
@@ -760,9 +806,16 @@ export function LibraryManagementView({
       key: "riwayat",
       label: "Riwayat dan Denda",
       badge:
-        (stats?.jumlahDendaBelumLunas || 0) > 0 ? (
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-rose-500/15 text-rose-700">
-            {stats?.jumlahDendaBelumLunas}
+        (stats?.jumlahDendaBelumLunas || 0) > 0 || (stats?.terlambatAktif || 0) > 0 ? (
+          <span
+            className={cn(
+              "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono",
+              activeTab === "riwayat"
+                ? "bg-rose-500/15 text-rose-700"
+                : "bg-rose-400/25 text-rose-100"
+            )}
+          >
+            {(stats?.jumlahDendaBelumLunas || 0) + (stats?.terlambatAktif || 0)}
           </span>
         ) : undefined,
     },
@@ -867,7 +920,20 @@ export function LibraryManagementView({
             (stats?.jumlahDendaBelumLunas ?? 0) > 0
               ? "rose"
               : "emerald",
-          onClick: () => setActiveTab("riwayat"),
+          onClick: () => {
+            setActiveTab("riwayat");
+            setHistoryPage(1);
+            if ((stats?.jumlahDendaBelumLunas ?? 0) > 0) {
+              setHistoryStatusFilter("all");
+              setHistoryFineFilter("Belum Lunas");
+            } else if ((stats?.terlambatAktif ?? 0) > 0) {
+              setHistoryStatusFilter("Terlambat");
+              setHistoryFineFilter("all");
+            } else {
+              setHistoryStatusFilter("all");
+              setHistoryFineFilter("all");
+            }
+          },
           active: activeTab === "riwayat",
         },
       ]}
@@ -985,20 +1051,52 @@ export function LibraryManagementView({
           </div>
 
           {pagedBooks.length === 0 ? (
-            <EmptyState
-              icon={BookOpen}
-              title="Koleksi Buku Belum Ditemukan"
-              description="Belum ada buku yang sesuai dengan kata kunci atau filter yang dipilih."
-              actionLabel={!readOnly ? "Tambah Koleksi Buku" : undefined}
-              onAction={
-                !readOnly
-                  ? () => {
-                      setEditingBook(null);
-                      setBookDialogOpen(true);
-                    }
-                  : undefined
-              }
-            />
+            books.length === 0 && !readOnly ? (
+              <div className="space-y-4">
+                <EmptyState
+                  icon={BookOpen}
+                  title="Katalog Perpustakaan Masih Kosong"
+                  description="Tambahkan koleksi buku baru atau muat 8 buku contoh bertema SMK Penerbangan Dirgantara secara otomatis."
+                  actionLabel="Tambah Koleksi Buku"
+                  onAction={() => {
+                    setEditingBook(null);
+                    setBookDialogOpen(true);
+                  }}
+                />
+                <div className="flex justify-center">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={seedingDefaults}
+                    onClick={() => void handleSeedDefaults()}
+                    className="gap-1.5 rounded-xl border-emerald-300 text-emerald-800 hover:bg-emerald-50 cursor-pointer"
+                  >
+                    {seedingDefaults ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <BookOpen className="h-3.5 w-3.5" />
+                    )}
+                    Muat Katalog Contoh Sekolah (8 Buku)
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <EmptyState
+                icon={BookOpen}
+                title="Koleksi Buku Belum Ditemukan"
+                description="Belum ada buku yang sesuai dengan kata kunci atau filter yang dipilih."
+                actionLabel={!readOnly ? "Tambah Koleksi Buku" : undefined}
+                onAction={
+                  !readOnly
+                    ? () => {
+                        setEditingBook(null);
+                        setBookDialogOpen(true);
+                      }
+                    : undefined
+                }
+              />
+            )
           ) : (
             <div className="space-y-3">
               <div
@@ -1160,8 +1258,8 @@ export function LibraryManagementView({
               {totalBookPages > 1 && (
                 <div className="flex items-center justify-between pt-1 text-xs text-slate-500">
                   <span>
-                    Menampilkan {(bookPage - 1) * BOOKS_PER_PAGE + 1} sampai{" "}
-                    {Math.min(bookPage * BOOKS_PER_PAGE, filteredBooks.length)} dari{" "}
+                    Menampilkan {(safeBookPage - 1) * BOOKS_PER_PAGE + 1} sampai{" "}
+                    {Math.min(safeBookPage * BOOKS_PER_PAGE, filteredBooks.length)} dari{" "}
                     {filteredBooks.length} buku
                   </span>
                   <div className="flex items-center gap-1.5">
@@ -1169,20 +1267,20 @@ export function LibraryManagementView({
                       type="button"
                       variant="outline"
                       size="icon-sm"
-                      disabled={bookPage <= 1}
+                      disabled={safeBookPage <= 1}
                       onClick={() => setBookPage((p) => Math.max(1, p - 1))}
                       className="cursor-pointer"
                     >
                       <ChevronLeft className="h-4 w-4" />
                     </Button>
                     <span className="font-mono px-2">
-                      {bookPage} dari {totalBookPages}
+                      {safeBookPage} dari {totalBookPages}
                     </span>
                     <Button
                       type="button"
                       variant="outline"
                       size="icon-sm"
-                      disabled={bookPage >= totalBookPages}
+                      disabled={safeBookPage >= totalBookPages}
                       onClick={() =>
                         setBookPage((p) => Math.min(totalBookPages, p + 1))
                       }
@@ -1235,31 +1333,31 @@ export function LibraryManagementView({
                   </Button>
                 </form>
 
-                {scannedBook && (
+                {liveScannedBook && (
                   <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="text-xs font-bold text-slate-900">
-                          {scannedBook.judul}
+                          {liveScannedBook.judul}
                         </p>
                         <p className="text-[11px] text-slate-500">
-                          {scannedBook.penulis} ·{" "}
-                          <span className="font-mono">{scannedBook.kodeBuku}</span>
+                          {liveScannedBook.penulis} ·{" "}
+                          <span className="font-mono">{liveScannedBook.kodeBuku}</span>
                         </p>
                       </div>
                       <span
                         className={cn(
                           "px-2 py-0.5 rounded-full text-[11px] font-semibold border font-mono tabular-nums",
                           getBookStockBadgeClass(
-                            scannedBook.stokTersedia,
-                            scannedBook.jenisBuku,
-                            scannedBook.status
+                            liveScannedBook.stokTersedia,
+                            liveScannedBook.jenisBuku,
+                            liveScannedBook.status
                           )
                         )}
                       >
-                        {scannedBook.jenisBuku === "E-Book"
+                        {liveScannedBook.jenisBuku === "E-Book"
                           ? "Hanya Digital"
-                          : `${scannedBook.stokTersedia} tersedia`}
+                          : `${liveScannedBook.stokTersedia} tersedia`}
                       </span>
                     </div>
 
@@ -1749,10 +1847,14 @@ export function LibraryManagementView({
                               <span
                                 className={cn(
                                   "inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border",
-                                  getFineStatusBadgeClass(loan.statusDenda)
+                                  loan.dendaNominal === 0 && loan.estimasiDenda > 0
+                                    ? "bg-amber-50 text-amber-800 border-amber-200"
+                                    : getFineStatusBadgeClass(loan.statusDenda)
                                 )}
                               >
-                                {loan.statusDenda}
+                                {loan.dendaNominal === 0 && loan.estimasiDenda > 0
+                                  ? "Estimasi Berjalan"
+                                  : loan.statusDenda}
                               </span>
                             </div>
                           </TableCell>
@@ -1812,14 +1914,14 @@ export function LibraryManagementView({
               {totalHistoryPages > 1 && (
                 <div className="flex items-center justify-between pt-1 text-xs text-slate-500">
                   <span>
-                    Halaman {historyPage} dari {totalHistoryPages} ({filteredHistoryLoans.length} transaksi)
+                    Halaman {safeHistoryPage} dari {totalHistoryPages} ({filteredHistoryLoans.length} transaksi)
                   </span>
                   <div className="flex items-center gap-1.5">
                     <Button
                       type="button"
                       variant="outline"
                       size="icon-sm"
-                      disabled={historyPage <= 1}
+                      disabled={safeHistoryPage <= 1}
                       onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
                       className="cursor-pointer"
                     >
@@ -1829,7 +1931,7 @@ export function LibraryManagementView({
                       type="button"
                       variant="outline"
                       size="icon-sm"
-                      disabled={historyPage >= totalHistoryPages}
+                      disabled={safeHistoryPage >= totalHistoryPages}
                       onClick={() =>
                         setHistoryPage((p) => Math.min(totalHistoryPages, p + 1))
                       }
@@ -1889,6 +1991,13 @@ export function LibraryManagementView({
             </div>
           </div>
 
+          {filteredLabelBooks.length === 0 ? (
+            <EmptyState
+              icon={Barcode}
+              title="Buku Tidak Ditemukan"
+              description="Tambahkan buku ke katalog terlebih dahulu atau ubah kata kunci pencarian label."
+            />
+          ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredLabelBooks.map((book) => {
               const qty = labelCopies[book.id] || 0;
@@ -1958,6 +2067,7 @@ export function LibraryManagementView({
               );
             })}
           </div>
+          )}
         </div>
       )}
 

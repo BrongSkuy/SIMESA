@@ -4,10 +4,14 @@ import { Loader2 } from "lucide-react";
 import { useModuleAccess } from "@/components/layout/module-access-context";
 import { LibraryManagementView } from "@/components/library/library-management-view";
 import { LibraryCatalogView } from "@/components/library/library-catalog-view";
+import { authClient } from "@/lib/auth-client";
 import { ROLE_CONFIGS } from "@/lib/rbac";
 
 export function AdminLibraryRouter() {
   const { access, primaryRole, loading } = useModuleAccess();
+  const { data: session } = authClient.useSession();
+  const resolvedActorName =
+    session?.user?.name || ROLE_CONFIGS[primaryRole]?.label || "Staf Perpustakaan";
 
   if (loading) {
     return (
@@ -22,7 +26,7 @@ export function AdminLibraryRouter() {
     return (
       <LibraryManagementView
         readOnly={false}
-        actorName={ROLE_CONFIGS[primaryRole]?.label || "Staf Perpustakaan"}
+        actorName={resolvedActorName}
       />
     );
   }
@@ -31,7 +35,7 @@ export function AdminLibraryRouter() {
     return (
       <LibraryManagementView
         readOnly={true}
-        actorName="Kepala Sekolah"
+        actorName={session?.user?.name || "Kepala Sekolah"}
       />
     );
   }

@@ -49,6 +49,145 @@ export const DEFAULT_LIBRARY_SETTINGS = {
   dendaBukuHilang: 50000,
 } as const;
 
+export interface DefaultSampleLibraryBook {
+  kodeBuku: string;
+  isbn: string;
+  judul: string;
+  penulis: string;
+  penerbit: string;
+  tahunTerbit: number;
+  kategori: LibraryCategory;
+  jenisBuku: LibraryBookType;
+  lokasiRak: string;
+  stokTotal: number;
+  deskripsi: string;
+  ebookUrl?: string;
+  ebookStorageProvider?: "EXTERNAL";
+}
+
+export const DEFAULT_SAMPLE_LIBRARY_BOOKS: readonly DefaultSampleLibraryBook[] = [
+  {
+    kodeBuku: "BK-PNB-001",
+    isbn: "978-602-1234-01-1",
+    judul: "Dasar-Dasar Aerodinamika Pesawat Udara",
+    penulis: "Ir. Bambang Dirgantara, M.T.",
+    penerbit: "Pustaka Penerbangan Nusantara",
+    tahunTerbit: 2024,
+    kategori: "Penerbangan",
+    jenisBuku: "Keduanya",
+    lokasiRak: "Rak A-01",
+    stokTotal: 6,
+    deskripsi:
+      "Pengantar prinsip gaya angkat, hambatan udara, profil sayap, serta stabilitas terbang untuk siswa jurusan teknologi pesawat udara.",
+    ebookUrl: "https://www.faa.gov/sites/faa.gov/files/04_phak_ch2.pdf",
+    ebookStorageProvider: "EXTERNAL",
+  },
+  {
+    kodeBuku: "BK-PNB-002",
+    isbn: "978-602-1234-02-8",
+    judul: "Sistem Instrumen dan Avionika Modern",
+    penulis: "Dr. Hendra Wijaya",
+    penerbit: "Dirgantara Press",
+    tahunTerbit: 2025,
+    kategori: "Penerbangan",
+    jenisBuku: "Fisik",
+    lokasiRak: "Rak A-02",
+    stokTotal: 4,
+    deskripsi:
+      "Panduan instrumen kokpit terpadu, sistem navigasi elektronik, serta prosedur kalibrasi avionika pesawat ringan dan komersial.",
+  },
+  {
+    kodeBuku: "BK-PNB-003",
+    isbn: "978-602-1234-03-5",
+    judul: "Prosedur Keselamatan Hangar dan Pemeliharaan Rangka",
+    penulis: "Capt. Rahmat Hidayat",
+    penerbit: "Dirgantara Press",
+    tahunTerbit: 2024,
+    kategori: "Penerbangan",
+    jenisBuku: "E-Book",
+    lokasiRak: "Digital-01",
+    stokTotal: 1,
+    deskripsi:
+      "Modul keselamatan kerja di area apron dan hangar pemeliharaan pesawat sesuai standar kelaikudaraan.",
+    ebookUrl: "https://www.faa.gov/sites/faa.gov/files/03_phak_ch1.pdf",
+    ebookStorageProvider: "EXTERNAL",
+  },
+  {
+    kodeBuku: "BK-PLJ-001",
+    isbn: "978-602-244-101-2",
+    judul: "Matematika Terapan Teknik SMK",
+    penulis: "Dra. Sri Wahyuni, M.Pd.",
+    penerbit: "Erlangga Pendidikan",
+    tahunTerbit: 2024,
+    kategori: "Pelajaran",
+    jenisBuku: "Fisik",
+    lokasiRak: "Rak B-01",
+    stokTotal: 10,
+    deskripsi:
+      "Materi aljabar vektor, trigonometri terapan, dan kalkulus dasar untuk kebutuhan teknik penerbangan.",
+  },
+  {
+    kodeBuku: "BK-PLJ-002",
+    isbn: "978-602-244-102-9",
+    judul: "Fisika Mekanika dan Termodinamika",
+    penulis: "Prof. Agus Santoso",
+    penerbit: "Graha Ilmu",
+    tahunTerbit: 2023,
+    kategori: "Pelajaran",
+    jenisBuku: "Keduanya",
+    lokasiRak: "Rak B-02",
+    stokTotal: 8,
+    deskripsi:
+      "Pembahasan hukum gerak, fluida dinamika, dan prinsip mesin turbin gas untuk kelas X dan XI.",
+    ebookUrl: "https://openstax.org/details/books/college-physics-2e",
+    ebookStorageProvider: "EXTERNAL",
+  },
+  {
+    kodeBuku: "BK-REF-001",
+    isbn: "978-602-500-011-4",
+    judul: "Kamus Istilah Teknik Penerbangan Inggris Indonesia",
+    penulis: "Tim Kurikulum SMKPD",
+    penerbit: "Balai Pustaka Teknik",
+    tahunTerbit: 2025,
+    kategori: "Referensi",
+    jenisBuku: "Fisik",
+    lokasiRak: "Rak R-01",
+    stokTotal: 5,
+    deskripsi:
+      "Referensi ribuan istilah teknis mesin pesawat, kelistrikan udara, dan komunikasi menara pengawas.",
+  },
+  {
+    kodeBuku: "BK-FKS-001",
+    isbn: "978-602-881-045-0",
+    judul: "Jejak Sayap di Langit Nusantara",
+    penulis: "Nadia Kartika",
+    penerbit: "Bentang Literasi",
+    tahunTerbit: 2024,
+    kategori: "Fiksi",
+    jenisBuku: "Fisik",
+    lokasiRak: "Rak F-01",
+    stokTotal: 4,
+    deskripsi:
+      "Novel inspiratif tentang ketekunan siswa sekolah penerbangan merancang pesawat perintis pertama di daerah.",
+  },
+  {
+    kodeBuku: "BK-UMM-001",
+    isbn: "978-602-990-012-7",
+    judul: "Etika Profesi dan Budaya Kerja Industri Dirgantara",
+    penulis: "Drs. M. Cholil, S.Pd.",
+    penerbit: "Dirgantara Press",
+    tahunTerbit: 2025,
+    kategori: "Umum",
+    jenisBuku: "Keduanya",
+    lokasiRak: "Rak U-01",
+    stokTotal: 6,
+    deskripsi:
+      "Panduan sikap kerja presisi, kedisiplinan, dan standar keselamatan kerja sebelum praktik kerja lapangan.",
+    ebookUrl: "https://www.faa.gov/regulations_policies/handbooks_manuals/aviation",
+    ebookStorageProvider: "EXTERNAL",
+  },
+];
+
 export interface LibraryBookDTO {
   id: string;
   kodeBuku: string;
@@ -489,9 +628,11 @@ export function buildLibraryLoansReportHtml(
   loans: LibraryLoanDTO[],
   meta: { filterSummary: string; printedAtWib: string; printedBy: string }
 ): string {
-  const totalDendaAktif = loans
-    .filter((l) => l.statusDenda === "Belum Lunas")
-    .reduce((acc, l) => acc + l.dendaNominal, 0);
+  const totalDendaDanEstimasiAktif = loans.reduce((acc, l) => {
+    if (l.statusDenda === "Belum Lunas") return acc + l.dendaNominal;
+    if (l.dendaNominal === 0 && l.estimasiDenda > 0) return acc + l.estimasiDenda;
+    return acc;
+  }, 0);
   const totalDendaLunas = loans
     .filter((l) => l.statusDenda === "Lunas")
     .reduce((acc, l) => acc + l.dendaNominal, 0);
@@ -500,8 +641,15 @@ export function buildLibraryLoansReportHtml(
     loans.length === 0
       ? `<tr><td colspan="7" style="text-align:center;padding:16px;color:#64748b;">Tidak ada catatan sirkulasi pada cakupan filter ini.</td></tr>`
       : loans
-          .map(
-            (loan, idx) => `
+          .map((loan, idx) => {
+            const shownFine =
+              loan.dendaNominal > 0 ? loan.dendaNominal : loan.estimasiDenda;
+            const shownFineLabel =
+              loan.dendaNominal === 0 && loan.estimasiDenda > 0
+                ? "Estimasi Berjalan"
+                : loan.statusDenda;
+
+            return `
         <tr>
           <td style="text-align:center;">${idx + 1}</td>
           <td style="font-family:monospace;">${escapeLetterHtml(loan.kodePeminjaman)}</td>
@@ -519,11 +667,11 @@ export function buildLibraryLoansReportHtml(
           </td>
           <td style="text-align:center;">${escapeLetterHtml(loan.effectiveStatus)}</td>
           <td style="text-align:right;white-space:nowrap;">
-            ${loan.dendaNominal > 0 ? `${escapeLetterHtml(formatRupiah(loan.dendaNominal))}<br /><span style="font-size:10px;">(${escapeLetterHtml(loan.statusDenda)})</span>` : "-"}
+            ${shownFine > 0 ? `${escapeLetterHtml(formatRupiah(shownFine))}<br /><span style="font-size:10px;">(${escapeLetterHtml(shownFineLabel)})</span>` : "-"}
           </td>
         </tr>
-      `
-          )
+      `;
+          })
           .join("");
 
   return `<!DOCTYPE html>
@@ -616,7 +764,7 @@ export function buildLibraryLoansReportHtml(
   </table>
   <div class="summary-bar">
     <span>Total Transaksi: <strong>${loans.length}</strong></span>
-    <span>Denda Belum Lunas: <strong>${escapeLetterHtml(formatRupiah(totalDendaAktif))}</strong></span>
+    <span>Denda dan Estimasi Aktif: <strong>${escapeLetterHtml(formatRupiah(totalDendaDanEstimasiAktif))}</strong></span>
     <span>Denda Lunas: <strong>${escapeLetterHtml(formatRupiah(totalDendaLunas))}</strong></span>
   </div>
   <div class="sign-row">

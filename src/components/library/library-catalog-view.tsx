@@ -129,7 +129,11 @@ export function LibraryCatalogView({
     const q = search.trim().toLowerCase();
     return books.filter((b) => {
       if (kategoriFilter !== "all" && b.kategori !== kategoriFilter) return false;
-      if (jenisFilter !== "all" && b.jenisBuku !== jenisFilter) return false;
+      if (jenisFilter === "has-ebook") {
+        if (b.jenisBuku !== "E-Book" && b.jenisBuku !== "Keduanya") return false;
+      } else if (jenisFilter !== "all" && b.jenisBuku !== jenisFilter) {
+        return false;
+      }
       if (!q) return true;
       return (
         b.judul.toLowerCase().includes(q) ||
@@ -204,7 +208,7 @@ export function LibraryCatalogView({
           tone: "blue",
           onClick: () => {
             setActiveTab("katalog");
-            setJenisFilter("E-Book");
+            setJenisFilter("has-ebook");
           },
         },
         {
@@ -237,7 +241,14 @@ export function LibraryCatalogView({
           key: "katalog",
           label: "Katalog Buku dan E-Book",
           badge: (
-            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/15 text-emerald-700">
+            <span
+              className={cn(
+                "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono",
+                activeTab === "katalog"
+                  ? "bg-emerald-500/15 text-emerald-700"
+                  : "bg-white/15 text-white"
+              )}
+            >
               {books.length}
             </span>
           ),
@@ -246,7 +257,14 @@ export function LibraryCatalogView({
           key: "pinjaman",
           label: "Riwayat Pinjaman Saya",
           badge: (
-            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-blue-500/15 text-blue-700">
+            <span
+              className={cn(
+                "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono",
+                activeTab === "pinjaman"
+                  ? "bg-blue-500/15 text-blue-700"
+                  : "bg-white/15 text-white"
+              )}
+            >
               {loans.length}
             </span>
           ),
@@ -322,6 +340,7 @@ export function LibraryCatalogView({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Semua Jenis</SelectItem>
+                  <SelectItem value="has-ebook">Semua dengan E-Book</SelectItem>
                   {LIBRARY_BOOK_TYPES.map((t) => (
                     <SelectItem key={t} value={t}>
                       {t}
@@ -547,10 +566,14 @@ export function LibraryCatalogView({
                             <span
                               className={cn(
                                 "inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border",
-                                getFineStatusBadgeClass(loan.statusDenda)
+                                loan.dendaNominal === 0 && loan.estimasiDenda > 0
+                                  ? "bg-amber-50 text-amber-800 border-amber-200"
+                                  : getFineStatusBadgeClass(loan.statusDenda)
                               )}
                             >
-                              {loan.statusDenda}
+                              {loan.dendaNominal === 0 && loan.estimasiDenda > 0
+                                ? "Estimasi Berjalan"
+                                : loan.statusDenda}
                             </span>
                           </div>
                         </TableCell>

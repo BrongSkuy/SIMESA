@@ -21,7 +21,7 @@ import {
   DEFAULT_WHATSAPP_TEMPLATES,
 } from "../lib/whatsapp";
 import { getTodayWIB } from "../lib/utils";
-import { addDaysWib } from "../lib/library";
+import { DEFAULT_SAMPLE_LIBRARY_BOOKS, addDaysWib } from "../lib/library";
 import * as dotenv from "dotenv";
 
 // Load environment variables
@@ -1048,160 +1048,25 @@ async function seed() {
 
   const existingLibraryBooks = await db.select().from(schema.libraryBooks);
   if (existingLibraryBooks.length === 0) {
-    const sampleBooks = [
-      {
-        kodeBuku: "BK-PNB-001",
-        isbn: "978-602-1234-01-1",
-        judul: "Dasar-Dasar Aerodinamika Pesawat Udara",
-        penulis: "Ir. Bambang Dirgantara, M.T.",
-        penerbit: "Pustaka Penerbangan Nusantara",
-        tahunTerbit: 2024,
-        kategori: "Penerbangan" as const,
-        jenisBuku: "Keduanya" as const,
-        lokasiRak: "Rak A-01",
-        stokTotal: 6,
-        stokTersedia: 5,
-        deskripsi:
-          "Pengantar prinsip gaya angkat, hambatan udara, profil sayap, serta stabilitas terbang untuk siswa jurusan teknologi pesawat udara.",
-        ebookUrl: "https://www.faa.gov/sites/faa.gov/files/04_phak_ch2.pdf",
-        ebookStorageProvider: "EXTERNAL" as const,
-        status: "Tersedia" as const,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      },
-      {
-        kodeBuku: "BK-PNB-002",
-        isbn: "978-602-1234-02-8",
-        judul: "Sistem Instrumen dan Avionika Modern",
-        penulis: "Dr. Hendra Wijaya",
-        penerbit: "Dirgantara Press",
-        tahunTerbit: 2025,
-        kategori: "Penerbangan" as const,
-        jenisBuku: "Fisik" as const,
-        lokasiRak: "Rak A-02",
-        stokTotal: 4,
-        stokTersedia: 3,
-        deskripsi:
-          "Panduan instrumen kokpit terpadu, sistem navigasi elektronik, serta prosedur kalibrasi avionika pesawat ringan dan komersial.",
-        status: "Tersedia" as const,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      },
-      {
-        kodeBuku: "BK-PNB-003",
-        isbn: "978-602-1234-03-5",
-        judul: "Prosedur Keselamatan Hangar dan Pemeliharaan Rangka",
-        penulis: "Capt. Rahmat Hidayat",
-        penerbit: "Dirgantara Press",
-        tahunTerbit: 2024,
-        kategori: "Penerbangan" as const,
-        jenisBuku: "E-Book" as const,
-        lokasiRak: "Digital-01",
-        stokTotal: 1,
-        stokTersedia: 1,
-        deskripsi:
-          "Modul keselamatan kerja di area apron dan hangar pemeliharaan pesawat sesuai standar kelaikudaraan.",
-        ebookUrl: "https://www.faa.gov/sites/faa.gov/files/03_phak_ch1.pdf",
-        ebookStorageProvider: "EXTERNAL" as const,
-        status: "Tersedia" as const,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      },
-      {
-        kodeBuku: "BK-PLJ-001",
-        isbn: "978-602-244-101-2",
-        judul: "Matematika Terapan Teknik SMK",
-        penulis: "Dra. Sri Wahyuni, M.Pd.",
-        penerbit: "Erlangga Pendidikan",
-        tahunTerbit: 2024,
-        kategori: "Pelajaran" as const,
-        jenisBuku: "Fisik" as const,
-        lokasiRak: "Rak B-01",
-        stokTotal: 10,
-        stokTersedia: 10,
-        deskripsi:
-          "Materi aljabar vektor, trigonometri terapan, dan kalkulus dasar untuk kebutuhan teknik penerbangan.",
-        status: "Tersedia" as const,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      },
-      {
-        kodeBuku: "BK-PLJ-002",
-        isbn: "978-602-244-102-9",
-        judul: "Fisika Mekanika dan Termodinamika",
-        penulis: "Prof. Agus Santoso",
-        penerbit: "Graha Ilmu",
-        tahunTerbit: 2023,
-        kategori: "Pelajaran" as const,
-        jenisBuku: "Keduanya" as const,
-        lokasiRak: "Rak B-02",
-        stokTotal: 8,
-        stokTersedia: 8,
-        deskripsi:
-          "Pembahasan hukum gerak, fluida dinamika, dan prinsip mesin turbin gas untuk kelas X dan XI.",
-        ebookUrl: "https://openstax.org/details/books/college-physics-2e",
-        ebookStorageProvider: "EXTERNAL" as const,
-        status: "Tersedia" as const,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      },
-      {
-        kodeBuku: "BK-REF-001",
-        isbn: "978-602-500-011-4",
-        judul: "Kamus Istilah Teknik Penerbangan Inggris Indonesia",
-        penulis: "Tim Kurikulum SMKPD",
-        penerbit: "Balai Pustaka Teknik",
-        tahunTerbit: 2025,
-        kategori: "Referensi" as const,
-        jenisBuku: "Fisik" as const,
-        lokasiRak: "Rak R-01",
-        stokTotal: 5,
-        stokTersedia: 5,
-        deskripsi:
-          "Referensi ribuan istilah teknis mesin pesawat, kelistrikan udara, dan komunikasi menara pengawas.",
-        status: "Tersedia" as const,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      },
-      {
-        kodeBuku: "BK-FKS-001",
-        isbn: "978-602-881-045-0",
-        judul: "Jejak Sayap di Langit Nusantara",
-        penulis: "Nadia Kartika",
-        penerbit: "Bentang Literasi",
-        tahunTerbit: 2024,
-        kategori: "Fiksi" as const,
-        jenisBuku: "Fisik" as const,
-        lokasiRak: "Rak F-01",
-        stokTotal: 4,
-        stokTersedia: 4,
-        deskripsi:
-          "Novel inspiratif tentang ketekunan siswa sekolah penerbangan merancang pesawat perintis pertama di daerah.",
-        status: "Tersedia" as const,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      },
-      {
-        kodeBuku: "BK-UMM-001",
-        isbn: "978-602-990-012-7",
-        judul: "Etika Profesi dan Budaya Kerja Industri Dirgantara",
-        penulis: "Drs. M. Cholil, S.Pd.",
-        penerbit: "Dirgantara Press",
-        tahunTerbit: 2025,
-        kategori: "Umum" as const,
-        jenisBuku: "Keduanya" as const,
-        lokasiRak: "Rak U-01",
-        stokTotal: 6,
-        stokTersedia: 6,
-        deskripsi:
-          "Panduan sikap kerja presisi, kedisiplinan, dan standar keselamatan kerja sebelum praktik kerja lapangan.",
-        ebookUrl: "https://www.faa.gov/regulations_policies/handbooks_manuals/aviation",
-        ebookStorageProvider: "EXTERNAL" as const,
-        status: "Tersedia" as const,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      },
-    ];
+    const sampleBooks = DEFAULT_SAMPLE_LIBRARY_BOOKS.map((book) => ({
+      kodeBuku: book.kodeBuku,
+      isbn: book.isbn,
+      judul: book.judul,
+      penulis: book.penulis,
+      penerbit: book.penerbit,
+      tahunTerbit: book.tahunTerbit,
+      kategori: book.kategori,
+      jenisBuku: book.jenisBuku,
+      lokasiRak: book.lokasiRak,
+      stokTotal: book.stokTotal,
+      stokTersedia: book.stokTotal,
+      deskripsi: book.deskripsi,
+      ebookUrl: book.ebookUrl ?? null,
+      ebookStorageProvider: book.ebookStorageProvider ?? null,
+      status: "Tersedia" as const,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    }));
 
     const insertedBooks = await db
       .insert(schema.libraryBooks)
@@ -1239,6 +1104,11 @@ async function seed() {
         })
         .onConflictDoNothing()
         .catch(() => {});
+      await db
+        .update(schema.libraryBooks)
+        .set({ stokTersedia: Math.max(0, bookAero.stokTotal - 1) })
+        .where(eq(schema.libraryBooks.id, bookAero.id))
+        .catch(() => {});
     }
 
     if (bookAvionika && dewiStudent) {
@@ -1265,6 +1135,11 @@ async function seed() {
           updatedAt: nowIso,
         })
         .onConflictDoNothing()
+        .catch(() => {});
+      await db
+        .update(schema.libraryBooks)
+        .set({ stokTersedia: Math.max(0, bookAvionika.stokTotal - 1) })
+        .where(eq(schema.libraryBooks.id, bookAvionika.id))
         .catch(() => {});
     }
 
