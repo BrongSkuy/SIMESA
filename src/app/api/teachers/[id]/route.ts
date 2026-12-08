@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { parseJsonBody, teacherUpdateSchema } from "@/lib/api-validation";
 import { db } from "@/db";
-import { teachers, classes, extracurriculars } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { teachers, classes, extracurriculars, libraryBooks, libraryLoans } from "@/db/schema";
+import { and, eq, inArray } from "drizzle-orm";
 import { getRequestAuth } from "@/lib/rbac-server";
 import { ensureExtracurricularTables } from "@/lib/ekskul-db";
+import { ensureLibraryTables } from "@/lib/library-db";
 
 // PUT /api/teachers/[id] — update teacher
 export async function PUT(
@@ -25,7 +26,10 @@ export async function PUT(
   const body = parsed.data;
 
   try {
-    await ensureExtracurricularTables();
+    await Promise.all([
+      ensureExtracurricularTables(),
+      ensureLibraryTables(),
+    ]);
     const updated = await db.transaction(async (tx) => {
       const [oldTeacher] = await tx
         .select()
@@ -160,7 +164,10 @@ export async function DELETE(
   const { id } = await params;
 
   try {
-    await ensureExtracurricularTables();
+    await Promise.all([
+      ensureExtracurricularTables(),
+      ensureLibraryTables(),
+    ]);
     const result = await db.transaction(async (tx) => {
       // Find the teacher first to get their name and userId
       const teacherList = await tx.select().from(teachers).where(eq(teachers.id, id));
@@ -194,6 +201,42 @@ export async function DELETE(
 
       // Delete auth user if it exists
       if (teacher.userId) {
+        const activeBookLoans = await tx
+          .select({ bookId: libraryLoans.bookId })
+          .from(libraryLoans)
+          .where(
+            and(
+              eq(libraryLoans.borrowerUserId, teacher.userId),
+              inArray(libraryLoans.status, ["Dipinjam", "Terlambat"])
+            )
+          )
+          .all();
+
+        for (const activeLoan of activeBookLoans) {
+          const [book] = await tx
+            .select({
+              id: libraryBooks.id,
+              stokTotal: libraryBooks.stokTotal,
+              stokTersedia: libraryBooks.stokTersedia,
+            })
+            .from(libraryBooks)
+            .where(eq(libraryBooks.id, activeLoan.bookId))
+            .limit(1);
+          if (book) {
+            await tx
+              .update(libraryBooks)
+              .set({
+                stokTersedia: Math.min(book.stokTotal, book.stokTersedia + 1),
+                updatedAt: new Date().toISOString(),
+              })
+              .where(eq(libraryBooks.id, book.id));
+          }
+        }
+
+        await tx
+          .delete(libraryLoans)
+          .where(eq(libraryLoans.borrowerUserId, teacher.userId));
+
         const { user, session: sessionTable } = await import("@/db/auth-schema");
         // Also revoke sessions just in case
         await tx.delete(sessionTable).where(eq(sessionTable.userId, teacher.userId));

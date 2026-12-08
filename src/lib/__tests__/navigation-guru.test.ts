@@ -10,10 +10,11 @@ import {
 } from "../../components/layout/topbar";
 
 describe("Validasi Menu Navigasi Guru & Bebas Simbol Slash (Fitur Layout)", () => {
-  it("memiliki 2 grup dropdown utama untuk peran guru: Akademik dan Kesiswaan", () => {
-    expect(GURU_DROPDOWN_GROUPS).toHaveLength(2);
+  it("memiliki 3 grup dropdown utama untuk peran guru: Akademik, Kesiswaan, dan Layanan", () => {
+    expect(GURU_DROPDOWN_GROUPS).toHaveLength(3);
     expect(GURU_DROPDOWN_GROUPS[0].label).toBe("Akademik");
     expect(GURU_DROPDOWN_GROUPS[1].label).toBe("Kesiswaan");
+    expect(GURU_DROPDOWN_GROUPS[2].label).toBe("Layanan");
   });
 
   it("memastikan seluruh label, sectionTitle, dan deskripsi menu guru bebas dari karakter slash ('/')", () => {
@@ -95,11 +96,12 @@ describe("Validasi Menu Navigasi Guru & Bebas Simbol Slash (Fitur Layout)", () =
   });
 });
 
-describe("Validasi Menu Navigasi Siswa (Ringkas Akademik dan Kesiswaan)", () => {
-  it("memiliki 2 grup dropdown utama untuk peran siswa: Akademik dan Kesiswaan", () => {
-    expect(SISWA_DROPDOWN_GROUPS).toHaveLength(2);
+describe("Validasi Menu Navigasi Siswa (Ringkas Akademik, Kesiswaan, dan Layanan)", () => {
+  it("memiliki 3 grup dropdown utama untuk peran siswa: Akademik, Kesiswaan, dan Layanan", () => {
+    expect(SISWA_DROPDOWN_GROUPS).toHaveLength(3);
     expect(SISWA_DROPDOWN_GROUPS[0].label).toBe("Akademik");
     expect(SISWA_DROPDOWN_GROUPS[1].label).toBe("Kesiswaan");
+    expect(SISWA_DROPDOWN_GROUPS[2].label).toBe("Layanan");
   });
 
   it("memastikan seluruh label, sectionTitle, dan deskripsi menu siswa bebas dari karakter slash ('/')", () => {
@@ -133,13 +135,14 @@ describe("Validasi Menu Navigasi Siswa (Ringkas Akademik dan Kesiswaan)", () => 
   });
 
   it("mempertahankan SISWA_NAV_ITEMS untuk kompatibilitas backward", () => {
-    expect(SISWA_NAV_ITEMS).toHaveLength(8);
+    expect(SISWA_NAV_ITEMS).toHaveLength(9);
     const navHrefs = SISWA_NAV_ITEMS.map((item) => item.href);
     expect(navHrefs).toContain("/siswa");
     expect(navHrefs).toContain("/siswa/pelanggaran");
     expect(navHrefs).toContain("/siswa/konseling");
     expect(navHrefs).toContain("/siswa/ekskul");
     expect(navHrefs).toContain("/siswa/monitoring-ortu");
+    expect(navHrefs).toContain("/siswa/perpustakaan");
     expect(navHrefs).toContain("/siswa/leaderboard");
   });
 
@@ -168,28 +171,30 @@ describe("Validasi Menu Navigasi Siswa (Ringkas Akademik dan Kesiswaan)", () => 
   });
 
   it("menyaring seluruh menu navigasi Guru & Admin berdasarkan matriks hak akses tiap peran", () => {
-    // Guru Mapel murni tidak melihat Kesiswaan (Buku Poin & Konseling BK) maupun E-Rapor
+    // Guru Mapel murni melihat Akademik dan Layanan (Perpustakaan), tanpa Kesiswaan maupun E-Rapor
     const guruMapelGroups = filterNavGroupsForAccess(GURU_DROPDOWN_GROUPS, {
       moduleAccess: computeModuleAccess(["GURU"], false),
     });
-    expect(guruMapelGroups.map((g) => g.label)).toEqual(["Akademik"]);
+    expect(guruMapelGroups.map((g) => g.label)).toEqual(["Akademik", "Layanan"]);
     const guruMapelHrefs = guruMapelGroups.flatMap((g) => g.items.map((i) => i.href));
     expect(guruMapelHrefs).not.toContain("/guru/erapor");
     expect(guruMapelHrefs).not.toContain("/guru/pelanggaran");
     expect(guruMapelHrefs).not.toContain("/guru/konseling");
+    expect(guruMapelHrefs).toContain("/guru/perpustakaan");
 
-    // Guru BK murni hanya melihat grup Kesiswaan
+    // Guru BK murni melihat grup Kesiswaan dan Layanan (Perpustakaan)
     const guruBkGroups = filterNavGroupsForAccess(GURU_DROPDOWN_GROUPS, {
       moduleAccess: computeModuleAccess(["GURU_BK"], false),
     });
-    expect(guruBkGroups.map((g) => g.label)).toEqual(["Kesiswaan"]);
+    expect(guruBkGroups.map((g) => g.label)).toEqual(["Kesiswaan", "Layanan"]);
 
-    // Pembina Ekskul murni hanya melihat menu Ekstrakurikuler pada grup Kesiswaan
+    // Pembina Ekskul murni melihat menu Ekstrakurikuler dan Layanan (Perpustakaan)
     const pembinaGroups = filterNavGroupsForAccess(GURU_DROPDOWN_GROUPS, {
       moduleAccess: computeModuleAccess(["PEMBINA_EKSKUL"], false),
     });
-    expect(pembinaGroups.map((g) => g.label)).toEqual(["Kesiswaan"]);
+    expect(pembinaGroups.map((g) => g.label)).toEqual(["Kesiswaan", "Layanan"]);
     expect(pembinaGroups[0].items.map((i) => i.href)).toEqual(["/guru/ekskul"]);
+    expect(pembinaGroups[1].items.map((i) => i.href)).toEqual(["/guru/perpustakaan"]);
 
     // Kepala Sekolah tidak melihat Manajemen Akun & Manajemen Data
     const kepsekGroups = filterNavGroupsForAccess(ADMIN_DROPDOWN_GROUPS, {
@@ -200,11 +205,24 @@ describe("Validasi Menu Navigasi Siswa (Ringkas Akademik dan Kesiswaan)", () => 
     expect(kepsekHrefs).not.toContain("/admin/manajemen-data");
     expect(kepsekHrefs).toContain("/admin/riwayat-aktivitas");
     expect(kepsekHrefs).toContain("/admin/erapor");
+    expect(kepsekHrefs).toContain("/admin/perpustakaan");
 
-    // Staf Perpus & Sarpras tidak melihat grup menu akademik/manajemen Admin
-    const stafGroups = filterNavGroupsForAccess(ADMIN_DROPDOWN_GROUPS, {
+    // Staf Perpus hanya melihat grup Layanan -> Perpustakaan Digital
+    const perpusGroups = filterNavGroupsForAccess(ADMIN_DROPDOWN_GROUPS, {
       moduleAccess: computeModuleAccess(["STAF_PERPUS"], false),
     });
-    expect(stafGroups).toHaveLength(0);
+    expect(perpusGroups.map((g) => g.label)).toEqual(["Layanan"]);
+    expect(perpusGroups[0].items.map((i) => i.href)).toEqual([
+      "/admin/perpustakaan",
+    ]);
+
+    // Staf Sarpras juga hanya melihat Perpustakaan Digital (katalog pribadi) dan tidak melihat WhatsApp / master data
+    const sarprasGroups = filterNavGroupsForAccess(ADMIN_DROPDOWN_GROUPS, {
+      moduleAccess: computeModuleAccess(["STAF_SARPRAS"], false),
+    });
+    expect(sarprasGroups.map((g) => g.label)).toEqual(["Layanan"]);
+    expect(sarprasGroups[0].items.map((i) => i.href)).toEqual([
+      "/admin/perpustakaan",
+    ]);
   });
 });

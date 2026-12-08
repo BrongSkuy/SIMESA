@@ -575,6 +575,9 @@ export interface ModuleAccessFlags {
   // Notifikasi WhatsApp (Fitur 14)
   canViewWhatsapp: boolean;
   canManageWhatsapp: boolean;
+  // Perpustakaan Digital (Fitur 8)
+  canManageLibrary: boolean;
+  canViewLibrary: boolean;
 }
 
 /**
@@ -602,6 +605,8 @@ export function computeModuleAccess(
     admin || hasPermission(normalized, "manage:violation_points");
   const canManageExtracurricularMembers =
     admin || hasPermission(normalized, "manage:extracurricular");
+  const canManageLibrary =
+    admin || hasPermission(normalized, "manage:library");
   const isStudentOrAcademic = normalized.some(
     (r) =>
       r === "SISWA" ||
@@ -611,6 +616,11 @@ export function computeModuleAccess(
       r === "GURU_BK" ||
       r === "PEMBINA_EKSKUL"
   );
+  const canViewLibrary =
+    canManageLibrary ||
+    hasAnalytics ||
+    isStudentOrAcademic ||
+    normalized.includes("STAF_SARPRAS");
 
   return {
     isSuperAdmin: superAdmin,
@@ -661,6 +671,9 @@ export function computeModuleAccess(
     // Notifikasi WhatsApp (Fitur 14)
     canViewWhatsapp: admin || hasAnalytics,
     canManageWhatsapp: admin,
+    // Perpustakaan Digital (Fitur 8)
+    canManageLibrary,
+    canViewLibrary,
   };
 }
 
@@ -723,6 +736,11 @@ export function canAccessNavHref(
       return access.canViewAuditLogs;
     case "/admin/whatsapp":
       return access.canViewWhatsapp;
+    case "/admin/perpustakaan":
+      return access.canManageLibrary || access.isExecutiveReadOnly || access.canViewLibrary;
+    case "/guru/perpustakaan":
+    case "/siswa/perpustakaan":
+      return access.canViewLibrary;
     default:
       return true;
   }

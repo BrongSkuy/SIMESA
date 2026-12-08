@@ -19,6 +19,11 @@ import {
   WHATSAPP_TEMPLATE_CATEGORIES,
   WHATSAPP_TRIGGER_MODES,
 } from "@/lib/whatsapp";
+import {
+  LIBRARY_BOOK_STATUSES,
+  LIBRARY_BOOK_TYPES,
+  LIBRARY_CATEGORIES,
+} from "@/lib/library";
 
 const nonEmptyTrimmed = (message: string, maxLen = 255) =>
   z
@@ -793,4 +798,147 @@ export const parentAcknowledgePostSchema = z.object({
   referenceId: nonEmptyTrimmed("ID catatan konfirmasi wajib diisi", 120),
   acknowledgedByName: nonEmptyTrimmed("Nama orang tua atau wali wajib diisi", 120),
   catatanOrangTua: optionalTrimmed(500),
+});
+
+// ============================================================
+// 10. Perpustakaan Digital (Fitur 8)
+// ============================================================
+export const libraryBookCreateSchema = z.object({
+  kodeBuku: nonEmptyTrimmed("Kode buku wajib diisi", 48),
+  isbn: optionalTrimmed(40),
+  judul: nonEmptyTrimmed("Judul buku wajib diisi", 200),
+  penulis: nonEmptyTrimmed("Nama penulis wajib diisi", 150),
+  penerbit: optionalTrimmed(150),
+  tahunTerbit: z
+    .union([z.number(), z.string()])
+    .nullish()
+    .transform((v) => {
+      if (v === null || v === undefined || String(v).trim() === "") return null;
+      return Number(v);
+    })
+    .pipe(
+      z
+        .number({ error: "Tahun terbit harus berupa angka" })
+        .int("Tahun terbit harus bilangan bulat")
+        .min(1900, "Tahun terbit minimal 1900")
+        .max(2100, "Tahun terbit maksimal 2100")
+        .nullable()
+    ),
+  kategori: z.enum(LIBRARY_CATEGORIES, {
+    error: "Kategori buku tidak valid",
+  }),
+  jenisBuku: z.enum(LIBRARY_BOOK_TYPES, {
+    error: "Jenis koleksi buku tidak valid",
+  }),
+  lokasiRak: optionalTrimmed(80),
+  stokTotal: z
+    .union([z.number(), z.string()])
+    .transform((v) => Number(v))
+    .pipe(
+      z
+        .number({ error: "Stok total harus berupa angka" })
+        .int("Stok total harus bilangan bulat")
+        .min(0, "Stok total minimal 0")
+        .max(5000, "Stok total maksimal 5000")
+    ),
+  deskripsi: optionalTrimmed(2000),
+  coverUrl: z
+    .string()
+    .trim()
+    .max(500_000, "Ukuran gambar sampul terlalu besar")
+    .nullish()
+    .transform((v) => (v === "" ? null : v)),
+  ebookUrl: z
+    .string()
+    .trim()
+    .max(1000, "Tautan E-Book maksimal 1000 karakter")
+    .nullish()
+    .transform((v) => (v === "" ? null : v)),
+  ebookStorageProvider: z
+    .enum(["EXTERNAL", "BLOB_PRIVATE", "LOCAL"])
+    .nullish(),
+  ebookFileName: optionalTrimmed(200),
+  status: z.enum(LIBRARY_BOOK_STATUSES).optional(),
+});
+
+export const libraryBookUpdateSchema = libraryBookCreateSchema.partial();
+
+export const libraryLoanCreateSchema = z.object({
+  bookId: nonEmptyTrimmed("Buku yang dipinjam wajib dipilih", 100),
+  borrowerUserId: nonEmptyTrimmed("Peminjam wajib dipilih", 100),
+  lamaPinjamHari: z
+    .union([z.number(), z.string()])
+    .optional()
+    .transform((v) => (v === undefined || v === "" ? undefined : Number(v)))
+    .pipe(
+      z
+        .number()
+        .int("Lama peminjaman harus bilangan bulat")
+        .min(1, "Lama peminjaman minimal 1 hari")
+        .max(30, "Lama peminjaman maksimal 30 hari")
+        .optional()
+    ),
+  catatan: optionalTrimmed(500),
+});
+
+export const libraryLoanActionSchema = z.object({
+  action: z.enum(["return", "extend", "mark_lost", "pay_fine", "waive_fine"], {
+    error: "Aksi transaksi peminjaman tidak valid",
+  }),
+  extraDays: z
+    .union([z.number(), z.string()])
+    .optional()
+    .transform((v) => (v === undefined || v === "" ? undefined : Number(v)))
+    .pipe(
+      z
+        .number()
+        .int("Tambahan hari perpanjangan harus bilangan bulat")
+        .min(1, "Perpanjangan minimal 1 hari")
+        .max(30, "Perpanjangan maksimal 30 hari")
+        .optional()
+    ),
+  catatan: optionalTrimmed(500),
+});
+
+export const librarySettingsUpdateSchema = z.object({
+  dendaPerHari: z
+    .union([z.number(), z.string()])
+    .transform((v) => Number(v))
+    .pipe(
+      z
+        .number({ error: "Denda per hari harus berupa angka" })
+        .int("Denda per hari harus bilangan bulat")
+        .min(0, "Denda per hari minimal 0")
+        .max(100_000, "Denda per hari maksimal Rp 100.000")
+    ),
+  lamaPinjamMaksHari: z
+    .union([z.number(), z.string()])
+    .transform((v) => Number(v))
+    .pipe(
+      z
+        .number({ error: "Lama pinjam maksimal harus berupa angka" })
+        .int("Lama pinjam maksimal harus bilangan bulat")
+        .min(1, "Lama pinjam minimal 1 hari")
+        .max(60, "Lama pinjam maksimal 60 hari")
+    ),
+  maksBukuPerPeminjam: z
+    .union([z.number(), z.string()])
+    .transform((v) => Number(v))
+    .pipe(
+      z
+        .number({ error: "Batas buku per peminjam harus berupa angka" })
+        .int("Batas buku per peminjam harus bilangan bulat")
+        .min(1, "Minimal 1 buku per peminjam")
+        .max(20, "Maksimal 20 buku per peminjam")
+    ),
+  dendaBukuHilang: z
+    .union([z.number(), z.string()])
+    .transform((v) => Number(v))
+    .pipe(
+      z
+        .number({ error: "Denda buku hilang harus berupa angka" })
+        .int("Denda buku hilang harus bilangan bulat")
+        .min(0, "Denda buku hilang minimal 0")
+        .max(5_000_000, "Denda buku hilang maksimal Rp 5.000.000")
+    ),
 });

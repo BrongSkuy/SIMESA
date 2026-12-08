@@ -444,10 +444,27 @@ export default function AdminDashboard() {
             data master siswa dan guru, konfigurasi SPK, dan manajemen akun hanya
             dapat diakses oleh Administrator dan jajaran manajemen sekolah.
           </p>
-          <div className="pt-2">
+          <div className="pt-2 flex flex-wrap items-center gap-2.5">
+            {access.canViewLibrary && (
+              <Link
+                href="/admin/perpustakaan"
+                className={
+                  access.canManageLibrary
+                    ? "inline-flex items-center gap-1.5 rounded-xl bg-[#1e3a8a] hover:bg-[#172554] px-4 py-2 text-xs font-semibold text-white transition-colors"
+                    : "inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 transition-colors"
+                }
+              >
+                Buka Perpustakaan Digital
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            )}
             <Link
               href="/admin/profil"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1e3a8a] hover:bg-[#172554] px-4 py-2 text-xs font-semibold text-white transition-colors"
+              className={
+                access.canManageLibrary
+                  ? "inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 transition-colors"
+                  : "inline-flex items-center gap-1.5 rounded-xl bg-[#1e3a8a] hover:bg-[#172554] px-4 py-2 text-xs font-semibold text-white transition-colors"
+              }
             >
               Buka Profil Akun
               <ArrowRight className="h-3.5 w-3.5" />

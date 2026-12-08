@@ -21,6 +21,8 @@ import {
   activityLogs,
   extracurriculars,
   extracurricularEnrollments,
+  libraryBooks,
+  libraryLoans,
 } from "@/db/schema";
 import {
   buildStyledWorkbookBuffer,
@@ -37,6 +39,7 @@ import { getTodayWIB } from "@/lib/utils";
 import { getRequestAuth, getRequestIp } from "@/lib/rbac-server";
 import { logActivity } from "@/lib/audit-server";
 import { ensureExtracurricularTables } from "@/lib/ekskul-db";
+import { ensureLibraryTables } from "@/lib/library-db";
 import {
   DEFAULT_KKM_KEY,
   PREDICATE_CONFIG_KEY,
@@ -58,6 +61,7 @@ export async function GET() {
 
   try {
     await ensureExtracurricularTables();
+    await ensureLibraryTables();
 
     // Fetch all data
     const allStudents = await db.select().from(students);
@@ -79,7 +83,11 @@ export async function GET() {
     const allCurriculum = await db.select().from(curriculumTargets);
     const allExtracurriculars = await db.select().from(extracurriculars);
     const allEkskulEnrollments = await db.select().from(extracurricularEnrollments);
+    const allLibraryBooks = await db.select().from(libraryBooks);
+    const allLibraryLoans = await db.select().from(libraryLoans);
     const allAuditLogs = await db.select().from(activityLogs);
+
+    const libraryBookById = new Map(allLibraryBooks.map((b) => [b.id, b]));
 
     const ekskulById = new Map(allExtracurriculars.map((e) => [e.id, e]));
     const approvedEkskulsByStudentPeriode = new Map<string, string[]>();
@@ -721,6 +729,73 @@ export async function GET() {
           Tingkat: c.tingkat,
           KKM: c.kkm,
           Capaian: c.capaianKompetensi || "-",
+        };
+      }),
+      { theme: "emerald" }
+    );
+
+    pushTableSheet(
+      "Katalog Buku",
+      "Katalog Koleksi Buku dan E-Book Perpustakaan Digital",
+      [
+        { key: "KodeBuku", header: "Kode Buku", width: 16, align: "center", numFmt: "@" },
+        { key: "ISBN", header: "ISBN", width: 18, align: "center", numFmt: "@" },
+        { key: "Judul", header: "Judul Buku", minWidth: 30 },
+        { key: "Penulis", header: "Penulis", minWidth: 22 },
+        { key: "Kategori", header: "Kategori", width: 15, align: "center" },
+        { key: "Jenis", header: "Jenis", width: 12, align: "center" },
+        { key: "Rak", header: "Lokasi Rak", width: 14, align: "center" },
+        { key: "StokTotal", header: "Stok Total", width: 12, align: "center" },
+        { key: "StokTersedia", header: "Tersedia", width: 12, align: "center" },
+        { key: "Status", header: "Status", width: 14, align: "center" },
+      ],
+      allLibraryBooks.map((book) => ({
+        KodeBuku: book.kodeBuku,
+        ISBN: book.isbn || "-",
+        Judul: book.judul,
+        Penulis: book.penulis,
+        Kategori: book.kategori,
+        Jenis: book.jenisBuku,
+        Rak: book.lokasiRak || "-",
+        StokTotal: book.stokTotal,
+        StokTersedia: book.stokTersedia,
+        Status: book.status,
+      })),
+      { theme: "emerald" }
+    );
+
+    pushTableSheet(
+      "Peminjaman Buku",
+      "Riwayat Sirkulasi Peminjaman dan Denda Perpustakaan",
+      [
+        { key: "KodePinjam", header: "Kode Pinjam", width: 18, align: "center", numFmt: "@" },
+        { key: "KodeBuku", header: "Kode Buku", width: 15, align: "center", numFmt: "@" },
+        { key: "JudulBuku", header: "Judul Buku", minWidth: 28 },
+        { key: "Peminjam", header: "Nama Peminjam", minWidth: 24 },
+        { key: "Tipe", header: "Kategori", width: 12, align: "center" },
+        { key: "Identitas", header: "NIS atau NIP", width: 16, align: "center", numFmt: "@" },
+        { key: "TanggalPinjam", header: "Tgl Pinjam", width: 14, align: "center" },
+        { key: "JatuhTempo", header: "Jatuh Tempo", width: 14, align: "center" },
+        { key: "TanggalKembali", header: "Tgl Kembali", width: 14, align: "center" },
+        { key: "Status", header: "Status", width: 15, align: "center" },
+        { key: "Denda", header: "Denda", width: 14, align: "right" },
+        { key: "StatusDenda", header: "Status Denda", width: 15, align: "center" },
+      ],
+      allLibraryLoans.map((loan) => {
+        const book = libraryBookById.get(loan.bookId);
+        return {
+          KodePinjam: loan.kodePeminjaman,
+          KodeBuku: book?.kodeBuku || "-",
+          JudulBuku: book?.judul || "-",
+          Peminjam: loan.borrowerName,
+          Tipe: loan.borrowerType,
+          Identitas: loan.borrowerIdentity,
+          TanggalPinjam: loan.tanggalPinjam,
+          JatuhTempo: loan.tanggalJatuhTempo,
+          TanggalKembali: loan.tanggalKembali || "-",
+          Status: loan.status,
+          Denda: loan.dendaNominal,
+          StatusDenda: loan.statusDenda,
         };
       }),
       { theme: "emerald" }

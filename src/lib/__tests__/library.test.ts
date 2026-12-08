@@ -1,0 +1,177 @@
+import { describe, expect, it } from "vitest";
+import {
+  CODE128_PATTERNS,
+  encodeCode128B,
+  generateCode128Svg,
+  isValidCode128B,
+} from "../barcode";
+import {
+  addDaysWib,
+  calculateLoanFine,
+  computeEffectiveLoanStatus,
+  diffCalendarDays,
+  formatRupiah,
+  generateNextBookCode,
+  validateEbookUrl,
+} from "../library";
+import { canAccessNavHref, computeModuleAccess } from "../rbac";
+
+describe("Encoder Barcode Code-128B (Fitur 8 Perpustakaan Digital)", () => {
+  it("memastikan seluruh 106 pola simbol Code-128 memiliki lebar total 11 modul dengan paritas genap-ganjil yang sah", () => {
+    expect(CODE128_PATTERNS).toHaveLength(107);
+    const seen = new Set<string>();
+
+    for (let i = 0; i <= 105; i++) {
+      const pat = CODE128_PATTERNS[i];
+      expect(pat).toHaveLength(6);
+      expect(seen.has(pat)).toBe(false);
+      seen.add(pat);
+
+      const digits = pat.split("").map(Number);
+      const total = digits.reduce((a, b) => a + b, 0);
+      const barSum = digits[0] + digits[2] + digits[4];
+      const spaceSum = digits[1] + digits[3] + digits[5];
+      expect(total).toBe(11);
+      expect(barSum % 2).toBe(0);
+      expect(spaceSum % 2).toBe(1);
+    }
+
+    // Stop symbol (indeks 106) memiliki 7 digit berjumlah 13 modul
+    const stopDigits = CODE128_PATTERNS[106].split("").map(Number);
+    expect(stopDigits).toHaveLength(7);
+    expect(stopDigits.reduce((a, b) => a + b, 0)).toBe(13);
+  });
+
+  it("menghitung checksum modulo-103 dengan akurat untuk kode buku pustaka", () => {
+    // Contoh: "BK-PNB-001"
+    const res = encodeCode128B("BK-PNB-001");
+    // Start B (104) + 10 chars + checksum + Stop
+    // Hitung manual checksum: 104 + sum((ascii - 32) * (idx + 1))
+    const text = "BK-PNB-001";
+    let expectedSum = 104;
+    for (let i = 0; i < text.length; i++) {
+      expectedSum += (text.charCodeAt(i) - 32) * (i + 1);
+    }
+    expect(res.checksum).toBe(expectedSum % 103);
+    // 1 Start + 10 data + 1 checksum = 12 simbol (@6 elemen) + 1 Stop (7 elemen) = 79 elemen
+    expect(res.bars).toHaveLength(79);
+    // 12 simbol @11 modul + stop 13 modul + quiet zone 2*10 modul = 165 modul
+    expect(res.totalModules).toBe(165);
+  });
+
+  it("menolak string kosong atau karakter di luar ASCII standar dan menghasilkan SVG valid", () => {
+    expect(isValidCode128B("BK-PNB-001")).toBe(true);
+    expect(isValidCode128B("")).toBe(false);
+    expect(isValidCode128B("BK-🚀")).toBe(false);
+
+    const svg = generateCode128Svg("BK-PNB-001");
+    expect(svg).toContain("<svg");
+    expect(svg).toContain('aria-label="Barcode BK-PNB-001"');
+    expect(svg).toContain("<rect");
+    expect(svg).toContain(">BK-PNB-001</text>");
+  });
+});
+
+describe("Aturan Bisnis Peminjaman, Denda & Keamanan Tautan Perpustakaan", () => {
+  it("menghitung selisih hari WIB, tanggal jatuh tempo, dan denda keterlambatan secara presisi", () => {
+    expect(addDaysWib("2026-12-08", 7)).toBe("2026-12-15");
+    expect(addDaysWib("2026-12-28", 5)).toBe("2027-01-02");
+    expect(diffCalendarDays("2026-12-08", "2026-12-12")).toBe(4);
+
+    const onTime = calculateLoanFine("2026-12-15", "2026-12-15", 1000);
+    expect(onTime).toEqual({
+      hariTerlambat: 0,
+      dendaNominal: 0,
+      isOverdue: false,
+    });
+
+    const early = calculateLoanFine("2026-12-15", "2026-12-10", 1000);
+    expect(early).toEqual({
+      hariTerlambat: 0,
+      dendaNominal: 0,
+      isOverdue: false,
+    });
+
+    const late = calculateLoanFine("2026-12-05", "2026-12-09", 1500);
+    expect(late).toEqual({
+      hariTerlambat: 4,
+      dendaNominal: 6000,
+      isOverdue: true,
+    });
+  });
+
+  it("menentukan status efektif pinjaman menjadi Terlambat setelah melewati jatuh tempo", () => {
+    expect(computeEffectiveLoanStatus("Dipinjam", "2026-12-10", "2026-12-10")).toBe(
+      "Dipinjam"
+    );
+    expect(computeEffectiveLoanStatus("Dipinjam", "2026-12-10", "2026-12-11")).toBe(
+      "Terlambat"
+    );
+    expect(
+      computeEffectiveLoanStatus("Dikembalikan", "2026-12-01", "2026-12-11")
+    ).toBe("Dikembalikan");
+  });
+
+  it("memvalidasi dan menyanitasi tautan E-Book dengan aman", () => {
+    expect(validateEbookUrl("https://www.faa.gov/sample.pdf").valid).toBe(true);
+    expect(
+      validateEbookUrl("/api/library/files/library/123-modul.pdf").valid
+    ).toBe(true);
+    expect(validateEbookUrl("javascript:alert(1)").valid).toBe(false);
+    expect(validateEbookUrl("data:text/html,<script>alert(1)</script>").valid).toBe(
+      false
+    );
+    expect(validateEbookUrl("/api/library/files/../../etc/passwd").valid).toBe(
+      false
+    );
+  });
+
+  it("membuat kode buku otomatis berurutan per kategori dan format Rupiah", () => {
+    expect(
+      generateNextBookCode(["BK-PNB-001", "BK-PNB-004", "BK-PLJ-002"], "Penerbangan")
+    ).toBe("BK-PNB-005");
+    expect(generateNextBookCode([], "Referensi")).toBe("BK-REF-001");
+    expect(formatRupiah(12500)).toMatch(/^Rp 12[.,]500$/);
+  });
+});
+
+describe("Kontrol Hak Akses (RBAC) Perpustakaan Digital 11 Peran", () => {
+  it("memberikan hak kelola penuh kepada ADMIN, SUPERADMIN, dan STAF_PERPUS", () => {
+    for (const role of ["SUPERADMIN", "ADMIN", "STAF_PERPUS"] as const) {
+      const access = computeModuleAccess([role], false);
+      expect(access.canManageLibrary).toBe(true);
+      expect(access.canViewLibrary).toBe(true);
+      expect(canAccessNavHref("/admin/perpustakaan", access)).toBe(true);
+    }
+
+    // STAF_PERPUS tidak boleh mengakses modul akademik/sistem admin lainnya
+    const perpusAccess = computeModuleAccess(["STAF_PERPUS"], false);
+    expect(canAccessNavHref("/admin/siswa", perpusAccess)).toBe(false);
+    expect(canAccessNavHref("/admin/akun", perpusAccess)).toBe(false);
+    expect(canAccessNavHref("/admin/whatsapp", perpusAccess)).toBe(false);
+  });
+
+  it("memisahkan mode lihat eksekutif KEPALA_SEKOLAH dan mode katalog STAF_SARPRAS, GURU, serta SISWA", () => {
+    const kepsek = computeModuleAccess(["KEPALA_SEKOLAH"], true);
+    expect(kepsek.canManageLibrary).toBe(false);
+    expect(kepsek.isExecutiveReadOnly).toBe(true);
+    expect(kepsek.canViewLibrary).toBe(true);
+    expect(canAccessNavHref("/admin/perpustakaan", kepsek)).toBe(true);
+
+    const sarpras = computeModuleAccess(["STAF_SARPRAS"], false);
+    expect(sarpras.canManageLibrary).toBe(false);
+    expect(sarpras.isExecutiveReadOnly).toBe(false);
+    expect(sarpras.canViewLibrary).toBe(true);
+    expect(canAccessNavHref("/admin/perpustakaan", sarpras)).toBe(true);
+
+    const guru = computeModuleAccess(["GURU"], false);
+    expect(guru.canManageLibrary).toBe(false);
+    expect(guru.canViewLibrary).toBe(true);
+    expect(canAccessNavHref("/guru/perpustakaan", guru)).toBe(true);
+
+    const siswa = computeModuleAccess(["SISWA"], false);
+    expect(siswa.canManageLibrary).toBe(false);
+    expect(siswa.canViewLibrary).toBe(true);
+    expect(canAccessNavHref("/siswa/perpustakaan", siswa)).toBe(true);
+  });
+});

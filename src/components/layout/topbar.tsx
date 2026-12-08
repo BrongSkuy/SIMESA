@@ -32,6 +32,7 @@ import {
   Award,
   MessageSquare,
   UserCheck,
+  Library,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -184,6 +185,12 @@ export const ADMIN_DROPDOWN_GROUPS: NavDropdownGroup[] = [
         href: "/admin/whatsapp",
         icon: MessageSquare,
       },
+      {
+        label: "Perpustakaan Digital",
+        description: "Katalog buku, peminjaman, cetak barcode, dan denda",
+        href: "/admin/perpustakaan",
+        icon: Library,
+      },
     ],
   },
   {
@@ -282,6 +289,19 @@ export const GURU_DROPDOWN_GROUPS: NavDropdownGroup[] = [
       },
     ],
   },
+  {
+    label: "Layanan",
+    sectionTitle: "Layanan Sekolah",
+    icon: Library,
+    items: [
+      {
+        label: "Perpustakaan Digital",
+        description: "Katalog koleksi buku, e-book, dan riwayat pinjaman",
+        href: "/guru/perpustakaan",
+        icon: Library,
+      },
+    ],
+  },
 ];
 
 export const GURU_NAV_ITEMS = [
@@ -294,6 +314,7 @@ export const GURU_NAV_ITEMS = [
   { label: "Buku Poin", href: "/guru/pelanggaran", icon: ShieldAlert },
   { label: "Konseling BK", href: "/guru/konseling", icon: HeartHandshake },
   { label: "Ekstrakurikuler", href: "/guru/ekskul", icon: Award },
+  { label: "Perpustakaan Digital", href: "/guru/perpustakaan", icon: Library },
   { label: "Leaderboard", href: "/guru/leaderboard", icon: Trophy },
 ];
 
@@ -354,6 +375,19 @@ export const SISWA_DROPDOWN_GROUPS: NavDropdownGroup[] = [
       },
     ],
   },
+  {
+    label: "Layanan",
+    sectionTitle: "Pembelajaran dan Layanan",
+    icon: Library,
+    items: [
+      {
+        label: "Perpustakaan Digital",
+        description: "Katalog koleksi buku, baca e-book, dan riwayat pinjaman",
+        href: "/siswa/perpustakaan",
+        icon: Library,
+      },
+    ],
+  },
 ];
 
 export const SISWA_NAV_ITEMS = [
@@ -364,6 +398,7 @@ export const SISWA_NAV_ITEMS = [
   { label: "Konseling BK", href: "/siswa/konseling", icon: HeartHandshake },
   { label: "Ekstrakurikuler", href: "/siswa/ekskul", icon: Award },
   { label: "Pantauan Orang Tua", href: "/siswa/monitoring-ortu", icon: UserCheck },
+  { label: "Perpustakaan Digital", href: "/siswa/perpustakaan", icon: Library },
   { label: "Leaderboard", href: "/siswa/leaderboard", icon: Trophy },
 ];
 

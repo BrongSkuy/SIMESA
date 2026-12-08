@@ -608,6 +608,119 @@ export const parentAcknowledgements = sqliteTable(
   ]
 );
 
+// --- Perpustakaan Digital: Katalog Buku & E-Book (Fitur 8) ---
+export const libraryBooks = sqliteTable(
+  "library_books",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    kodeBuku: text("kode_buku").notNull().unique(),
+    isbn: text("isbn"),
+    judul: text("judul").notNull(),
+    penulis: text("penulis").notNull(),
+    penerbit: text("penerbit"),
+    tahunTerbit: integer("tahun_terbit"),
+    kategori: text("kategori", {
+      enum: ["Pelajaran", "Penerbangan", "Fiksi", "Referensi", "Umum"],
+    })
+      .notNull()
+      .default("Umum"),
+    jenisBuku: text("jenis_buku", {
+      enum: ["Fisik", "E-Book", "Keduanya"],
+    })
+      .notNull()
+      .default("Fisik"),
+    lokasiRak: text("lokasi_rak"),
+    stokTotal: integer("stok_total").notNull().default(1),
+    stokTersedia: integer("stok_tersedia").notNull().default(1),
+    deskripsi: text("deskripsi"),
+    coverUrl: text("cover_url"),
+    ebookUrl: text("ebook_url"),
+    ebookStorageProvider: text("ebook_storage_provider", {
+      enum: ["EXTERNAL", "BLOB_PRIVATE", "LOCAL"],
+    }),
+    ebookFileName: text("ebook_file_name"),
+    status: text("status", { enum: ["Tersedia", "Tidak Aktif"] })
+      .notNull()
+      .default("Tersedia"),
+    createdAt: text("created_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+    updatedAt: text("updated_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (table) => [
+    uniqueIndex("library_books_kode_idx").on(table.kodeBuku),
+    index("library_books_kategori_idx").on(table.kategori),
+    index("library_books_status_idx").on(table.status),
+  ]
+);
+
+// --- Perpustakaan Digital: Sirkulasi Peminjaman & Denda (Fitur 8) ---
+export const libraryLoans = sqliteTable(
+  "library_loans",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    kodePeminjaman: text("kode_peminjaman").notNull().unique(),
+    bookId: text("book_id").notNull(),
+    borrowerUserId: text("borrower_user_id").notNull(),
+    borrowerName: text("borrower_name").notNull(),
+    borrowerType: text("borrower_type", {
+      enum: ["SISWA", "GURU", "STAF"],
+    }).notNull(),
+    borrowerIdentity: text("borrower_identity").notNull(),
+    borrowerKelas: text("borrower_kelas"),
+    tanggalPinjam: text("tanggal_pinjam").notNull(),
+    tanggalJatuhTempo: text("tanggal_jatuh_tempo").notNull(),
+    tanggalKembali: text("tanggal_kembali"),
+    status: text("status", {
+      enum: ["Dipinjam", "Dikembalikan", "Terlambat", "Hilang"],
+    })
+      .notNull()
+      .default("Dipinjam"),
+    hariTerlambat: integer("hari_terlambat").notNull().default(0),
+    dendaNominal: integer("denda_nominal").notNull().default(0),
+    statusDenda: text("status_denda", {
+      enum: ["Tidak Ada", "Belum Lunas", "Lunas", "Dibebaskan"],
+    })
+      .notNull()
+      .default("Tidak Ada"),
+    catatan: text("catatan"),
+    processedBy: text("processed_by").notNull(),
+    processedByUserId: text("processed_by_user_id").notNull(),
+    createdAt: text("created_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+    updatedAt: text("updated_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (table) => [
+    uniqueIndex("library_loans_kode_idx").on(table.kodePeminjaman),
+    index("library_loans_book_idx").on(table.bookId),
+    index("library_loans_user_idx").on(table.borrowerUserId),
+    index("library_loans_status_idx").on(table.status),
+    index("library_loans_due_idx").on(table.tanggalJatuhTempo),
+  ]
+);
+
+// --- Perpustakaan Digital: Pengaturan Aturan Pinjam & Denda (Fitur 8) ---
+export const librarySettings = sqliteTable("library_settings", {
+  id: text("id").primaryKey().default("default"),
+  dendaPerHari: integer("denda_per_hari").notNull().default(1000),
+  lamaPinjamMaksHari: integer("lama_pinjam_maks_hari").notNull().default(7),
+  maksBukuPerPeminjam: integer("maks_buku_per_peminjam").notNull().default(3),
+  dendaBukuHilang: integer("denda_buku_hilang").notNull().default(50000),
+  updatedBy: text("updated_by"),
+  updatedAt: text("updated_at")
+    .notNull()
+    .$defaultFn(() => new Date().toISOString()),
+});
+
 // ============================================================
 // Type exports
 // ============================================================
@@ -658,3 +771,8 @@ export type WhatsappLog = typeof whatsappLogs.$inferSelect;
 export type NewWhatsappLog = typeof whatsappLogs.$inferInsert;
 export type ParentAcknowledgement = typeof parentAcknowledgements.$inferSelect;
 export type NewParentAcknowledgement = typeof parentAcknowledgements.$inferInsert;
+export type LibraryBook = typeof libraryBooks.$inferSelect;
+export type NewLibraryBook = typeof libraryBooks.$inferInsert;
+export type LibraryLoan = typeof libraryLoans.$inferSelect;
+export type NewLibraryLoan = typeof libraryLoans.$inferInsert;
+export type LibrarySettingsRow = typeof librarySettings.$inferSelect;

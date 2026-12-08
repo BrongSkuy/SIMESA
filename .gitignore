@@ -53,3 +53,6 @@ template surat/
 # temporary test scratch
 scratch/
 next-env.d.ts
+
+# local uploads fallback
+/public/uploads/

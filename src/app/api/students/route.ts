@@ -15,13 +15,14 @@ export async function GET(request: NextRequest) {
   }
 
   const { access } = authCtx;
-  const canReadStudents =
+  const canReadFullStudents =
     access.canViewMasterData ||
     access.canViewAttendance ||
     access.canViewGrades ||
     access.canViewCounseling ||
     access.canViewViolations ||
     access.canViewExtracurricular;
+  const canReadStudents = canReadFullStudents || access.canManageLibrary;
   if (!canReadStudents) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -45,14 +46,49 @@ export async function GET(request: NextRequest) {
     conditions.push(eq(students.kelas, kelas));
   }
 
-  const result =
-    conditions.length > 0
+  const whereClause =
+    conditions.length === 0
+      ? undefined
+      : conditions.length === 1
+        ? conditions[0]
+        : and(...conditions);
+
+  if (!canReadFullStudents) {
+    const librarySafeResult = whereClause
       ? await db
-          .select()
+          .select({
+            id: students.id,
+            userId: students.userId,
+            nis: students.nis,
+            namaLengkap: students.namaLengkap,
+            kelas: students.kelas,
+            angkatan: students.angkatan,
+            jenisKelamin: students.jenisKelamin,
+            status: students.status,
+          })
           .from(students)
-          .where(conditions.length === 1 ? conditions[0] : and(...conditions))
+          .where(whereClause)
           .all()
-      : await db.select().from(students).all();
+      : await db
+          .select({
+            id: students.id,
+            userId: students.userId,
+            nis: students.nis,
+            namaLengkap: students.namaLengkap,
+            kelas: students.kelas,
+            angkatan: students.angkatan,
+            jenisKelamin: students.jenisKelamin,
+            status: students.status,
+          })
+          .from(students)
+          .all();
+
+    return NextResponse.json(librarySafeResult);
+  }
+
+  const result = whereClause
+    ? await db.select().from(students).where(whereClause).all()
+    : await db.select().from(students).all();
 
   return NextResponse.json(result);
 }

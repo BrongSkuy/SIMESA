@@ -20,6 +20,8 @@ import {
   DEFAULT_TIMEZONE,
   DEFAULT_WHATSAPP_TEMPLATES,
 } from "../lib/whatsapp";
+import { getTodayWIB } from "../lib/utils";
+import { addDaysWib } from "../lib/library";
 import * as dotenv from "dotenv";
 
 // Load environment variables
@@ -1024,6 +1026,249 @@ async function seed() {
         `   ✅ Kontak WA Ortu Demo: ${existing[0].namaLengkap} (${demo.nis}) -> ${demo.namaOrtu} (${demo.noWaOrtu})`
       );
     }
+  }
+
+  // ==========================================
+  // 12. Perpustakaan Digital (Fitur 8)
+  // ==========================================
+  console.log("\n📚 Seeding Perpustakaan Digital defaults & sample books...");
+  await db
+    .insert(schema.librarySettings)
+    .values({
+      id: "default",
+      dendaPerHari: 1000,
+      lamaPinjamMaksHari: 7,
+      maksBukuPerPeminjam: 3,
+      dendaBukuHilang: 50000,
+      updatedBy: "Sistem Seed",
+      updatedAt: nowIso,
+    })
+    .onConflictDoNothing()
+    .catch(() => {});
+
+  const existingLibraryBooks = await db.select().from(schema.libraryBooks);
+  if (existingLibraryBooks.length === 0) {
+    const sampleBooks = [
+      {
+        kodeBuku: "BK-PNB-001",
+        isbn: "978-602-1234-01-1",
+        judul: "Dasar-Dasar Aerodinamika Pesawat Udara",
+        penulis: "Ir. Bambang Dirgantara, M.T.",
+        penerbit: "Pustaka Penerbangan Nusantara",
+        tahunTerbit: 2024,
+        kategori: "Penerbangan" as const,
+        jenisBuku: "Keduanya" as const,
+        lokasiRak: "Rak A-01",
+        stokTotal: 6,
+        stokTersedia: 5,
+        deskripsi:
+          "Pengantar prinsip gaya angkat, hambatan udara, profil sayap, serta stabilitas terbang untuk siswa jurusan teknologi pesawat udara.",
+        ebookUrl: "https://www.faa.gov/sites/faa.gov/files/04_phak_ch2.pdf",
+        ebookStorageProvider: "EXTERNAL" as const,
+        status: "Tersedia" as const,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        kodeBuku: "BK-PNB-002",
+        isbn: "978-602-1234-02-8",
+        judul: "Sistem Instrumen dan Avionika Modern",
+        penulis: "Dr. Hendra Wijaya",
+        penerbit: "Dirgantara Press",
+        tahunTerbit: 2025,
+        kategori: "Penerbangan" as const,
+        jenisBuku: "Fisik" as const,
+        lokasiRak: "Rak A-02",
+        stokTotal: 4,
+        stokTersedia: 3,
+        deskripsi:
+          "Panduan instrumen kokpit terpadu, sistem navigasi elektronik, serta prosedur kalibrasi avionika pesawat ringan dan komersial.",
+        status: "Tersedia" as const,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        kodeBuku: "BK-PNB-003",
+        isbn: "978-602-1234-03-5",
+        judul: "Prosedur Keselamatan Hangar dan Pemeliharaan Rangka",
+        penulis: "Capt. Rahmat Hidayat",
+        penerbit: "Dirgantara Press",
+        tahunTerbit: 2024,
+        kategori: "Penerbangan" as const,
+        jenisBuku: "E-Book" as const,
+        lokasiRak: "Digital-01",
+        stokTotal: 1,
+        stokTersedia: 1,
+        deskripsi:
+          "Modul keselamatan kerja di area apron dan hangar pemeliharaan pesawat sesuai standar kelaikudaraan.",
+        ebookUrl: "https://www.faa.gov/sites/faa.gov/files/03_phak_ch1.pdf",
+        ebookStorageProvider: "EXTERNAL" as const,
+        status: "Tersedia" as const,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        kodeBuku: "BK-PLJ-001",
+        isbn: "978-602-244-101-2",
+        judul: "Matematika Terapan Teknik SMK",
+        penulis: "Dra. Sri Wahyuni, M.Pd.",
+        penerbit: "Erlangga Pendidikan",
+        tahunTerbit: 2024,
+        kategori: "Pelajaran" as const,
+        jenisBuku: "Fisik" as const,
+        lokasiRak: "Rak B-01",
+        stokTotal: 10,
+        stokTersedia: 10,
+        deskripsi:
+          "Materi aljabar vektor, trigonometri terapan, dan kalkulus dasar untuk kebutuhan teknik penerbangan.",
+        status: "Tersedia" as const,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        kodeBuku: "BK-PLJ-002",
+        isbn: "978-602-244-102-9",
+        judul: "Fisika Mekanika dan Termodinamika",
+        penulis: "Prof. Agus Santoso",
+        penerbit: "Graha Ilmu",
+        tahunTerbit: 2023,
+        kategori: "Pelajaran" as const,
+        jenisBuku: "Keduanya" as const,
+        lokasiRak: "Rak B-02",
+        stokTotal: 8,
+        stokTersedia: 8,
+        deskripsi:
+          "Pembahasan hukum gerak, fluida dinamika, dan prinsip mesin turbin gas untuk kelas X dan XI.",
+        ebookUrl: "https://openstax.org/details/books/college-physics-2e",
+        ebookStorageProvider: "EXTERNAL" as const,
+        status: "Tersedia" as const,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        kodeBuku: "BK-REF-001",
+        isbn: "978-602-500-011-4",
+        judul: "Kamus Istilah Teknik Penerbangan Inggris Indonesia",
+        penulis: "Tim Kurikulum SMKPD",
+        penerbit: "Balai Pustaka Teknik",
+        tahunTerbit: 2025,
+        kategori: "Referensi" as const,
+        jenisBuku: "Fisik" as const,
+        lokasiRak: "Rak R-01",
+        stokTotal: 5,
+        stokTersedia: 5,
+        deskripsi:
+          "Referensi ribuan istilah teknis mesin pesawat, kelistrikan udara, dan komunikasi menara pengawas.",
+        status: "Tersedia" as const,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        kodeBuku: "BK-FKS-001",
+        isbn: "978-602-881-045-0",
+        judul: "Jejak Sayap di Langit Nusantara",
+        penulis: "Nadia Kartika",
+        penerbit: "Bentang Literasi",
+        tahunTerbit: 2024,
+        kategori: "Fiksi" as const,
+        jenisBuku: "Fisik" as const,
+        lokasiRak: "Rak F-01",
+        stokTotal: 4,
+        stokTersedia: 4,
+        deskripsi:
+          "Novel inspiratif tentang ketekunan siswa sekolah penerbangan merancang pesawat perintis pertama di daerah.",
+        status: "Tersedia" as const,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        kodeBuku: "BK-UMM-001",
+        isbn: "978-602-990-012-7",
+        judul: "Etika Profesi dan Budaya Kerja Industri Dirgantara",
+        penulis: "Drs. M. Cholil, S.Pd.",
+        penerbit: "Dirgantara Press",
+        tahunTerbit: 2025,
+        kategori: "Umum" as const,
+        jenisBuku: "Keduanya" as const,
+        lokasiRak: "Rak U-01",
+        stokTotal: 6,
+        stokTersedia: 6,
+        deskripsi:
+          "Panduan sikap kerja presisi, kedisiplinan, dan standar keselamatan kerja sebelum praktik kerja lapangan.",
+        ebookUrl: "https://www.faa.gov/regulations_policies/handbooks_manuals/aviation",
+        ebookStorageProvider: "EXTERNAL" as const,
+        status: "Tersedia" as const,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+    ];
+
+    const insertedBooks = await db
+      .insert(schema.libraryBooks)
+      .values(sampleBooks)
+      .returning();
+
+    const bookAero = insertedBooks.find((b) => b.kodeBuku === "BK-PNB-001");
+    const bookAvionika = insertedBooks.find((b) => b.kodeBuku === "BK-PNB-002");
+    const todayWib = getTodayWIB();
+    const andiStudent = allStuds.find((s) => s.nis === "2024001");
+    const dewiStudent = allStuds.find((s) => s.nis === "2024002");
+
+    if (bookAero && andiStudent) {
+      await db
+        .insert(schema.libraryLoans)
+        .values({
+          kodePeminjaman: `PJM-${todayWib.replace(/-/g, "")}-001`,
+          bookId: bookAero.id,
+          borrowerUserId: andiStudent.userId,
+          borrowerName: andiStudent.namaLengkap,
+          borrowerType: "SISWA",
+          borrowerIdentity: andiStudent.nis,
+          borrowerKelas: andiStudent.kelas,
+          tanggalPinjam: addDaysWib(todayWib, -2),
+          tanggalJatuhTempo: addDaysWib(todayWib, 5),
+          status: "Dipinjam",
+          hariTerlambat: 0,
+          dendaNominal: 0,
+          statusDenda: "Tidak Ada",
+          catatan: "Peminjaman praktikum aerodinamika",
+          processedBy: "Nurul Hidayah, A.Md.",
+          processedByUserId: "seed-perpus",
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        })
+        .onConflictDoNothing()
+        .catch(() => {});
+    }
+
+    if (bookAvionika && dewiStudent) {
+      await db
+        .insert(schema.libraryLoans)
+        .values({
+          kodePeminjaman: `PJM-${todayWib.replace(/-/g, "")}-002`,
+          bookId: bookAvionika.id,
+          borrowerUserId: dewiStudent.userId,
+          borrowerName: dewiStudent.namaLengkap,
+          borrowerType: "SISWA",
+          borrowerIdentity: dewiStudent.nis,
+          borrowerKelas: dewiStudent.kelas,
+          tanggalPinjam: addDaysWib(todayWib, -10),
+          tanggalJatuhTempo: addDaysWib(todayWib, -3),
+          status: "Dipinjam",
+          hariTerlambat: 0,
+          dendaNominal: 0,
+          statusDenda: "Tidak Ada",
+          catatan: "Referensi tugas avionika kelas X-A",
+          processedBy: "Nurul Hidayah, A.Md.",
+          processedByUserId: "seed-perpus",
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        })
+        .onConflictDoNothing()
+        .catch(() => {});
+    }
+
+    console.log(`   ✅ Seeded 8 library books & 2 sample loan records`);
   }
 
   // ==========================================

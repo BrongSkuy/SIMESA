@@ -24,6 +24,8 @@ import {
   extracurriculars,
   whatsappLogs,
   parentAcknowledgements,
+  libraryLoans,
+  libraryBooks,
 } from "@/db/schema";
 import {
   user,
@@ -36,6 +38,7 @@ import { getRequestAuth, getRequestIp } from "@/lib/rbac-server";
 import { logActivity } from "@/lib/audit-server";
 import { ensureExtracurricularTables } from "@/lib/ekskul-db";
 import { ensureParentAcknowledgementsTable } from "@/lib/parent-monitoring-db";
+import { ensureLibraryTables } from "@/lib/library-db";
 
 // POST /api/system/reset — Reset (delete) all operational data (khusus SUPERADMIN)
 export async function POST() {
@@ -53,8 +56,11 @@ export async function POST() {
   try {
     await ensureExtracurricularTables();
     await ensureParentAcknowledgementsTable();
+    await ensureLibraryTables();
     await db.transaction(async (tx) => {
       // Delete in order to avoid FK / orphan issues (most dependent first)
+      await tx.delete(libraryLoans);
+      await tx.delete(libraryBooks);
       await tx.delete(extracurricularEnrollments);
       await tx.delete(extracurriculars);
       await tx.delete(spkResults);
