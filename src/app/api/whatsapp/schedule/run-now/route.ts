@@ -55,10 +55,10 @@ export async function POST(request: NextRequest) {
       summary,
     });
   } catch (error: unknown) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Gagal menjalankan pengiriman jadwal otomatis";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[POST /api/whatsapp/schedule/run-now] Error:", error);
+    return NextResponse.json(
+      { error: "Gagal menjalankan pengiriman jadwal otomatis." },
+      { status: 500 }
+    );
   }
 }

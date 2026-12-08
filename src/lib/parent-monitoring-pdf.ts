@@ -25,10 +25,12 @@ async function loadImageAsDataUrl(src: string): Promise<string | null> {
 }
 
 function sanitizeFileSegment(val: string): string {
-  return val
-    .trim()
-    .replace(/[^a-zA-Z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "");
+  return (
+    (val || "")
+      .trim()
+      .replace(/[^a-zA-Z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "") || "siswa"
+  );
 }
 
 /**
@@ -201,7 +203,9 @@ export async function downloadParentMonitoringPdf(
     body: [
       [
         report.kehadiran.statusHariIni,
-        `${report.kehadiran.persentaseSemester}%`,
+        report.kehadiran.totalSesi > 0
+          ? `${report.kehadiran.persentaseSemester}%`
+          : "-",
         String(report.kehadiran.totalHadir),
         String(report.kehadiran.totalIzin),
         String(report.kehadiran.totalSakit),
@@ -215,6 +219,10 @@ export async function downloadParentMonitoringPdf(
 
   // 5. Capaian Nilai Akademik vs KKM
   cursorY = getLastY() + 6;
+  if (cursorY > 250) {
+    doc.addPage();
+    cursorY = 20;
+  }
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9.5);
   doc.text("B. Capaian Nilai Akademik Terhadap KKM", marginX, cursorY);
@@ -248,6 +256,10 @@ export async function downloadParentMonitoringPdf(
 
   // 6. Catatan Wali Kelas & Kedisiplinan
   cursorY = getLastY() + 6;
+  if (cursorY > 240) {
+    doc.addPage();
+    cursorY = 20;
+  }
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9.5);
   doc.text("C. Catatan Pembinaan dan Kedisiplinan", marginX, cursorY);

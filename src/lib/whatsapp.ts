@@ -86,7 +86,7 @@ export const SESSION_STATE_LABELS: Record<WhatsappSessionState, string> = {
   DISCONNECTED: "Belum Terhubung",
   CONNECTING: "Sedang Menghubungkan",
   QR_READY: "Menunggu Pindai QR",
-  PAIRING_CODE_READY: "Kode Pairing Siap",
+  PAIRING_CODE_READY: "Kode Tautan Siap",
   CONNECTED: "Terhubung",
   ERROR: "Gangguan Koneksi",
 };
@@ -332,7 +332,7 @@ export function formatTanggalIndonesiaLengkap(isoDate: string): string {
   return `${day} ${BULAN_ID[monthIdx]} ${year}`;
 }
 
-function parseTimeToMinutes(hhmm: string): number | null {
+export function parseTimeToMinutes(hhmm: string): number | null {
   const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec((hhmm || "").trim());
   if (!match) return null;
   return Number(match[1]) * 60 + Number(match[2]);

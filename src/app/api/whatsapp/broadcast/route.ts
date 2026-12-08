@@ -9,7 +9,30 @@ import {
 } from "@/lib/api-validation";
 import { logActivity } from "@/lib/audit-server";
 import { sendManualOrBroadcastWhatsapp } from "@/lib/whatsapp-server";
-import { normalizeIndonesiaPhone } from "@/lib/whatsapp";
+import { getCurrentWibParts, normalizeIndonesiaPhone } from "@/lib/whatsapp";
+
+function isValidScheduleStamp(stamp: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(
+    stamp
+  );
+  if (!m) return false;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const hour = Number(m[4]);
+  const minute = Number(m[5]);
+  const second = Number(m[6] || "0");
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59) {
+    return false;
+  }
+  const d = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+  return (
+    d.getUTCFullYear() === year &&
+    d.getUTCMonth() === month - 1 &&
+    d.getUTCDate() === day
+  );
+}
 
 // POST /api/whatsapp/broadcast — kirim siaran pengumuman ke orang tua (sekarang atau terjadwal)
 export async function POST(request: NextRequest) {
@@ -26,17 +49,25 @@ export async function POST(request: NextRequest) {
   const { targetScope, targetValue, studentIds, templateKode, pesan, scheduleAt } =
     parsed.data;
 
-  if (
-    scheduleAt &&
-    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(scheduleAt)
-  ) {
-    return NextResponse.json(
-      {
-        error:
-          "Format waktu jadwal harus YYYY-MM-DDTHH:MM (contoh 2026-12-07T08:00).",
-      },
-      { status: 400 }
-    );
+  if (scheduleAt) {
+    if (!isValidScheduleStamp(scheduleAt)) {
+      return NextResponse.json(
+        {
+          error:
+            "Format waktu jadwal tidak valid. Gunakan YYYY-MM-DDTHH:MM dengan tanggal dan jam yang benar.",
+        },
+        { status: 400 }
+      );
+    }
+    const normalizedStamp = scheduleAt.slice(0, 16);
+    if (normalizedStamp <= getCurrentWibParts().stamp) {
+      return NextResponse.json(
+        {
+          error: "Waktu jadwal siaran harus lebih lambat dari waktu WIB saat ini.",
+        },
+        { status: 400 }
+      );
+    }
   }
 
   try {
@@ -167,10 +198,10 @@ export async function POST(request: NextRequest) {
       scheduledToVercel: result.scheduledToVercel,
     });
   } catch (error: unknown) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Gagal memproses siaran pengumuman WhatsApp";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[POST /api/whatsapp/broadcast] Error:", error);
+    return NextResponse.json(
+      { error: "Gagal memproses siaran pengumuman WhatsApp." },
+      { status: 500 }
+    );
   }
 }

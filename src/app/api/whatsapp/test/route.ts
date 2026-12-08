@@ -98,8 +98,10 @@ export async function POST(request: NextRequest) {
       queuedCount: result.queuedCount,
     });
   } catch (error: unknown) {
-    const message =
-      error instanceof Error ? error.message : "Gagal mengirim pesan uji";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[POST /api/whatsapp/test] Error:", error);
+    return NextResponse.json(
+      { error: "Gagal mengirim pesan uji." },
+      { status: 500 }
+    );
   }
 }

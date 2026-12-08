@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { whatsappLogs } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq, lt } from "drizzle-orm";
 import { getRequestAuth, getRequestIp } from "@/lib/rbac-server";
 import { logActivity } from "@/lib/audit-server";
 import {
@@ -38,6 +38,13 @@ export async function POST(
       );
     }
 
+    if (existing.status !== "Gagal") {
+      return NextResponse.json(
+        { error: "Hanya pesan berstatus Gagal yang dapat dikirim ulang." },
+        { status: 400 }
+      );
+    }
+
     const settings = await getOrInitWhatsappSettings();
     if (existing.retryCount >= settings.retryLimit) {
       return NextResponse.json(
@@ -61,8 +68,21 @@ export async function POST(
           : "Masuk antrean kirim ulang",
         sentAt: isSimulation ? nowIso : null,
       })
-      .where(eq(whatsappLogs.id, id))
+      .where(
+        and(
+          eq(whatsappLogs.id, id),
+          eq(whatsappLogs.status, "Gagal"),
+          lt(whatsappLogs.retryCount, settings.retryLimit)
+        )
+      )
       .returning();
+
+    if (!updated) {
+      return NextResponse.json(
+        { error: "Status pesan berubah atau batas kirim ulang telah tercapai." },
+        { status: 409 }
+      );
+    }
 
     if (!isSimulation) {
       await publishWhatsappQueueJob({
@@ -85,8 +105,10 @@ export async function POST(
 
     return NextResponse.json({ success: true, log: updated });
   } catch (error: unknown) {
-    const message =
-      error instanceof Error ? error.message : "Gagal memproses kirim ulang";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[POST /api/whatsapp/retry/[id]] Error:", error);
+    return NextResponse.json(
+      { error: "Gagal memproses kirim ulang pesan." },
+      { status: 500 }
+    );
   }
 }

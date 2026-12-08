@@ -19,8 +19,10 @@ import {
   renderWhatsappTemplate,
 } from "@/lib/whatsapp";
 import {
+  computeScheduleCallbackToken,
   decryptAuthPayload,
   encryptAuthPayload,
+  verifyScheduleCallbackToken,
 } from "@/lib/whatsapp-crypto";
 import { canAccessNavHref, computeModuleAccess } from "@/lib/rbac";
 
@@ -89,6 +91,43 @@ describe("WhatsApp Bot Utilities (Fitur 14)", () => {
     expect(() =>
       decryptAuthPayload(encrypted, "wrong-secret-key")
     ).toThrow();
+  });
+
+  it("computes and verifies HMAC schedule callback tokens securely", () => {
+    const token = computeScheduleCallbackToken(
+      "SCHEDULED_DAILY",
+      "test-secret-key-32-chars"
+    );
+    expect(token).toMatch(/^[a-f0-9]{64}$/);
+    expect(
+      verifyScheduleCallbackToken(
+        "SCHEDULED_DAILY",
+        token,
+        "test-secret-key-32-chars"
+      )
+    ).toBe(true);
+    expect(
+      verifyScheduleCallbackToken(
+        "SCHEDULED_BROADCAST",
+        token,
+        "test-secret-key-32-chars"
+      )
+    ).toBe(false);
+    expect(
+      verifyScheduleCallbackToken(
+        "SCHEDULED_DAILY",
+        "tampered-token",
+        "test-secret-key-32-chars"
+      )
+    ).toBe(false);
+    expect(
+      verifyScheduleCallbackToken(
+        "SCHEDULED_DAILY",
+        null,
+        "test-secret-key-32-chars"
+      )
+    ).toBe(false);
+    expect(SESSION_STATE_LABELS.PAIRING_CODE_READY).toBe("Kode Tautan Siap");
   });
 
   it("enforces SIMESA copywriting standards on UI labels and message templates", () => {

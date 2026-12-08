@@ -66,11 +66,11 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(filtered);
   } catch (error: unknown) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Gagal mengambil daftar nomor penerima";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[GET /api/whatsapp/recipients] Error:", error);
+    return NextResponse.json(
+      { error: "Gagal mengambil daftar nomor penerima." },
+      { status: 500 }
+    );
   }
 }
 
@@ -87,6 +87,17 @@ export async function PATCH(request: NextRequest) {
   const parsed = await parseJsonBody(request, whatsappRecipientPatchSchema);
   if (!parsed.success) return parsed.response;
   const { studentId, namaOrtu, noWaOrtu, waOptIn } = parsed.data;
+
+  if (
+    namaOrtu === undefined &&
+    noWaOrtu === undefined &&
+    waOptIn === undefined
+  ) {
+    return NextResponse.json(
+      { error: "Tidak ada data kontak yang diperbarui." },
+      { status: 400 }
+    );
+  }
 
   let normalizedPhone: string | null = null;
   if (noWaOrtu !== undefined && noWaOrtu !== null && noWaOrtu.trim() !== "") {
@@ -163,10 +174,10 @@ export async function PATCH(request: NextRequest) {
       },
     });
   } catch (error: unknown) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Gagal memperbarui kontak penerima";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[PATCH /api/whatsapp/recipients] Error:", error);
+    return NextResponse.json(
+      { error: "Gagal memperbarui kontak penerima." },
+      { status: 500 }
+    );
   }
 }

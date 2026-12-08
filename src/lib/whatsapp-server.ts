@@ -17,6 +17,8 @@ import { Schedules, SchedulesApiError } from "@vercel/schedules";
 import { QueueClient } from "@vercel/queue";
 import { DEFAULT_PERIODE, getTodayWIB } from "@/lib/utils";
 import { SCHOOL_IDENTITY } from "@/lib/school-letterhead";
+import { formatAttendanceMapelLabel } from "@/lib/attendance-access";
+import { computeScheduleCallbackToken } from "@/lib/whatsapp-crypto";
 import {
   buildAttendanceKey,
   buildCronExpression,
@@ -33,6 +35,7 @@ import {
   normalizeIndonesiaPhone,
   parseJsonNumberArray,
   parseJsonStringArray,
+  parseTimeToMinutes,
   renderWhatsappTemplate,
   WHATSAPP_ATTENDANCE_STATUSES,
   WHATSAPP_QUEUE_TOPIC,
@@ -163,6 +166,11 @@ export async function syncVercelDynamicSchedule(
   const cron = buildCronExpression(settings.scheduledTime, days);
   const name = settings.vercelScheduleName || DEFAULT_SCHEDULE_NAME;
   const timezone = settings.timezone || DEFAULT_TIMEZONE;
+  const shouldEnableDailySchedule =
+    Boolean(settings.autoScheduleEnabled) &&
+    (settings.triggerMode === "SCHEDULED_DAILY" ||
+      settings.triggerMode === "HYBRID");
+  const callbackToken = computeScheduleCallbackToken("SCHEDULED_DAILY");
 
   try {
     try {
@@ -171,7 +179,7 @@ export async function syncVercelDynamicSchedule(
         expression: { type: "cron", cron },
         timezone,
         target: { topic: WHATSAPP_SCHEDULE_TOPIC },
-        payload: { kind: "SCHEDULED_DAILY" },
+        payload: { kind: "SCHEDULED_DAILY", callbackToken },
       });
     } catch (err) {
       if (
@@ -183,14 +191,14 @@ export async function syncVercelDynamicSchedule(
           expression: { type: "cron", cron },
           timezone,
           target: { topic: WHATSAPP_SCHEDULE_TOPIC },
-          payload: { kind: "SCHEDULED_DAILY" },
+          payload: { kind: "SCHEDULED_DAILY", callbackToken },
         });
       } else {
         throw err;
       }
     }
 
-    if (settings.autoScheduleEnabled) {
+    if (shouldEnableDailySchedule) {
       try {
         await Schedules.enable({ name });
       } catch (err) {
@@ -204,13 +212,15 @@ export async function syncVercelDynamicSchedule(
         }
       }
     } else {
-      await Schedules.disable({ name });
+      await Schedules.disable({ name }).catch(() => {});
     }
 
     const syncedAt = new Date().toISOString();
-    const statusText = settings.autoScheduleEnabled
+    const statusText = shouldEnableDailySchedule
       ? `Jadwal otomatis aktif di server (${settings.scheduledTime} WIB)`
-      : "Jadwal otomatis dinonaktifkan di server";
+      : settings.triggerMode === "REALTIME_ON_ALFA"
+        ? "Jadwal harian nonaktif (mode otomatis seketika saat Alfa)"
+        : "Jadwal otomatis dinonaktifkan di server";
 
     await db
       .update(whatsappSettings)
@@ -223,7 +233,7 @@ export async function syncVercelDynamicSchedule(
     return { synced: true, statusText, cron };
   } catch {
     const statusText =
-      "Pengaturan tersimpan di basis data (sinkronisasi jadwal otomatis aktif saat berjalan di Vercel)";
+      "Pengaturan tersimpan di sistem sekolah (sinkronisasi jadwal otomatis aktif di server)";
     await db
       .update(whatsappSettings)
       .set({
@@ -322,7 +332,10 @@ export async function dispatchDailyAttendanceNotifications(params: {
   >();
   for (const row of matchingRows) {
     const list = byStudent.get(row.studentId) || [];
-    list.push({ mapel: row.mapel || "Presensi Harian", status: row.status });
+    list.push({
+      mapel: formatAttendanceMapelLabel(row.mapel),
+      status: row.status,
+    });
     byStudent.set(row.studentId, list);
   }
 
@@ -401,7 +414,7 @@ export async function dispatchDailyAttendanceNotifications(params: {
       status_kehadiran: primaryStatus,
       tanggal: tanggalLabel,
       jam_kirim: `${settings.scheduledTime} WIB`,
-      mapel: sessions[0]?.mapel || "Presensi Harian",
+      mapel: sessions[0]?.mapel || "Absen Pagi (Wali Kelas)",
       ringkasan_mapel: ringkasanMapel,
       nama_sekolah: SCHOOL_IDENTITY.namaSekolahTitle,
       nama_pengirim: settings.senderName,
@@ -472,6 +485,12 @@ export async function dispatchRealtimeAlfaNotifications(params: {
   };
 
   try {
+    // Hanya kirim notifikasi seketika untuk pencatatan presensi tanggal hari ini (WIB),
+    // agar edit riwayat presensi masa lalu tidak memicu peringatan Alfa hari ini.
+    if (params.tanggal !== getTodayWIB()) {
+      return summary;
+    }
+
     const alfaIds = params.records
       .filter((r) => r.status === "Alfa")
       .map((r) => r.studentId);
@@ -496,11 +515,10 @@ export async function dispatchRealtimeAlfaNotifications(params: {
       .all();
 
     const tanggalLabel = formatTanggalIndonesiaLengkap(params.tanggal);
-    const mapelLabel =
-      params.mapel && params.mapel !== "Umum"
-        ? params.mapel
-        : "Presensi Harian";
-    const nowIso = new Date().toISOString();
+    const mapelLabel = formatAttendanceMapelLabel(params.mapel);
+    const nowDate = new Date();
+    const nowWib = getCurrentWibParts(nowDate);
+    const nowIso = nowDate.toISOString();
     const queuedLogIds: string[] = [];
 
     for (const siswa of siswaList) {
@@ -552,15 +570,13 @@ export async function dispatchRealtimeAlfaNotifications(params: {
         kelas: siswa.kelas,
         status_kehadiran: "Alfa",
         tanggal: tanggalLabel,
-        jam_kirim: `${settings.scheduledTime} WIB`,
+        jam_kirim: `${nowWib.timeHHMM} WIB`,
         mapel: mapelLabel,
         ringkasan_mapel: `${mapelLabel} (Alfa)`,
         nama_sekolah: SCHOOL_IDENTITY.namaSekolahTitle,
         nama_pengirim: settings.senderName,
       });
 
-      const nowDate = new Date();
-      const nowWib = getCurrentWibParts(nowDate);
       const inQuietHours = isWithinQuietHours(
         nowWib.timeHHMM,
         settings.quietHoursStart,
@@ -722,7 +738,11 @@ export async function sendManualOrBroadcastWhatsapp(params: {
           expression: { type: "single", at: params.scheduleAt },
           timezone: settings.timezone || DEFAULT_TIMEZONE,
           target: { topic: WHATSAPP_SCHEDULE_TOPIC },
-          payload: { kind: "SCHEDULED_BROADCAST", logIds: queuedLogIds },
+          payload: {
+            kind: "SCHEDULED_BROADCAST",
+            logIds: queuedLogIds,
+            callbackToken: computeScheduleCallbackToken("SCHEDULED_BROADCAST"),
+          },
         });
         scheduledToVercel = true;
       } catch {
@@ -933,6 +953,7 @@ export async function getWhatsappTodayProgress() {
         id: whatsappLogs.id,
         status: whatsappLogs.status,
         kategori: whatsappLogs.kategori,
+        executionId: whatsappLogs.executionId,
         sentAt: whatsappLogs.sentAt,
         createdAt: whatsappLogs.createdAt,
       })
@@ -984,20 +1005,34 @@ export async function getWhatsappTodayProgress() {
     (l) => l.status === "Simulasi"
   ).length;
   const schedAntrean = scheduledLogs.filter(
-    (l) => l.status === "Antrean"
+    (l) =>
+      l.status === "Antrean" && !(l.executionId || "").startsWith("scheduled:")
   ).length;
   const schedGagal = scheduledLogs.filter((l) => l.status === "Gagal").length;
+
+  const isScheduledDayActive = scheduledDays.includes(nowWib.dayOfWeek);
+  const nowMins = parseTimeToMinutes(nowWib.timeHHMM);
+  const schedMins = parseTimeToMinutes(settings.scheduledTime);
+  const isWithinScheduleWindow =
+    Boolean(settings.autoScheduleEnabled) &&
+    (settings.triggerMode === "SCHEDULED_DAILY" ||
+      settings.triggerMode === "HYBRID") &&
+    isScheduledDayActive &&
+    nowMins !== null &&
+    schedMins !== null &&
+    nowMins >= schedMins &&
+    nowMins - schedMins <= 35;
 
   const snapshot = computeWhatsappProgressSnapshot({
     providerMode: settings.providerMode as WhatsappProviderMode,
     autoScheduleEnabled: Boolean(settings.autoScheduleEnabled),
     scheduledTime: settings.scheduledTime,
     nowTimeHHMM: nowWib.timeHHMM,
-    isScheduledDayActive: scheduledDays.includes(nowWib.dayOfWeek),
+    isScheduledDayActive,
     eligibleTargetCount: eligibleWithPhoneCount,
     terkirimCount: schedTerkirim,
     simulasiCount: schedSimulasi,
-    antreanCount: allTodayAntrean > 0 ? allTodayAntrean : schedAntrean,
+    antreanCount: schedAntrean,
     gagalCount: schedGagal,
     messageDelayMs: settings.messageDelayMs,
   });
@@ -1010,6 +1045,8 @@ export async function getWhatsappTodayProgress() {
     providerMode: settings.providerMode as WhatsappProviderMode,
     scheduledTime: settings.scheduledTime,
     autoScheduleEnabled: Boolean(settings.autoScheduleEnabled),
+    isScheduledDayActive,
+    isWithinScheduleWindow,
     attendanceMatchedCount: matchedStudentIds.size,
     eligibleWithPhoneCount,
     missingPhoneCount,

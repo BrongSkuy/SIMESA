@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { students } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { getRequestAuth } from "@/lib/rbac-server";
+import { getHomeroomClassesForUser, getRequestAuth } from "@/lib/rbac-server";
 import {
   canStaffPreviewStudentMonitoring,
   getParentMonitoringReport,
@@ -22,7 +22,10 @@ export async function GET(
   }
   if (authCtx.primaryRole === "SISWA") {
     return NextResponse.json(
-      { error: "Gunakan endpoint /api/parent-monitoring/me untuk akun siswa." },
+      {
+        error:
+          "Gunakan halaman Pantauan Orang Tua pada portal siswa untuk melihat data pribadi Anda.",
+      },
       { status: 403 }
     );
   }
@@ -30,6 +33,24 @@ export async function GET(
   const { id } = await params;
 
   try {
+    // Cek kelayakan peran lebih dulu sebelum query siswa agar mencegah enumerasi ID
+    const hasGlobalPreview =
+      authCtx.access.isSuperAdmin ||
+      authCtx.access.isAdmin ||
+      authCtx.access.isExecutiveReadOnly;
+    if (!hasGlobalPreview) {
+      const homeroomClasses = await getHomeroomClassesForUser(authCtx.userId);
+      if (homeroomClasses.length === 0) {
+        return NextResponse.json(
+          {
+            error:
+              "Akses ditolak. Hanya Admin, Kepala Sekolah, atau Wali Kelas binaan yang dapat melihat pratinjau ini.",
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     const [student] = await db
       .select({ id: students.id, kelas: students.kelas })
       .from(students)

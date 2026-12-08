@@ -2,7 +2,9 @@ import {
   createCipheriv,
   createDecipheriv,
   createHash,
+  createHmac,
   randomBytes,
+  timingSafeEqual,
 } from "node:crypto";
 
 const PREFIX = "v1";
@@ -10,11 +12,45 @@ const ALGORITHM = "aes-256-gcm";
 const FALLBACK_DEV_SECRET = "simesa-local-dev-whatsapp-auth-secret-32";
 
 function deriveKey(secretOverride?: string): Buffer {
-  const secret =
-    secretOverride ||
-    process.env.BETTER_AUTH_SECRET ||
-    FALLBACK_DEV_SECRET;
+  const configured = secretOverride || process.env.BETTER_AUTH_SECRET;
+  if (!configured && process.env.NODE_ENV === "production") {
+    throw new Error("BETTER_AUTH_SECRET wajib dikonfigurasi pada lingkungan produksi");
+  }
+  const secret = configured || FALLBACK_DEV_SECRET;
   return createHash("sha256").update(secret, "utf8").digest();
+}
+
+/**
+ * Menghasilkan token HMAC-SHA256 terikat-server untuk memverifikasi callback Vercel Schedules.
+ */
+export function computeScheduleCallbackToken(
+  kind: string,
+  secretOverride?: string
+): string {
+  const key = deriveKey(secretOverride);
+  return createHmac("sha256", key)
+    .update(`simesa-wa-schedule:${kind}`, "utf8")
+    .digest("hex");
+}
+
+/**
+ * Memverifikasi token callback Vercel Schedules secara constant-time.
+ */
+export function verifyScheduleCallbackToken(
+  kind: string,
+  token: unknown,
+  secretOverride?: string
+): boolean {
+  if (typeof token !== "string" || token.length === 0) {
+    return false;
+  }
+  const expected = computeScheduleCallbackToken(kind, secretOverride);
+  const actualBuf = Buffer.from(token, "utf8");
+  const expectedBuf = Buffer.from(expected, "utf8");
+  if (actualBuf.length !== expectedBuf.length) {
+    return false;
+  }
+  return timingSafeEqual(actualBuf, expectedBuf);
 }
 
 /**

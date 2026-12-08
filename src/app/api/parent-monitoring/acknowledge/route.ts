@@ -15,6 +15,7 @@ import {
   parseJsonBody,
 } from "@/lib/api-validation";
 import { ensureParentAcknowledgementsTable } from "@/lib/parent-monitoring-db";
+import { buildParentAttendanceAckKey } from "@/lib/parent-monitoring";
 
 // POST /api/parent-monitoring/acknowledge — konfirmasi orang tua atas ketidakhadiran / pembinaan siswa
 export async function POST(request: NextRequest) {
@@ -57,20 +58,63 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Verifikasi kepemilikan referensi (anti-IDOR)
+    // Verifikasi kepemilikan referensi (anti-IDOR) dan kanonikalisasi kunci referensi
     let owned = false;
+    let canonicalRefId = referenceId;
     if (referenceType === "ABSENSI_ALFA") {
-      const [row] = await db
-        .select({ id: attendance.id })
-        .from(attendance)
-        .where(
-          and(
-            eq(attendance.id, referenceId),
-            eq(attendance.studentId, student.id)
+      const parts = referenceId.split("|");
+      let row:
+        | { id: string; periode: string; tanggal: string; mapel: string | null }
+        | undefined;
+      if (parts.length >= 3) {
+        const [refPeriode, refTanggal, ...mapelParts] = parts;
+        const refMapel = mapelParts.join("|");
+        const [found] = await db
+          .select({
+            id: attendance.id,
+            periode: attendance.periode,
+            tanggal: attendance.tanggal,
+            mapel: attendance.mapel,
+          })
+          .from(attendance)
+          .where(
+            and(
+              eq(attendance.studentId, student.id),
+              eq(attendance.periode, refPeriode),
+              eq(attendance.tanggal, refTanggal),
+              eq(attendance.mapel, refMapel),
+              eq(attendance.status, "Alfa")
+            )
           )
-        )
-        .limit(1);
-      owned = Boolean(row);
+          .limit(1);
+        row = found;
+      } else {
+        const [found] = await db
+          .select({
+            id: attendance.id,
+            periode: attendance.periode,
+            tanggal: attendance.tanggal,
+            mapel: attendance.mapel,
+          })
+          .from(attendance)
+          .where(
+            and(
+              eq(attendance.id, referenceId),
+              eq(attendance.studentId, student.id),
+              eq(attendance.status, "Alfa")
+            )
+          )
+          .limit(1);
+        row = found;
+      }
+      if (row) {
+        owned = true;
+        canonicalRefId = buildParentAttendanceAckKey(
+          row.periode,
+          row.tanggal,
+          row.mapel
+        );
+      }
     } else if (referenceType === "PELANGGARAN") {
       const [row] = await db
         .select({ id: studentViolations.id })
@@ -102,7 +146,8 @@ export async function POST(request: NextRequest) {
         .where(
           and(
             eq(studentReportNotes.id, referenceId),
-            eq(studentReportNotes.studentId, student.id)
+            eq(studentReportNotes.studentId, student.id),
+            eq(studentReportNotes.statusRapor, "Diterbitkan")
           )
         )
         .limit(1);
@@ -117,44 +162,32 @@ export async function POST(request: NextRequest) {
     }
 
     const nowIso = new Date().toISOString();
-    const [existing] = await db
-      .select()
-      .from(parentAcknowledgements)
-      .where(
-        and(
-          eq(parentAcknowledgements.studentId, student.id),
-          eq(parentAcknowledgements.referenceType, referenceType),
-          eq(parentAcknowledgements.referenceId, referenceId)
-        )
-      )
-      .limit(1);
+    const trimmedName = acknowledgedByName.trim();
+    const trimmedNote = catatanOrangTua?.trim() || null;
 
-    let saved;
-    if (existing) {
-      const [updated] = await db
-        .update(parentAcknowledgements)
-        .set({
-          acknowledgedByName: acknowledgedByName.trim(),
-          catatanOrangTua: catatanOrangTua?.trim() || null,
+    const [saved] = await db
+      .insert(parentAcknowledgements)
+      .values({
+        studentId: student.id,
+        referenceType,
+        referenceId: canonicalRefId,
+        acknowledgedByName: trimmedName,
+        catatanOrangTua: trimmedNote,
+        acknowledgedAt: nowIso,
+      })
+      .onConflictDoUpdate({
+        target: [
+          parentAcknowledgements.studentId,
+          parentAcknowledgements.referenceType,
+          parentAcknowledgements.referenceId,
+        ],
+        set: {
+          acknowledgedByName: trimmedName,
+          catatanOrangTua: trimmedNote,
           acknowledgedAt: nowIso,
-        })
-        .where(eq(parentAcknowledgements.id, existing.id))
-        .returning();
-      saved = updated;
-    } else {
-      const [inserted] = await db
-        .insert(parentAcknowledgements)
-        .values({
-          studentId: student.id,
-          referenceType,
-          referenceId,
-          acknowledgedByName: acknowledgedByName.trim(),
-          catatanOrangTua: catatanOrangTua?.trim() || null,
-          acknowledgedAt: nowIso,
-        })
-        .returning();
-      saved = inserted;
-    }
+        },
+      })
+      .returning();
 
     return NextResponse.json({
       success: true,

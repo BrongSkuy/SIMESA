@@ -62,12 +62,21 @@ let isShuttingDown = false;
 let isConnecting = false;
 let isProcessingDbLogs = false;
 let isRunningDailyScheduler = false;
+let isHeartbeatRunning = false;
 let currentMode = "QR"; // "QR" | "PAIRING"
 let pendingPairingPhone = null;
 let pairingCodeRequested = false;
 let activeReconnectTimer = null;
+let reconnectAttempts = 0;
 let lastDailyScheduleKey = "";
 const inFlightLogIds = new Set();
+let sendChain = Promise.resolve();
+
+function runSerializedSend(fn) {
+  const next = sendChain.then(fn, fn);
+  sendChain = next.catch(() => {});
+  return next;
+}
 
 // Cache retry & pesan terkirim untuk menjawab Signal retry receipt WhatsApp
 // (mencegah status "Menunggu pesan ini. Tindakan ini mungkin membutuhkan waktu beberapa saat.")
@@ -108,7 +117,13 @@ async function loadMessageForRetry(key) {
 }
 
 function deriveKey() {
-  const secret = process.env.BETTER_AUTH_SECRET || FALLBACK_DEV_SECRET;
+  const configured = process.env.BETTER_AUTH_SECRET;
+  if (!configured && process.env.NODE_ENV === "production") {
+    throw new Error(
+      "BETTER_AUTH_SECRET wajib dikonfigurasi pada lingkungan produksi"
+    );
+  }
+  const secret = configured || FALLBACK_DEV_SECRET;
   return createHash("sha256").update(secret, "utf8").digest();
 }
 
@@ -145,11 +160,21 @@ function sleep(ms) {
 }
 
 function normalizePhone(raw) {
-  const digits = String(raw || "").replace(/\D/g, "");
+  const trimmed = String(raw || "").trim();
+  if (!trimmed || /[a-zA-Z]/.test(trimmed)) return "";
+  let digits = trimmed.replace(/\D/g, "");
   if (!digits) return "";
-  if (digits.startsWith("62")) return digits;
-  if (digits.startsWith("0")) return `62${digits.slice(1)}`;
-  if (digits.startsWith("8")) return `62${digits}`;
+  if (digits.startsWith("0")) {
+    digits = `62${digits.slice(1)}`;
+  } else if (
+    digits.startsWith("8") &&
+    digits.length >= 9 &&
+    digits.length <= 13
+  ) {
+    digits = `62${digits}`;
+  }
+  if (!digits.startsWith("62")) return "";
+  if (digits.length < 10 || digits.length > 15) return "";
   return digits;
 }
 
@@ -338,22 +363,41 @@ async function useTursoAuthState() {
   };
 }
 
+function detachAndEndSocket(targetSock) {
+  if (!targetSock) return;
+  try {
+    targetSock.ev?.removeAllListeners?.("creds.update");
+    targetSock.ev?.removeAllListeners?.("connection.update");
+  } catch {
+    // ignore listener cleanup errors
+  }
+  try {
+    targetSock.end(undefined);
+  } catch {
+    // ignore close errors
+  }
+}
+
 async function disconnectSocket(clearAuth = false) {
   if (activeReconnectTimer) {
     clearTimeout(activeReconnectTimer);
     activeReconnectTimer = null;
   }
+  reconnectAttempts = 0;
   pairingCodeRequested = false;
-  if (socket) {
+  const oldSocket = socket;
+  socket = null;
+  if (oldSocket) {
     try {
+      oldSocket.ev?.removeAllListeners?.("creds.update");
+      oldSocket.ev?.removeAllListeners?.("connection.update");
       if (clearAuth) {
-        await socket.logout().catch(() => {});
+        await oldSocket.logout().catch(() => {});
       }
-      socket.end(undefined);
+      oldSocket.end(undefined);
     } catch {
       // ignore close errors
     }
-    socket = null;
   }
   if (clearAuth) {
     await clearTursoAuthState();
@@ -372,18 +416,19 @@ async function disconnectSocket(clearAuth = false) {
 async function connectWhatsApp({ mode = "QR", phone = null } = {}) {
   if (isConnecting || isShuttingDown) return;
   isConnecting = true;
+  if (activeReconnectTimer) {
+    clearTimeout(activeReconnectTimer);
+    activeReconnectTimer = null;
+  }
   currentMode = mode;
   pendingPairingPhone = phone ? normalizePhone(phone) : null;
   pairingCodeRequested = false;
 
   try {
     if (socket) {
-      try {
-        socket.end(undefined);
-      } catch {
-        // ignore
-      }
+      const oldSocket = socket;
       socket = null;
+      detachAndEndSocket(oldSocket);
     }
 
     await updateSessionStatus({
@@ -425,98 +470,137 @@ async function connectWhatsApp({ mode = "QR", phone = null } = {}) {
 
     socket = sock;
 
-    sock.ev.on("creds.update", saveCreds);
+    sock.ev.on("creds.update", async () => {
+      try {
+        await saveCreds();
+      } catch (err) {
+        logger.error({ err }, "Gagal menyimpan pembaruan kredensial WhatsApp");
+      }
+    });
 
     sock.ev.on("connection.update", async (update) => {
-      const { connection, lastDisconnect, qr } = update;
+      if (sock !== socket || isShuttingDown) return;
+      try {
+        const { connection, lastDisconnect, qr } = update;
 
-      if (qr) {
-        if (
-          currentMode === "PAIRING" &&
-          pendingPairingPhone &&
-          !sock.authState.creds.registered
-        ) {
-          if (!pairingCodeRequested) {
-            pairingCodeRequested = true;
-            try {
-              const code = await sock.requestPairingCode(pendingPairingPhone);
-              await updateSessionStatus({
-                status: "PAIRING_CODE_READY",
-                pairing_code: code,
-                qr_code_data: null,
-                last_error: null,
-              });
-              logger.info({ phone: pendingPairingPhone }, "Pairing code siap");
-            } catch (err) {
-              pairingCodeRequested = false;
-              logger.error({ err }, "Gagal membuat pairing code");
-              await updateSessionStatus({
-                status: "ERROR",
-                last_error:
-                  err instanceof Error
-                    ? err.message
-                    : "Gagal membuat kode tautan",
-              });
+        if (qr) {
+          if (
+            currentMode === "PAIRING" &&
+            pendingPairingPhone &&
+            !sock.authState.creds.registered
+          ) {
+            if (!pairingCodeRequested) {
+              pairingCodeRequested = true;
+              try {
+                const code = await sock.requestPairingCode(pendingPairingPhone);
+                await updateSessionStatus({
+                  status: "PAIRING_CODE_READY",
+                  pairing_code: code,
+                  qr_code_data: null,
+                  last_error: null,
+                });
+                logger.info({ phone: pendingPairingPhone }, "Kode tautan siap");
+              } catch (err) {
+                pairingCodeRequested = false;
+                logger.error({ err }, "Gagal membuat kode tautan");
+                await updateSessionStatus({
+                  status: "ERROR",
+                  last_error:
+                    err instanceof Error
+                      ? err.message
+                      : "Gagal membuat kode tautan",
+                });
+              }
             }
+          } else {
+            await updateSessionStatus({
+              status: "QR_READY",
+              qr_code_data: qr,
+              pairing_code: null,
+              last_error: null,
+            });
+            logger.info("QR code baru diperbarui di database");
           }
-        } else {
-          await updateSessionStatus({
-            status: "QR_READY",
-            qr_code_data: qr,
-            pairing_code: null,
-            last_error: null,
-          });
-          logger.info("QR code baru diperbarui di database");
         }
-      }
 
-      if (connection === "open") {
-        pairingCodeRequested = false;
-        const jid = sock.user?.id || "";
-        const connectedPhone = normalizePhone(jid.split(":")[0].split("@")[0]);
-        await updateSessionStatus({
-          status: "CONNECTED",
-          qr_code_data: null,
-          pairing_code: null,
-          connected_phone: connectedPhone || null,
-          last_error: null,
-          last_heartbeat_at: new Date().toISOString(),
-        });
-        logger.info({ connectedPhone }, "WhatsApp terhubung");
-      }
-
-      if (connection === "close") {
-        const statusCode = lastDisconnect?.error?.output?.statusCode;
-        const shouldReconnect =
-          !isShuttingDown && statusCode !== DisconnectReason.loggedOut;
-
-        logger.warn(
-          { statusCode, shouldReconnect },
-          "Koneksi WhatsApp terputus"
-        );
-
-        if (statusCode === DisconnectReason.loggedOut) {
-          await clearTursoAuthState();
+        if (connection === "open") {
+          pairingCodeRequested = false;
+          reconnectAttempts = 0;
+          const jid = sock.user?.id || "";
+          const connectedPhone = normalizePhone(
+            jid.split(":")[0].split("@")[0]
+          );
           await updateSessionStatus({
-            status: "DISCONNECTED",
+            status: "CONNECTED",
             qr_code_data: null,
             pairing_code: null,
-            connected_phone: null,
-            last_error:
-              "Sesi perangkat dikeluarkan dari WhatsApp. Silakan tautkan ulang.",
+            connected_phone: connectedPhone || null,
+            last_error: null,
+            last_heartbeat_at: new Date().toISOString(),
           });
-          socket = null;
-        } else if (shouldReconnect) {
-          await updateSessionStatus({
-            status: "CONNECTING",
-            last_error: "Menyambungkan ulang ke WhatsApp...",
-          });
-          activeReconnectTimer = setTimeout(() => {
-            connectWhatsApp({ mode: "QR" }).catch((err) => {
-              logger.error({ err }, "Gagal reconnect");
-            });
-          }, 4000);
+          logger.info({ connectedPhone }, "WhatsApp terhubung");
         }
+
+        if (connection === "close") {
+          const statusCode = lastDisconnect?.error?.output?.statusCode;
+          const isLoggedOut = statusCode === DisconnectReason.loggedOut;
+          const isReplaced = statusCode === DisconnectReason.connectionReplaced;
+          const shouldReconnect =
+            !isShuttingDown && !isLoggedOut && !isReplaced;
+
+          logger.warn(
+            { statusCode, shouldReconnect },
+            "Koneksi WhatsApp terputus"
+          );
+
+          if (isLoggedOut) {
+            reconnectAttempts = 0;
+            await clearTursoAuthState();
+            sentMessageCache.clear();
+            msgRetryCounterCache.flushAll();
+            await updateSessionStatus({
+              status: "DISCONNECTED",
+              qr_code_data: null,
+              pairing_code: null,
+              connected_phone: null,
+              last_error:
+                "Sesi perangkat dikeluarkan dari WhatsApp. Silakan tautkan ulang.",
+            });
+            socket = null;
+          } else if (isReplaced) {
+            reconnectAttempts = 0;
+            await updateSessionStatus({
+              status: "DISCONNECTED",
+              qr_code_data: null,
+              pairing_code: null,
+              connected_phone: null,
+              last_error:
+                "Koneksi digantikan oleh sesi lain. Tautkan ulang jika diperlukan.",
+            });
+            socket = null;
+          } else if (shouldReconnect) {
+            reconnectAttempts++;
+            const delayMs = Math.min(
+              60_000,
+              4_000 * Math.pow(2, Math.min(reconnectAttempts - 1, 4))
+            );
+            await updateSessionStatus({
+              status: "CONNECTING",
+              last_error: "Menyambungkan ulang ke WhatsApp...",
+            });
+            if (activeReconnectTimer) {
+              clearTimeout(activeReconnectTimer);
+            }
+            activeReconnectTimer = setTimeout(() => {
+              activeReconnectTimer = null;
+              connectWhatsApp({ mode: "QR" }).catch((err) => {
+                logger.error({ err }, "Gagal reconnect");
+              });
+            }, delayMs);
+          }
+        }
+      } catch (err) {
+        logger.error({ err }, "Kesalahan saat memproses pembaruan koneksi WhatsApp");
       }
     });
   } catch (err) {
@@ -527,7 +611,7 @@ async function connectWhatsApp({ mode = "QR", phone = null } = {}) {
         err instanceof Error
           ? err.message
           : "Gagal memulai koneksi WhatsApp",
-    });
+    }).catch(() => {});
   } finally {
     isConnecting = false;
   }
@@ -538,6 +622,9 @@ async function deliverLogMessage(logRow) {
   if (inFlightLogIds.has(logId)) return false;
   inFlightLogIds.add(logId);
 
+  let currentRetryCount = Number(logRow.retry_count || 0);
+  let messageSentToWa = false;
+
   try {
     // Re-verifikasi status terkini di DB untuk mencegah pengiriman ganda
     const freshRes = await dbClient.execute({
@@ -546,6 +633,7 @@ async function deliverLogMessage(logRow) {
     });
     if (freshRes.rows.length === 0) return false;
     const row = freshRes.rows[0];
+    currentRetryCount = Number(row.retry_count || 0);
 
     const recipientPhone = normalizePhone(row.recipient_phone);
     const pesan = String(row.pesan || "");
@@ -566,8 +654,17 @@ async function deliverLogMessage(logRow) {
     let jid = `${recipientPhone}@s.whatsapp.net`;
     try {
       const lookup = await socket.onWhatsApp(recipientPhone);
-      if (Array.isArray(lookup) && lookup[0]?.exists && lookup[0]?.jid) {
-        jid = lookup[0].jid;
+      if (Array.isArray(lookup) && lookup.length > 0) {
+        if (lookup[0]?.exists === false) {
+          await dbClient.execute({
+            sql: "UPDATE whatsapp_logs SET status = 'Gagal', provider_response = ? WHERE id = ?",
+            args: ["Nomor penerima tidak terdaftar di WhatsApp", logId],
+          });
+          return false;
+        }
+        if (lookup[0]?.exists && lookup[0]?.jid) {
+          jid = lookup[0].jid;
+        }
       }
     } catch (lookupErr) {
       logger.warn(
@@ -577,6 +674,7 @@ async function deliverLogMessage(logRow) {
     }
 
     const result = await socket.sendMessage(jid, { text: pesan });
+    messageSentToWa = true;
     const messageId = result?.key?.id || "ok";
     if (result?.key?.id) {
       rememberSentMessage(
@@ -585,22 +683,43 @@ async function deliverLogMessage(logRow) {
       );
     }
     const now = new Date().toISOString();
-    await dbClient.execute({
-      sql: "UPDATE whatsapp_logs SET status = 'Terkirim', provider_response = ?, sent_at = ? WHERE id = ?",
-      args: [`Terkirim melalui perangkat sekolah (${messageId})`, now, logId],
-    });
+    try {
+      await dbClient.execute({
+        sql: "UPDATE whatsapp_logs SET status = 'Terkirim', provider_response = ?, sent_at = ? WHERE id = ?",
+        args: [`Terkirim melalui perangkat sekolah (${messageId})`, now, logId],
+      });
+    } catch (dbErr) {
+      logger.warn(
+        { err: dbErr, logId },
+        "Gagal mencatat status Terkirim pertama, mencoba ulang sekali"
+      );
+      await sleep(500);
+      await dbClient.execute({
+        sql: "UPDATE whatsapp_logs SET status = 'Terkirim', provider_response = ?, sent_at = ? WHERE id = ?",
+        args: [`Terkirim melalui perangkat sekolah (${messageId})`, now, logId],
+      });
+    }
     logger.info({ logId, recipientPhone }, "Pesan WhatsApp terkirim");
     return true;
   } catch (err) {
+    if (messageSentToWa) {
+      logger.error(
+        { err, logId },
+        "Pesan sudah terkirim ke WhatsApp namun pembaruan DB gagal"
+      );
+      return true;
+    }
     const errMsg = err instanceof Error ? err.message : "Gagal mengirim pesan";
-    const currentRetry = Number(logRow.retry_count || 0) + 1;
-    const settings = await getSettingsRow();
+    const nextRetry = currentRetryCount + 1;
+    const settings = await getSettingsRow().catch(() => null);
     const retryLimit = Number(settings?.retry_limit || 3);
-    const nextStatus = currentRetry >= retryLimit ? "Gagal" : "Antrean";
-    await dbClient.execute({
-      sql: "UPDATE whatsapp_logs SET status = ?, retry_count = ?, provider_response = ? WHERE id = ?",
-      args: [nextStatus, currentRetry, errMsg, logId],
-    });
+    const nextStatus = nextRetry >= retryLimit ? "Gagal" : "Antrean";
+    await dbClient
+      .execute({
+        sql: "UPDATE whatsapp_logs SET status = ?, retry_count = ?, provider_response = ? WHERE id = ?",
+        args: [nextStatus, nextRetry, errMsg, logId],
+      })
+      .catch(() => {});
     logger.error({ err, logId }, "Gagal mengirim pesan WhatsApp");
     return false;
   } finally {
@@ -661,21 +780,22 @@ async function processPendingDbLogs() {
       settings?.quiet_hours_end || "06:00"
     );
 
-    const res = await dbClient.execute(
-      "SELECT * FROM whatsapp_logs WHERE status = 'Antrean' AND (execution_id IS NULL OR execution_id NOT LIKE 'scheduled:%') ORDER BY created_at ASC LIMIT 10"
-    );
+    // Saat jam tenang, filter langsung di SQL agar Uji Kirim tidak tertimbun antrean lain
+    const pollSql = inQuietHours
+      ? "SELECT * FROM whatsapp_logs WHERE status = 'Antrean' AND kategori = 'Uji Kirim' AND (execution_id IS NULL OR execution_id NOT LIKE 'scheduled:%') ORDER BY created_at ASC LIMIT 10"
+      : "SELECT * FROM whatsapp_logs WHERE status = 'Antrean' AND (execution_id IS NULL OR execution_id NOT LIKE 'scheduled:%') ORDER BY created_at ASC LIMIT 10";
+    const res = await dbClient.execute(pollSql);
 
     for (const row of res.rows) {
       if (isShuttingDown || !socket || !socket.user) break;
-      // Saat jam tenang, hanya izinkan Uji Kirim agar admin tetap bisa menguji
-      if (inQuietHours && String(row.kategori || "") !== "Uji Kirim") {
-        continue;
-      }
-      const sent = await deliverLogMessage(row);
-      if (sent) {
-        const jitter = Math.floor(Math.random() * 1400) - 400; // -400ms .. +1000ms
-        await sleep(Math.max(2000, baseDelay + jitter));
-      }
+      await runSerializedSend(async () => {
+        if (isShuttingDown || !socket || !socket.user) return;
+        const sent = await deliverLogMessage(row);
+        if (sent) {
+          const jitter = Math.floor(Math.random() * 1400) - 400; // -400ms .. +1000ms
+          await sleep(Math.max(2000, baseDelay + jitter));
+        }
+      });
     }
   } finally {
     isProcessingDbLogs = false;
@@ -757,9 +877,14 @@ async function runScheduledDailyCheck() {
     const byStudent = new Map();
     for (const row of matching) {
       const sid = String(row.student_id);
+      const rawMapel = String(row.mapel || "").trim();
+      const mapelLabel =
+        !rawMapel || rawMapel === "Umum"
+          ? "Absen Pagi (Wali Kelas)"
+          : rawMapel;
       const list = byStudent.get(sid) || [];
       list.push({
-        mapel: String(row.mapel || "Presensi Harian"),
+        mapel: mapelLabel,
         status: String(row.status),
       });
       byStudent.set(sid, list);
@@ -820,7 +945,7 @@ async function runScheduledDailyCheck() {
         status_kehadiran: primaryStatus,
         tanggal: tanggalLabel,
         jam_kirim: `${scheduledTime} WIB`,
-        mapel: sessions[0]?.mapel || "Presensi Harian",
+        mapel: sessions[0]?.mapel || "Absen Pagi (Wali Kelas)",
         ringkasan_mapel: ringkasanMapel,
         nama_sekolah: DEFAULT_SCHOOL_NAME,
         nama_pengirim: String(settings.sender_name || DEFAULT_SCHOOL_NAME),
@@ -853,8 +978,8 @@ async function runScheduledDailyCheck() {
       createdCount++;
     }
 
-    lastDailyScheduleKey = runKey;
     if (createdCount > 0) {
+      lastDailyScheduleKey = runKey;
       logger.info(
         { tanggal: nowWib.tanggal, scheduledTime, createdCount },
         "Jadwal harian otomatis WhatsApp diproses oleh layanan latar belakang"
@@ -915,20 +1040,36 @@ async function startVercelQueuePolling() {
               2000,
               Number(settings?.message_delay_ms || 3000)
             );
+            const nowWib = getNowWibParts(
+              new Date(),
+              settings?.timezone || "Asia/Jakarta"
+            );
+            const inQuietHours = isWithinQuietHours(
+              nowWib.timeHHMM,
+              settings?.quiet_hours_start || "20:00",
+              settings?.quiet_hours_end || "06:00"
+            );
 
             for (const logId of ids) {
               if (isShuttingDown || !socket || !socket.user) break;
-              const res = await dbClient.execute({
-                sql: "SELECT * FROM whatsapp_logs WHERE id = ? AND status = 'Antrean' LIMIT 1",
-                args: [logId],
-              });
-              if (res.rows.length > 0) {
-                const sent = await deliverLogMessage(res.rows[0]);
-                if (sent) {
-                  const jitter = Math.floor(Math.random() * 1000);
-                  await sleep(baseDelay + jitter);
+              await runSerializedSend(async () => {
+                if (isShuttingDown || !socket || !socket.user) return;
+                const res = await dbClient.execute({
+                  sql: "SELECT * FROM whatsapp_logs WHERE id = ? AND status = 'Antrean' AND (execution_id IS NULL OR execution_id NOT LIKE 'scheduled:%') LIMIT 1",
+                  args: [logId],
+                });
+                if (res.rows.length > 0) {
+                  const row = res.rows[0];
+                  if (inQuietHours && String(row.kategori || "") !== "Uji Kirim") {
+                    return;
+                  }
+                  const sent = await deliverLogMessage(row);
+                  if (sent) {
+                    const jitter = Math.floor(Math.random() * 1000);
+                    await sleep(baseDelay + jitter);
+                  }
                 }
-              }
+              });
             }
           }
         );
@@ -953,7 +1094,8 @@ async function startVercelQueuePolling() {
 }
 
 async function heartbeatTick() {
-  if (isShuttingDown) return;
+  if (isShuttingDown || isHeartbeatRunning) return;
+  isHeartbeatRunning = true;
   try {
     const row = await getSessionStatusRow();
     if (!row) return;
@@ -966,10 +1108,22 @@ async function heartbeatTick() {
 
     const requestedAction = String(row.requested_action || "NONE");
     if (requestedAction !== "NONE") {
-      await dbClient.execute({
-        sql: "UPDATE whatsapp_session_status SET requested_action = 'NONE' WHERE id = 'default'",
-        args: [],
+      // Jangan konsumsi perintah koneksi jika proses koneksi sedang berjalan; tunggu tick berikutnya
+      if (
+        (requestedAction === "CONNECT_QR" ||
+          requestedAction === "CONNECT_PAIRING") &&
+        isConnecting
+      ) {
+        return;
+      }
+
+      const claimRes = await dbClient.execute({
+        sql: "UPDATE whatsapp_session_status SET requested_action = 'NONE' WHERE id = 'default' AND requested_action = ?",
+        args: [requestedAction],
       });
+      if ((claimRes.rowsAffected ?? 0) === 0) {
+        return;
+      }
 
       if (requestedAction === "CONNECT_QR") {
         await connectWhatsApp({ mode: "QR" });
@@ -984,8 +1138,21 @@ async function heartbeatTick() {
     }
   } catch (err) {
     logger.error({ err }, "Kesalahan pada heartbeat worker");
+  } finally {
+    isHeartbeatRunning = false;
   }
 }
+
+process.on("unhandledRejection", (reason) => {
+  logger.error(
+    { err: reason },
+    "Unhandled promise rejection di WhatsApp Bot Worker"
+  );
+});
+
+process.on("uncaughtException", (err) => {
+  logger.error({ err }, "Uncaught exception di WhatsApp Bot Worker");
+});
 
 async function main() {
   logger.info("SIMESA WhatsApp Bot Worker dimulai...");
@@ -1038,13 +1205,28 @@ async function main() {
     clearInterval(heartbeatInterval);
     clearInterval(dbPollInterval);
     clearInterval(dailyScheduleInterval);
-    if (activeReconnectTimer) clearTimeout(activeReconnectTimer);
+    if (activeReconnectTimer) {
+      clearTimeout(activeReconnectTimer);
+      activeReconnectTimer = null;
+    }
+
+    // Tunggu pesan yang sedang aktif terkirim agar status DB sempat tersimpan
+    let waited = 0;
+    while (inFlightLogIds.size > 0 && waited < 5000) {
+      await sleep(150);
+      waited += 150;
+    }
+
     if (socket) {
-      try {
-        socket.end(undefined);
-      } catch {
-        // ignore
-      }
+      const currentSocket = socket;
+      socket = null;
+      detachAndEndSocket(currentSocket);
+    }
+
+    try {
+      dbClient.close?.();
+    } catch {
+      // ignore db close errors
     }
     process.exit(0);
   };

@@ -35,6 +35,7 @@ export interface ParentAlertItem {
 
 export interface ParentAttendanceRecordItem {
   id: string;
+  ackKey: string;
   tanggal: string;
   mapel: string;
   status: "Hadir" | "Izin" | "Sakit" | "Alfa";
@@ -203,13 +204,31 @@ export interface ParentMonitoringReport {
 }
 
 /**
+ * Menyusun kunci konfirmasi presensi yang stabil agar konfirmasi orang tua
+ * tetap melekat meskipun guru menyimpan ulang atau mengedit absensi kelas.
+ */
+export function buildParentAttendanceAckKey(
+  periodeKey: string,
+  tanggal: string,
+  mapelRaw?: string | null
+): string {
+  const cleanDate = (tanggal || "").trim().slice(0, 10);
+  const cleanMapel = (mapelRaw || "Umum").trim() || "Umum";
+  return `${periodeKey}|${cleanDate}|${cleanMapel}`;
+}
+
+/**
  * Filter privasi wajib (defense-in-depth): hanya meloloskan sesi konseling
- * dengan tingkatKerahasiaan === "Umum". Catatan berstatus "Rahasia" selalu dibuang.
+ * dengan tingkatKerahasiaan === "Umum" dan bukan kategori "Pribadi dan Sosial".
  */
 export function filterPublicCounselingForParents<
-  T extends { tingkatKerahasiaan?: string | null },
+  T extends { tingkatKerahasiaan?: string | null; kategori?: string | null },
 >(sessions: readonly T[]): T[] {
-  return sessions.filter((s) => s.tingkatKerahasiaan === "Umum");
+  return sessions.filter(
+    (s) =>
+      s.tingkatKerahasiaan === "Umum" &&
+      (s.kategori || "") !== "Pribadi dan Sosial"
+  );
 }
 
 /**

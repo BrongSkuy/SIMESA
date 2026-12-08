@@ -72,6 +72,7 @@ import {
   formatPhoneDisplay,
   formatTanggalIndonesiaLengkap,
   getLogStatusBadgeClass,
+  normalizeIndonesiaPhone,
   type WhatsappLogStatus,
 } from "@/lib/whatsapp";
 
@@ -125,17 +126,17 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
       if (!silent) setRefreshing(true);
       try {
         const endpoint = studentId
-          ? `/api/parent-monitoring/student/${studentId}`
+          ? `/api/parent-monitoring/student/${encodeURIComponent(studentId)}`
           : "/api/parent-monitoring/me";
         const res = await fetch(endpoint, { cache: "no-store" });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           throw new Error(data.error || "Gagal memuat data pantauan orang tua");
         }
         setReport(data as ParentMonitoringReport);
       } catch (err: unknown) {
         toast.error(
-          err instanceof Error
+          err instanceof Error && err.message
             ? err.message
             : "Gagal memuat data pantauan orang tua"
         );
@@ -164,14 +165,18 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
     return (report?.kehadiran.riwayat || []).filter((item) => {
       const matchStatus =
         attStatusFilter === "all" || item.status === attStatusFilter;
+      const ack =
+        ackMap.get(`ABSENSI_ALFA:${item.ackKey}`) ||
+        ackMap.get(`ABSENSI_ALFA:${item.id}`);
       const matchSearch =
         !q ||
         item.mapel.toLowerCase().includes(q) ||
         item.tanggal.includes(q) ||
-        (item.catatan || "").toLowerCase().includes(q);
+        (item.catatan || "").toLowerCase().includes(q) ||
+        (ack?.catatanOrangTua || "").toLowerCase().includes(q);
       return matchStatus && matchSearch;
     });
-  }, [report, attStatusFilter, attSearch]);
+  }, [report, attStatusFilter, attSearch, ackMap]);
 
   const attTotalPages = Math.max(
     1,
@@ -214,7 +219,7 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
           catatanOrangTua: ackNote.trim() || undefined,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(data.error || "Gagal menyimpan konfirmasi orang tua");
       }
@@ -223,7 +228,7 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
       await fetchReport(true);
     } catch (err: unknown) {
       toast.error(
-        err instanceof Error
+        err instanceof Error && err.message
           ? err.message
           : "Gagal menyimpan konfirmasi orang tua"
       );
@@ -535,12 +540,14 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
                   </span>
                   <span
                     className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
-                      report.student.noWaOrtu && report.student.waOptIn
+                      Boolean(normalizeIndonesiaPhone(report.student.noWaOrtu)) &&
+                      report.student.waOptIn
                         ? "bg-emerald-100 text-emerald-800 border-emerald-300"
                         : "bg-slate-100 text-slate-600 border-slate-200"
                     }`}
                   >
-                    {report.student.noWaOrtu && report.student.waOptIn
+                    {Boolean(normalizeIndonesiaPhone(report.student.noWaOrtu)) &&
+                    report.student.waOptIn
                       ? "Aktif Menerima"
                       : "Belum Aktif"}
                   </span>
@@ -551,14 +558,17 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
                     : "Nomor belum terdaftar di sistem"}
                 </p>
                 <p className="text-[11px] text-emerald-800/80 leading-relaxed">
-                  Laporan kehadiran harian dikirim otomatis dari nomor resmi sekolah ke nomor di atas.
+                  {Boolean(normalizeIndonesiaPhone(report.student.noWaOrtu)) &&
+                  report.student.waOptIn
+                    ? "Laporan kehadiran harian dikirim otomatis dari nomor resmi sekolah ke nomor di atas."
+                    : "Hubungi Wali Kelas atau Tata Usaha untuk mendaftarkan atau mengaktifkan nomor WhatsApp orang tua."}
                 </p>
               </div>
             </div>
 
             {/* Kartu Kanan: Grafik Tren Kehadiran Harian */}
             <div className="lg:col-span-7 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs flex flex-col justify-between space-y-4">
-              <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-100 pb-3">
                 <div>
                   <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                     <TrendingUp className="h-4 w-4 text-[#1e3a8a]" />
@@ -734,7 +744,7 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
                 setAttPage(1);
               }}
             >
-              <SelectTrigger className="w-[175px] h-10 rounded-xl text-xs bg-slate-50 border-slate-200">
+              <SelectTrigger className="w-full sm:w-[175px] h-10 rounded-xl text-xs bg-slate-50 border-slate-200">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -774,7 +784,9 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
                     </TableRow>
                   ) : (
                     paginatedAttendance.map((row) => {
-                      const ack = ackMap.get(`ABSENSI_ALFA:${row.id}`);
+                      const ack =
+                        ackMap.get(`ABSENSI_ALFA:${row.ackKey}`) ||
+                        ackMap.get(`ABSENSI_ALFA:${row.id}`);
                       return (
                         <TableRow key={row.id}>
                           <TableCell className="text-xs font-medium text-slate-800 whitespace-nowrap tabular-nums">
@@ -806,7 +818,7 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
                                   onClick={() =>
                                     openAckModal(
                                       "ABSENSI_ALFA",
-                                      row.id,
+                                      row.ackKey,
                                       `${row.mapel} pada ${formatTanggalIndonesiaLengkap(row.tanggal)}`
                                     )
                                   }
@@ -824,7 +836,7 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
                                   onClick={() =>
                                     openAckModal(
                                       "ABSENSI_ALFA",
-                                      row.id,
+                                      row.ackKey,
                                       `${row.mapel} pada ${formatTanggalIndonesiaLengkap(row.tanggal)}`
                                     )
                                   }
@@ -857,7 +869,9 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
                 </div>
               ) : (
                 paginatedAttendance.map((row) => {
-                  const ack = ackMap.get(`ABSENSI_ALFA:${row.id}`);
+                  const ack =
+                    ackMap.get(`ABSENSI_ALFA:${row.ackKey}`) ||
+                    ackMap.get(`ABSENSI_ALFA:${row.id}`);
                   return (
                     <div key={row.id} className="p-4 space-y-2 bg-white">
                       <div className="flex items-start justify-between gap-2">
@@ -891,7 +905,7 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
                               onClick={() =>
                                 openAckModal(
                                   "ABSENSI_ALFA",
-                                  row.id,
+                                  row.ackKey,
                                   `${row.mapel} pada ${formatTanggalIndonesiaLengkap(row.tanggal)}`
                                 )
                               }
@@ -900,25 +914,27 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
                               <CheckCircle2 className="h-3 w-3" />
                               Diketahui {ack.acknowledgedByName}
                             </button>
+                          ) : !isPreviewMode ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-8 text-xs gap-1"
+                              onClick={() =>
+                                openAckModal(
+                                  "ABSENSI_ALFA",
+                                  row.ackKey,
+                                  `${row.mapel} pada ${formatTanggalIndonesiaLengkap(row.tanggal)}`
+                                )
+                              }
+                            >
+                              <ClipboardCheck className="h-3.5 w-3.5 text-[#1e3a8a]" />
+                              Konfirmasi Orang Tua
+                            </Button>
                           ) : (
-                            !isPreviewMode && (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                className="h-8 text-xs gap-1"
-                                onClick={() =>
-                                  openAckModal(
-                                    "ABSENSI_ALFA",
-                                    row.id,
-                                    `${row.mapel} pada ${formatTanggalIndonesiaLengkap(row.tanggal)}`
-                                  )
-                                }
-                              >
-                                <ClipboardCheck className="h-3.5 w-3.5 text-[#1e3a8a]" />
-                                Konfirmasi Orang Tua
-                              </Button>
-                            )
+                            <span className="text-[11px] text-slate-400">
+                              Menunggu konfirmasi
+                            </span>
                           )}
                         </div>
                       )}
@@ -942,7 +958,7 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
                     size="sm"
                     className="h-8 px-2.5 text-xs"
                     disabled={safeAttPage <= 1}
-                    onClick={() => setAttPage((p) => Math.max(1, p - 1))}
+                    onClick={() => setAttPage(Math.max(1, safeAttPage - 1))}
                   >
                     <ChevronLeft className="h-3.5 w-3.5 mr-1" />
                     Sebelumnya
@@ -954,7 +970,7 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
                     className="h-8 px-2.5 text-xs"
                     disabled={safeAttPage >= attTotalPages}
                     onClick={() =>
-                      setAttPage((p) => Math.min(attTotalPages, p + 1))
+                      setAttPage(Math.min(attTotalPages, safeAttPage + 1))
                     }
                   >
                     Selanjutnya
@@ -1138,42 +1154,58 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
                     "Belum ada catatan khusus dari Wali Kelas pada semester ini."}
                 </p>
                 {report.akademik.reportNoteId &&
-                  report.akademik.catatanWaliKelas && (
-                    <div className="flex justify-end">
-                      {ackMap.get(
-                        `CATATAN_WALI:${report.akademik.reportNoteId}`
-                      ) ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          <CheckCircle2 className="h-3 w-3" />
-                          Diketahui{" "}
-                          {
-                            ackMap.get(
-                              `CATATAN_WALI:${report.akademik.reportNoteId}`
-                            )?.acknowledgedByName
-                          }
-                        </span>
-                      ) : (
-                        !isPreviewMode && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            className="h-8 text-xs gap-1"
-                            onClick={() =>
-                              openAckModal(
-                                "CATATAN_WALI",
-                                report.akademik.reportNoteId!,
-                                `Catatan Wali Kelas periode ${report.periode}`
-                              )
-                            }
-                          >
-                            <ClipboardCheck className="h-3.5 w-3.5 text-[#1e3a8a]" />
-                            Konfirmasi Telah Membaca
-                          </Button>
-                        )
-                      )}
-                    </div>
-                  )}
+                  report.akademik.catatanWaliKelas && (() => {
+                    const catatanAck = ackMap.get(
+                      `CATATAN_WALI:${report.akademik.reportNoteId}`
+                    );
+                    return (
+                      <div className="space-y-2">
+                        {catatanAck?.catatanOrangTua && (
+                          <p className="text-[11px] text-emerald-800 bg-emerald-50/70 border border-emerald-200 rounded-lg px-2.5 py-1.5">
+                            Catatan Ortu: {catatanAck.catatanOrangTua}
+                          </p>
+                        )}
+                        <div className="flex justify-end">
+                          {catatanAck ? (
+                            <button
+                              type="button"
+                              disabled={isPreviewMode}
+                              onClick={() =>
+                                openAckModal(
+                                  "CATATAN_WALI",
+                                  report.akademik.reportNoteId!,
+                                  `Catatan Wali Kelas periode ${report.periode}`
+                                )
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer disabled:cursor-default"
+                            >
+                              <CheckCircle2 className="h-3 w-3" />
+                              Diketahui {catatanAck.acknowledgedByName}
+                            </button>
+                          ) : (
+                            !isPreviewMode && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-8 text-xs gap-1"
+                                onClick={() =>
+                                  openAckModal(
+                                    "CATATAN_WALI",
+                                    report.akademik.reportNoteId!,
+                                    `Catatan Wali Kelas periode ${report.periode}`
+                                  )
+                                }
+                              >
+                                <ClipboardCheck className="h-3.5 w-3.5 text-[#1e3a8a]" />
+                                Konfirmasi Telah Membaca
+                              </Button>
+                            )
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
               </div>
 
               {/* Surat Peringatan & Pelanggaran */}
@@ -1208,12 +1240,28 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
                             Terbit {formatTanggalIndonesiaLengkap(sp.tanggalTerbit)} ·{" "}
                             {sp.alasan || "Pembinaan disiplin sekolah"}
                           </p>
+                          {ack?.catatanOrangTua && (
+                            <p className="text-[11px] text-emerald-800 bg-emerald-50/70 border border-emerald-200 rounded-lg px-2.5 py-1">
+                              Catatan Ortu: {ack.catatanOrangTua}
+                            </p>
+                          )}
                           <div className="flex justify-end pt-1">
                             {ack ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              <button
+                                type="button"
+                                disabled={isPreviewMode}
+                                onClick={() =>
+                                  openAckModal(
+                                    "SURAT_PERINGATAN",
+                                    sp.id,
+                                    `Surat Peringatan ${sp.tingkatSp} (${sp.nomorSurat})`
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer disabled:cursor-default"
+                              >
                                 <CheckCircle2 className="h-3 w-3" />
                                 Diketahui {ack.acknowledgedByName}
-                              </span>
+                              </button>
                             ) : (
                               !isPreviewMode && (
                                 <Button
@@ -1272,12 +1320,28 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
                               {v.keterangan}
                             </p>
                           )}
+                          {ack?.catatanOrangTua && (
+                            <p className="text-[11px] text-emerald-800 bg-emerald-50/70 border border-emerald-200 rounded-lg px-2.5 py-1">
+                              Catatan Ortu: {ack.catatanOrangTua}
+                            </p>
+                          )}
                           <div className="flex justify-end">
                             {ack ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              <button
+                                type="button"
+                                disabled={isPreviewMode}
+                                onClick={() =>
+                                  openAckModal(
+                                    "PELANGGARAN",
+                                    v.id,
+                                    `${v.namaPelanggaran || "Pelanggaran"} (${formatTanggalIndonesiaLengkap(v.tanggal)})`
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer disabled:cursor-default"
+                              >
                                 <CheckCircle2 className="h-3 w-3" />
                                 Diketahui {ack.acknowledgedByName}
-                              </span>
+                              </button>
                             ) : (
                               !isPreviewMode && (
                                 <Button
@@ -1440,6 +1504,7 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
                 value={ackName}
                 onChange={(e) => setAckName(e.target.value)}
                 placeholder="Contoh: Ziyad"
+                maxLength={120}
                 className="h-9 text-xs"
               />
             </div>
@@ -1453,6 +1518,7 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
                 value={ackNote}
                 onChange={(e) => setAckNote(e.target.value)}
                 placeholder="Misalnya: Sudah diterima, ananda izin karena keperluan keluarga."
+                maxLength={500}
                 className="text-xs"
               />
             </div>

@@ -22,8 +22,13 @@ import { ensureParentAcknowledgementsTable } from "@/lib/parent-monitoring-db";
 import { getHomeroomClassesForUser, type RequestAuthContext } from "@/lib/rbac-server";
 import { normalizeIndonesiaPhone } from "@/lib/whatsapp";
 import {
+  HOMEROOM_ATTENDANCE_MAPEL,
+  formatAttendanceMapelLabel,
+} from "@/lib/attendance-access";
+import {
   buildDailyAttendanceTrend,
   buildParentAlerts,
+  buildParentAttendanceAckKey,
   computeTodayAttendanceStatus,
   filterPublicCounselingForParents,
   type ParentAckReferenceType,
@@ -36,10 +41,13 @@ import {
 const DEFAULT_KKM = 75;
 
 function parseTingkatFromKelas(kelas: string): string {
-  const clean = (kelas || "").trim().toUpperCase();
-  if (clean.startsWith("XII")) return "XII";
-  if (clean.startsWith("XI")) return "XI";
-  if (clean.startsWith("X")) return "X";
+  const clean = (kelas || "")
+    .trim()
+    .toUpperCase()
+    .replace(/^KELAS\s+/, "");
+  if (clean.startsWith("XII") || clean.startsWith("12")) return "XII";
+  if (clean.startsWith("XI") || clean.startsWith("11")) return "XI";
+  if (clean.startsWith("X") || clean.startsWith("10")) return "X";
   return "Semua";
 }
 
@@ -164,7 +172,8 @@ export async function getParentMonitoringReport(
         and(
           eq(extracurricularEnrollments.studentId, student.id),
           eq(extracurricularEnrollments.periode, periodeKey),
-          eq(extracurricularEnrollments.status, "Disetujui")
+          eq(extracurricularEnrollments.status, "Disetujui"),
+          eq(extracurriculars.isActive, true)
         )
       )
       .all(),
@@ -183,7 +192,8 @@ export async function getParentMonitoringReport(
       .where(eq(whatsappLogs.studentId, student.id))
       .orderBy(desc(whatsappLogs.createdAt))
       .limit(20)
-      .all(),
+      .all()
+      .catch(() => []),
     db
       .select()
       .from(parentAcknowledgements)
@@ -198,12 +208,13 @@ export async function getParentMonitoringReport(
     (t) => t.namaLengkap.trim().toLowerCase() === waliNama.trim().toLowerCase()
   );
 
-  // 2. Kehadiran
+  // 2. Kehadiran (selaras dengan label & hitungan persentase presensi siswa)
   const riwayatKehadiran: ParentAttendanceRecordItem[] = attendanceRows.map(
     (r) => ({
       id: r.id,
+      ackKey: buildParentAttendanceAckKey(periodeKey, r.tanggal, r.mapel),
       tanggal: r.tanggal,
-      mapel: r.mapel && r.mapel !== "Umum" ? r.mapel : "Presensi Harian",
+      mapel: formatAttendanceMapelLabel(r.mapel),
       status: r.status as ParentAttendanceRecordItem["status"],
       catatan: null,
     })
@@ -214,11 +225,27 @@ export async function getParentMonitoringReport(
   );
   const statusHariIni = computeTodayAttendanceStatus(sesiHariIni);
 
-  const totalHadir = riwayatKehadiran.filter((r) => r.status === "Hadir").length;
-  const totalIzin = riwayatKehadiran.filter((r) => r.status === "Izin").length;
-  const totalSakit = riwayatKehadiran.filter((r) => r.status === "Sakit").length;
-  const totalAlfa = riwayatKehadiran.filter((r) => r.status === "Alfa").length;
-  const totalSesi = riwayatKehadiran.length;
+  // Konsisten dengan /siswa/absensi dan SPK: persentase semester dihitung dari sesi mapel utama
+  // (Absen Pagi Wali Kelas / "Umum" tetap tampil di sesiHariIni dan riwayat, namun tidak menggandakan pembagi)
+  const subjectRawRows = attendanceRows.filter(
+    (r) => (r.mapel || "").trim() !== HOMEROOM_ATTENDANCE_MAPEL
+  );
+  const subjectKehadiran: ParentAttendanceRecordItem[] = subjectRawRows.map(
+    (r) => ({
+      id: r.id,
+      ackKey: buildParentAttendanceAckKey(periodeKey, r.tanggal, r.mapel),
+      tanggal: r.tanggal,
+      mapel: formatAttendanceMapelLabel(r.mapel),
+      status: r.status as ParentAttendanceRecordItem["status"],
+      catatan: null,
+    })
+  );
+
+  const totalHadir = subjectKehadiran.filter((r) => r.status === "Hadir").length;
+  const totalIzin = subjectKehadiran.filter((r) => r.status === "Izin").length;
+  const totalSakit = subjectKehadiran.filter((r) => r.status === "Sakit").length;
+  const totalAlfa = subjectKehadiran.filter((r) => r.status === "Alfa").length;
+  const totalSesi = subjectKehadiran.length;
   const persentaseSemester =
     totalSesi > 0 ? Math.round((totalHadir / totalSesi) * 100) : 0;
 
@@ -226,7 +253,7 @@ export async function getParentMonitoringReport(
     string,
     { hadir: number; izin: number; sakit: number; alfa: number }
   >();
-  for (const r of riwayatKehadiran) {
+  for (const r of subjectKehadiran) {
     const entry = mapelAttMap.get(r.mapel) || {
       hadir: 0,
       izin: 0,
@@ -253,7 +280,7 @@ export async function getParentMonitoringReport(
     })
     .sort((a, b) => a.mapel.localeCompare(b.mapel));
 
-  const trenHarian = buildDailyAttendanceTrend(riwayatKehadiran);
+  const trenHarian = buildDailyAttendanceTrend(subjectKehadiran);
 
   // 3. Nilai Akademik vs KKM
   const tingkatKelas = classRow?.tingkat || parseTingkatFromKelas(student.kelas);
@@ -319,6 +346,7 @@ export async function getParentMonitoringReport(
   ).length;
 
   const reportNote = reportNoteRows[0] || null;
+  const isPublishedReport = reportNote?.statusRapor === "Diterbitkan";
 
   // 4. Kedisiplinan & Konseling Terbuka (Defense-in-Depth Privasi!)
   const publicSessions = filterPublicCounselingForParents(
@@ -367,12 +395,16 @@ export async function getParentMonitoringReport(
   const statusSanksi = disciplineProfile?.tier?.status || "Kondusif";
   const levelSanksi = disciplineProfile?.tier?.level || "AMAN";
 
+  const jumlahSpAktif = suratPeringatan.filter(
+    (sp) => sp.statusPanggilan !== "Hadir"
+  ).length;
+
   const peringatanCepat = buildParentAlerts({
     statusHariIni,
     totalAlfa,
     jumlahPerluPendampingan,
     totalPoinAktif,
-    jumlahSpAktif: suratPeringatan.length,
+    jumlahSpAktif,
     hasParentWhatsapp: Boolean(normalizeIndonesiaPhone(student.noWaOrtu)),
   });
 
@@ -418,9 +450,11 @@ export async function getParentMonitoringReport(
       jumlahPerluPendampingan,
       kkmDefault,
       daftarNilai,
-      catatanWaliKelas: reportNote?.catatanWaliKelas || null,
+      catatanWaliKelas: isPublishedReport
+        ? reportNote?.catatanWaliKelas || null
+        : null,
       statusRapor: reportNote?.statusRapor || "Draf",
-      reportNoteId: reportNote?.id || null,
+      reportNoteId: isPublishedReport ? reportNote?.id || null : null,
     },
     kedisiplinan: {
       totalPoinAktif,

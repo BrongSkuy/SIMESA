@@ -24,11 +24,11 @@ export async function GET() {
     const rows = await getOrInitWhatsappTemplates();
     return NextResponse.json(rows);
   } catch (error: unknown) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Gagal mengambil daftar template pesan";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[GET /api/whatsapp/templates] Error:", error);
+    return NextResponse.json(
+      { error: "Gagal mengambil daftar template pesan." },
+      { status: 500 }
+    );
   }
 }
 
@@ -62,6 +62,19 @@ async function handleUpsert(request: NextRequest) {
 
     let saved;
     if (existing.length > 0) {
+      if (id && existing[0].kode !== cleanKode) {
+        const [dupKode] = await db
+          .select({ id: whatsappTemplates.id })
+          .from(whatsappTemplates)
+          .where(eq(whatsappTemplates.kode, cleanKode))
+          .limit(1);
+        if (dupKode && dupKode.id !== existing[0].id) {
+          return NextResponse.json(
+            { error: "Kode template sudah digunakan." },
+            { status: 409 }
+          );
+        }
+      }
       const [updated] = await db
         .update(whatsappTemplates)
         .set({
@@ -104,11 +117,18 @@ async function handleUpsert(request: NextRequest) {
 
     return NextResponse.json({ success: true, template: saved });
   } catch (error: unknown) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Gagal menyimpan template pesan";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[UPSERT /api/whatsapp/templates] Error:", error);
+    const errMsg = error instanceof Error ? error.message : "";
+    if (errMsg.toLowerCase().includes("unique")) {
+      return NextResponse.json(
+        { error: "Kode template sudah digunakan." },
+        { status: 409 }
+      );
+    }
+    return NextResponse.json(
+      { error: "Gagal menyimpan template pesan." },
+      { status: 500 }
+    );
   }
 }
 

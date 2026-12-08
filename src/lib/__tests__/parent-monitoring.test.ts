@@ -3,23 +3,35 @@ import {
   PARENT_ACK_TYPE_LABELS,
   buildDailyAttendanceTrend,
   buildParentAlerts,
+  buildParentAttendanceAckKey,
   computeTodayAttendanceStatus,
   filterPublicCounselingForParents,
 } from "@/lib/parent-monitoring";
 import { parentAcknowledgePostSchema } from "@/lib/api-validation";
 
 describe("Parent Monitoring Utilities & Privacy Rules (Fitur 13)", () => {
-  it("strictly filters out Rahasia counseling sessions and keeps only Umum", () => {
+  it("strictly filters out Rahasia and Pribadi dan Sosial counseling sessions", () => {
     const sessions = [
       { id: "1", tingkatKerahasiaan: "Umum", kategori: "Akademik dan Belajar" },
       { id: "2", tingkatKerahasiaan: "Rahasia", kategori: "Pribadi dan Sosial" },
       { id: "3", tingkatKerahasiaan: null, kategori: "Kedisiplinan dan Sikap" },
       { id: "4", tingkatKerahasiaan: "Umum", kategori: "Karir dan Masa Depan" },
+      { id: "5", tingkatKerahasiaan: "Umum", kategori: "Pribadi dan Sosial" },
     ];
 
     const visible = filterPublicCounselingForParents(sessions);
     expect(visible.map((s) => s.id)).toEqual(["1", "4"]);
     expect(visible.some((s) => s.tingkatKerahasiaan === "Rahasia")).toBe(false);
+    expect(visible.some((s) => s.kategori === "Pribadi dan Sosial")).toBe(false);
+  });
+
+  it("builds deterministic stable attendance acknowledgement keys across re-saves", () => {
+    expect(buildParentAttendanceAckKey("2025/2026-Genap", "2026-12-07", "Matematika")).toBe(
+      "2025/2026-Genap|2026-12-07|Matematika"
+    );
+    expect(buildParentAttendanceAckKey("2025/2026-Genap", "2026-12-07T08:00:00Z", null)).toBe(
+      "2025/2026-Genap|2026-12-07|Umum"
+    );
   });
 
   it("computes today attendance status with Alfa > Sakit > Izin > Hadir priority", () => {

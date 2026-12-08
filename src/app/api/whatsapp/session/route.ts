@@ -25,9 +25,10 @@ export async function GET() {
   }
 
   try {
+    const canManage = authCtx.access.canManageWhatsapp;
     const sessionRow = await getOrInitWhatsappSessionStatus();
     let qrDataUrl: string | null = null;
-    if (sessionRow.status === "QR_READY" && sessionRow.qrCodeData) {
+    if (canManage && sessionRow.status === "QR_READY" && sessionRow.qrCodeData) {
       try {
         qrDataUrl = await QRCode.toDataURL(sessionRow.qrCodeData, {
           width: 260,
@@ -48,22 +49,22 @@ export async function GET() {
 
     return NextResponse.json({
       status: sessionRow.status,
-      qrDataUrl,
-      pairingCode: sessionRow.pairingCode || null,
+      qrDataUrl: canManage ? qrDataUrl : null,
+      pairingCode: canManage ? sessionRow.pairingCode || null : null,
       connectedPhone: sessionRow.connectedPhone || null,
       requestedAction: sessionRow.requestedAction,
-      requestedPhone: sessionRow.requestedPhone || null,
+      requestedPhone: canManage ? sessionRow.requestedPhone || null : null,
       lastError: sessionRow.lastError || null,
       lastHeartbeatAt: sessionRow.lastHeartbeatAt || null,
       isWorkerOnline,
       updatedAt: sessionRow.updatedAt,
     });
   } catch (error: unknown) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Gagal memeriksa status perangkat WhatsApp";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[GET /api/whatsapp/session] Error:", error);
+    return NextResponse.json(
+      { error: "Gagal memeriksa status perangkat WhatsApp." },
+      { status: 500 }
+    );
   }
 }
 
@@ -159,7 +160,7 @@ export async function POST(request: NextRequest) {
       targetName: targetPhone || settings.senderPhone,
       description:
         action === "connect_pairing"
-          ? `Meminta kode pairing perangkat WhatsApp untuk nomor ${targetPhone}`
+          ? `Meminta kode tautan perangkat WhatsApp untuk nomor ${targetPhone}`
           : "Meminta kode QR penautan perangkat WhatsApp pengirim",
       ipAddress: getRequestIp(authCtx.reqHeaders),
     });
@@ -169,14 +170,14 @@ export async function POST(request: NextRequest) {
       requestedAction,
       message:
         action === "connect_pairing"
-          ? "Permintaan kode pairing dikirim. Tunggu beberapa detik hingga kode muncul."
+          ? "Permintaan kode tautan dikirim. Tunggu beberapa detik hingga kode muncul."
           : "Permintaan kode QR dikirim. Tunggu beberapa detik hingga kode QR muncul.",
     });
   } catch (error: unknown) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Gagal mengirim perintah koneksi WhatsApp";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[POST /api/whatsapp/session] Error:", error);
+    return NextResponse.json(
+      { error: "Gagal mengirim perintah koneksi WhatsApp." },
+      { status: 500 }
+    );
   }
 }

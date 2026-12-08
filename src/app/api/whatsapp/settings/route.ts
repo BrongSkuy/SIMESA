@@ -44,11 +44,11 @@ export async function GET() {
     const settings = await getOrInitWhatsappSettings();
     return NextResponse.json(formatSettingsResponse(settings));
   } catch (error: unknown) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Gagal mengambil pengaturan WhatsApp";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[GET /api/whatsapp/settings] Error:", error);
+    return NextResponse.json(
+      { error: "Gagal mengambil pengaturan WhatsApp." },
+      { status: 500 }
+    );
   }
 }
 
@@ -77,6 +77,18 @@ export async function PUT(request: NextRequest) {
     );
   }
 
+  const resolvedTimezone = data.timezone || DEFAULT_TIMEZONE;
+  try {
+    new Intl.DateTimeFormat("en-GB", { timeZone: resolvedTimezone });
+  } catch {
+    return NextResponse.json(
+      {
+        error: "Zona waktu tidak valid. Gunakan nama zona waktu IANA yang valid.",
+      },
+      { status: 400 }
+    );
+  }
+
   try {
     await getOrInitWhatsappSettings();
     const nowIso = new Date().toISOString();
@@ -95,7 +107,7 @@ export async function PUT(request: NextRequest) {
         autoScheduleEnabled: data.autoScheduleEnabled,
         scheduledTime: data.scheduledTime,
         scheduledDays: JSON.stringify(uniqueDays),
-        timezone: data.timezone || DEFAULT_TIMEZONE,
+        timezone: resolvedTimezone,
         notifyStatuses: JSON.stringify(uniqueStatuses),
         activeTemplateKode: data.activeTemplateKode,
         ...(data.messageDelayMs !== undefined
@@ -140,10 +152,10 @@ export async function PUT(request: NextRequest) {
       scheduleSync: syncResult,
     });
   } catch (error: unknown) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Gagal menyimpan pengaturan WhatsApp";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[PUT /api/whatsapp/settings] Error:", error);
+    return NextResponse.json(
+      { error: "Gagal menyimpan pengaturan WhatsApp." },
+      { status: 500 }
+    );
   }
 }

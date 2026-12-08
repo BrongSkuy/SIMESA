@@ -74,6 +74,8 @@ import {
   WHATSAPP_TEMPLATE_VARIABLES,
   buildWaMeUrl,
   formatPhoneDisplay,
+  formatTanggalIndonesiaLengkap,
+  getCurrentWibParts,
   getLogStatusBadgeClass,
   getSessionStatusBadgeClass,
   renderWhatsappTemplate,
@@ -183,6 +185,8 @@ interface TodayProgressData {
   providerMode: WhatsappProviderMode;
   scheduledTime: string;
   autoScheduleEnabled: boolean;
+  isScheduledDayActive?: boolean;
+  isWithinScheduleWindow?: boolean;
   attendanceMatchedCount: number;
   eligibleWithPhoneCount: number;
   missingPhoneCount: number;
@@ -333,6 +337,8 @@ export function WhatsappManagementView() {
   const [logStatus, setLogStatus] = useState("all");
   const [logKategori, setLogKategori] = useState("all");
   const [logSearch, setLogSearch] = useState("");
+  const [debouncedLogSearch, setDebouncedLogSearch] = useState("");
+  const [confirmDisconnectOpen, setConfirmDisconnectOpen] = useState(false);
   const [detailLog, setDetailLog] = useState<LogRow | null>(null);
   const [retryingLogId, setRetryingLogId] = useState<string | null>(null);
   const [deleteLogTarget, setDeleteLogTarget] = useState<
@@ -508,39 +514,52 @@ export function WhatsappManagementView() {
   }, []);
 
   useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedLogSearch(logSearch);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [logSearch]);
+
+  useEffect(() => {
     if (!loading) {
-      void fetchLogs(logPage, logStatus, logKategori, logSearch);
+      void fetchLogs(logPage, logStatus, logKategori, debouncedLogSearch);
     }
-  }, [logPage, logStatus, logKategori, logSearch, loading, fetchLogs]);
+  }, [logPage, logStatus, logKategori, debouncedLogSearch, loading, fetchLogs]);
 
   // Auto-poll session setiap 3 detik saat proses menautkan perangkat
+  const sessionStatus = session?.status;
   useEffect(() => {
     if (
-      !session ||
-      !["CONNECTING", "QR_READY", "PAIRING_CODE_READY"].includes(session.status)
+      !sessionStatus ||
+      !["CONNECTING", "QR_READY", "PAIRING_CODE_READY"].includes(sessionStatus)
     ) {
       return;
     }
     const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       void fetchSessionOnly();
     }, 3000);
     return () => clearInterval(timer);
-  }, [session, fetchSessionOnly]);
+  }, [sessionStatus, fetchSessionOnly]);
 
   // Auto-poll progres pengiriman secara otomatis tanpa perlu refresh halaman:
-  // - Cepat (setiap 2,5 detik) saat sedang mengirim, sudah masuk jam jadwal (minutesUntilSchedule === null),
-  //   atau mendekati jam jadwal (<= 5 menit).
+  // - Cepat (setiap 2,5 detik) hanya saat sedang mengirim, mendekati jam jadwal (<= 5 menit),
+  //   atau tepat dalam jendela eksekusi jadwal harian (isWithinScheduleWindow).
   // - Ringan (setiap 15 detik) saat menunggu jadwal yang masih lama agar hitung mundur selalu hidup.
   const progressPhase = progress?.phase ?? null;
   const minutesUntil = progress?.minutesUntilSchedule;
+  const isWithinScheduleWindow = Boolean(progress?.isWithinScheduleWindow);
   const isNearOrDueSchedule =
     progressPhase === "WAITING_SCHEDULE" &&
-    (minutesUntil === null ||
-      (typeof minutesUntil === "number" && minutesUntil <= 5));
+    ((typeof minutesUntil === "number" && minutesUntil <= 5) ||
+      isWithinScheduleWindow);
   const shouldFastPollProgress =
     progressPhase === "SENDING" || isNearOrDueSchedule;
   const shouldSlowPollProgress =
-    progressPhase === "WAITING_SCHEDULE" && !isNearOrDueSchedule;
+    progressPhase === "WAITING_SCHEDULE" &&
+    typeof minutesUntil === "number" &&
+    minutesUntil > 5 &&
+    !isWithinScheduleWindow;
 
   useEffect(() => {
     if (!shouldFastPollProgress && !shouldSlowPollProgress) {
@@ -548,9 +567,10 @@ export function WhatsappManagementView() {
     }
     const intervalMs = shouldFastPollProgress ? 2500 : 15000;
     const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       void fetchProgressOnly();
       if (shouldFastPollProgress) {
-        void fetchLogs(logPage, logStatus, logKategori, logSearch);
+        void fetchLogs(logPage, logStatus, logKategori, debouncedLogSearch);
       }
     }, intervalMs);
     return () => clearInterval(timer);
@@ -562,7 +582,7 @@ export function WhatsappManagementView() {
     logPage,
     logStatus,
     logKategori,
-    logSearch,
+    debouncedLogSearch,
   ]);
 
   const activeRecipientsCount = useMemo(
@@ -596,13 +616,16 @@ export function WhatsappManagementView() {
   const previewSampleVars = useMemo(() => {
     const firstRecipient =
       recipients.find((r) => Boolean(r.noWaOrtu)) || null;
+    const todayLabel = formatTanggalIndonesiaLengkap(
+      getCurrentWibParts().tanggal
+    );
     return {
       nama_ortu: firstRecipient?.namaOrtu || "Ziyad",
       nama_siswa: firstRecipient?.namaLengkap || "Andi Prasetyo",
       nis: firstRecipient?.nis || "2024001",
       kelas: firstRecipient?.kelas || "X-A",
       status_kehadiran: "Alfa",
-      tanggal: "6 Desember 2026",
+      tanggal: todayLabel,
       jam_kirim: `${scheduledTime || "09:30"} WIB`,
       mapel: "Matematika",
       ringkasan_mapel: "Matematika (Alfa), Bahasa Indonesia (Hadir)",
@@ -839,6 +862,7 @@ export function WhatsappManagementView() {
       );
       toast.success(`Kontak orang tua ${editRecipient.namaLengkap} diperbarui.`);
       setEditRecipient(null);
+      void fetchProgressOnly();
     } catch (err: unknown) {
       toast.error(
         err instanceof Error ? err.message : "Gagal menyimpan kontak penerima"
@@ -1553,7 +1577,7 @@ export function WhatsappManagementView() {
                       variant="outline"
                       className="w-full text-rose-600 border-rose-200 hover:bg-rose-50"
                       disabled={sessionActionLoading !== null}
-                      onClick={() => void handleSessionAction("disconnect")}
+                      onClick={() => setConfirmDisconnectOpen(true)}
                     >
                       {sessionActionLoading === "disconnect" ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1572,14 +1596,14 @@ export function WhatsappManagementView() {
                   Catatan Keamanan dan Otomatisasi
                 </p>
                 <p className="text-[11px] leading-relaxed text-sky-800">
-                  Sesi perangkat disimpan terenkripsi di database sekolah. Anda dapat mencoba seluruh jadwal dalam Mode Simulasi Aman terlebih dahulu, lalu beralih ke Mode Langsung setelah perangkat tertaut.
+                  Sesi perangkat disimpan terenkripsi di penyimpanan sistem sekolah. Anda dapat mencoba seluruh jadwal dalam Mode Simulasi Aman terlebih dahulu, lalu beralih ke Mode Langsung setelah perangkat tertaut.
                 </p>
               </div>
             </div>
 
             {/* Kartu Kanan: Pengaturan Pengirim & Jadwal Otomatis */}
             <div className="lg:col-span-7 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-5">
-              <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
                 <div>
                   <h2 className="text-sm font-bold text-slate-900">
                     Pengaturan Pengirim dan Jadwal Otomatis
@@ -3075,6 +3099,25 @@ export function WhatsappManagementView() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Konfirmasi Putuskan Tautan Perangkat WhatsApp */}
+      <ConfirmDialog
+        open={confirmDisconnectOpen}
+        onOpenChange={(open) => {
+          if (!open && sessionActionLoading !== "disconnect") {
+            setConfirmDisconnectOpen(false);
+          }
+        }}
+        title="Putuskan Tautan Perangkat WhatsApp?"
+        description="Sesi perangkat WhatsApp pengirim akan dikeluarkan dan seluruh kunci tautan terenkripsi akan dihapus. Anda perlu memindai QR atau memasukkan kode tautan ulang untuk mengirim pesan otomatis lagi."
+        confirmLabel="Ya, Putuskan Tautan"
+        variant="destructive"
+        loading={sessionActionLoading === "disconnect"}
+        onConfirm={async () => {
+          setConfirmDisconnectOpen(false);
+          await handleSessionAction("disconnect");
+        }}
+      />
 
       {/* Konfirmasi Siaran Pengumuman */}
       <ConfirmDialog
