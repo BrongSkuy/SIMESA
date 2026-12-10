@@ -1,3 +1,4 @@
+import os from "os";
 import path from "path";
 import { mkdir, readFile, writeFile, unlink } from "fs/promises";
 import { put, get, del } from "@vercel/blob";
@@ -14,11 +15,14 @@ export interface StoredFileResult {
   size: number;
 }
 
-const LOCAL_UPLOAD_ROOT = path.resolve(
-  /*turbopackIgnore: true*/ process.cwd(),
-  ".data",
-  "private-uploads"
+const IS_SERVERLESS_RO_FS = Boolean(
+  process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME
 );
+
+const LOCAL_UPLOAD_ROOT = IS_SERVERLESS_RO_FS
+  ? path.resolve(/*turbopackIgnore: true*/ os.tmpdir(), "simesa-private-uploads")
+  : path.resolve(/*turbopackIgnore: true*/ process.cwd(), ".data", "private-uploads");
+
 const LEGACY_PUBLIC_UPLOAD_ROOT = path.resolve(
   /*turbopackIgnore: true*/ process.cwd(),
   "public",
@@ -177,7 +181,9 @@ export async function readPrivateFile(rawPathname: string): Promise<{
     }
   }
 
-  const candidateRoots = [LOCAL_UPLOAD_ROOT, LEGACY_PUBLIC_UPLOAD_ROOT];
+  const candidateRoots = IS_SERVERLESS_RO_FS
+    ? [LOCAL_UPLOAD_ROOT]
+    : [LOCAL_UPLOAD_ROOT, LEGACY_PUBLIC_UPLOAD_ROOT];
   for (const root of candidateRoots) {
     const targetPath = path.resolve(/*turbopackIgnore: true*/ root, safePathname);
     if (!targetPath.startsWith(root + path.sep)) {
@@ -206,7 +212,10 @@ export async function removeLocalPrivateFileIfExists(
     .trim();
   try {
     const safePathname = assertSafeRelativePathname(cleaned);
-    for (const root of [LOCAL_UPLOAD_ROOT, LEGACY_PUBLIC_UPLOAD_ROOT]) {
+    const roots = IS_SERVERLESS_RO_FS
+      ? [LOCAL_UPLOAD_ROOT]
+      : [LOCAL_UPLOAD_ROOT, LEGACY_PUBLIC_UPLOAD_ROOT];
+    for (const root of roots) {
       const targetPath = path.resolve(/*turbopackIgnore: true*/ root, safePathname);
       if (targetPath.startsWith(root + path.sep)) {
         await unlink(targetPath).catch(() => {});

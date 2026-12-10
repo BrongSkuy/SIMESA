@@ -115,30 +115,49 @@ export async function ensureSampleInternalEbooksMigrated(): Promise<void> {
         const spec = sampleWithEbook.find((s) => s.kodeBuku === row.kodeBuku);
         if (!spec || !spec.sampleChapters || !spec.ebookFileName) continue;
 
-        const pdfBuffer = buildSampleSchoolModulePdf({
-          kodeBuku: spec.kodeBuku,
-          judul: spec.judul,
-          penulis: spec.penulis,
-          penerbit: spec.penerbit,
-          tahunTerbit: spec.tahunTerbit,
-          kategori: spec.kategori,
-          deskripsi: spec.deskripsi,
-          chapters: spec.sampleChapters,
-        });
-        const stored = await storePrivateFile({
-          module: "library",
-          fileName: spec.ebookFileName,
-          buffer: pdfBuffer,
-          contentType: "application/pdf",
-          apiBasePath: "/api/library/files",
-        });
+        const hasBlobToken = Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
+        const isServerless = Boolean(
+          process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME
+        );
+
+        let nextUrl = `/api/library/files/library/sample-${spec.kodeBuku.toLowerCase()}.pdf`;
+        let nextProvider: "BLOB_PRIVATE" | "LOCAL" = "LOCAL";
+        let nextFileName = spec.ebookFileName;
+
+        // Di lingkungan lokal atau saat Vercel Blob tersedia, simpan berkas fisiknya juga
+        if (hasBlobToken || !isServerless) {
+          try {
+            const pdfBuffer = buildSampleSchoolModulePdf({
+              kodeBuku: spec.kodeBuku,
+              judul: spec.judul,
+              penulis: spec.penulis,
+              penerbit: spec.penerbit,
+              tahunTerbit: spec.tahunTerbit,
+              kategori: spec.kategori,
+              deskripsi: spec.deskripsi,
+              chapters: spec.sampleChapters,
+            });
+            const stored = await storePrivateFile({
+              module: "library",
+              fileName: spec.ebookFileName,
+              buffer: pdfBuffer,
+              contentType: "application/pdf",
+              apiBasePath: "/api/library/files",
+            });
+            nextUrl = stored.url;
+            nextProvider = stored.storageProvider;
+            nextFileName = stored.fileName;
+          } catch {
+            // Fallback deterministik: endpoint ebook akan merender modul contoh langsung dari memori
+          }
+        }
 
         await db
           .update(libraryBooks)
           .set({
-            ebookUrl: stored.url,
-            ebookStorageProvider: stored.storageProvider,
-            ebookFileName: stored.fileName,
+            ebookUrl: nextUrl,
+            ebookStorageProvider: nextProvider,
+            ebookFileName: nextFileName,
             updatedAt: nowIso,
           })
           .where(eq(libraryBooks.id, row.id));
@@ -1624,31 +1643,50 @@ export async function seedDefaultLibraryCatalog(): Promise<{
     ebookFileName: string | null;
   }> = [];
 
+  const hasBlobToken = Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
+  const isServerless = Boolean(
+    process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME
+  );
+
   for (const sample of DEFAULT_SAMPLE_LIBRARY_BOOKS) {
     if (existingCodeSet.has(sample.kodeBuku)) continue;
     if (sample.jenisBuku !== "Fisik" && sample.sampleChapters && sample.ebookFileName) {
-      const pdfBuffer = buildSampleSchoolModulePdf({
-        kodeBuku: sample.kodeBuku,
-        judul: sample.judul,
-        penulis: sample.penulis,
-        penerbit: sample.penerbit,
-        tahunTerbit: sample.tahunTerbit,
-        kategori: sample.kategori,
-        deskripsi: sample.deskripsi,
-        chapters: sample.sampleChapters,
-      });
-      const stored = await storePrivateFile({
-        module: "library",
-        fileName: sample.ebookFileName,
-        buffer: pdfBuffer,
-        contentType: "application/pdf",
-        apiBasePath: "/api/library/files",
-      });
+      let ebookUrl = `/api/library/files/library/sample-${sample.kodeBuku.toLowerCase()}.pdf`;
+      let ebookStorageProvider: "BLOB_PRIVATE" | "LOCAL" = "LOCAL";
+      let ebookFileName = sample.ebookFileName;
+
+      if (hasBlobToken || !isServerless) {
+        try {
+          const pdfBuffer = buildSampleSchoolModulePdf({
+            kodeBuku: sample.kodeBuku,
+            judul: sample.judul,
+            penulis: sample.penulis,
+            penerbit: sample.penerbit,
+            tahunTerbit: sample.tahunTerbit,
+            kategori: sample.kategori,
+            deskripsi: sample.deskripsi,
+            chapters: sample.sampleChapters,
+          });
+          const stored = await storePrivateFile({
+            module: "library",
+            fileName: sample.ebookFileName,
+            buffer: pdfBuffer,
+            contentType: "application/pdf",
+            apiBasePath: "/api/library/files",
+          });
+          ebookUrl = stored.url;
+          ebookStorageProvider = stored.storageProvider;
+          ebookFileName = stored.fileName;
+        } catch {
+          // Fallback: endpoint ebook akan merender modul contoh langsung dari memori
+        }
+      }
+
       preparedSamples.push({
         sample,
-        ebookUrl: stored.url,
-        ebookStorageProvider: stored.storageProvider,
-        ebookFileName: stored.fileName,
+        ebookUrl,
+        ebookStorageProvider,
+        ebookFileName,
       });
     } else {
       preparedSamples.push({

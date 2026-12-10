@@ -6,6 +6,8 @@ import {
 } from "@/lib/library-server";
 import { readPrivateFile, sanitizeFileName } from "@/lib/file-storage";
 import { logActivity } from "@/lib/audit-server";
+import { DEFAULT_SAMPLE_LIBRARY_BOOKS } from "@/lib/library";
+import { buildSampleSchoolModulePdf } from "@/lib/sample-ebook-pdf";
 
 export async function GET(
   request: NextRequest,
@@ -79,8 +81,34 @@ export async function GET(
   const relativePath = book.ebookUrl.replace(/^\/api\/library\/files\//, "");
 
   try {
+    let body: BodyInit | null = null;
     const found = await readPrivateFile(relativePath);
-    if (!found) {
+    if (found) {
+      body = found.stream;
+    } else {
+      // Fallback in-memory untuk koleksi modul contoh bawaan pada serverless tanpa Blob token
+      const sampleSpec = DEFAULT_SAMPLE_LIBRARY_BOOKS.find(
+        (s) =>
+          s.kodeBuku.toUpperCase() === book.kodeBuku.toUpperCase() &&
+          s.sampleChapters &&
+          s.sampleChapters.length > 0
+      );
+      if (sampleSpec && sampleSpec.sampleChapters) {
+        const generated = buildSampleSchoolModulePdf({
+          kodeBuku: sampleSpec.kodeBuku,
+          judul: book.judul,
+          penulis: book.penulis,
+          penerbit: book.penerbit || sampleSpec.penerbit,
+          tahunTerbit: book.tahunTerbit || sampleSpec.tahunTerbit,
+          kategori: book.kategori,
+          deskripsi: book.deskripsi || sampleSpec.deskripsi,
+          chapters: sampleSpec.sampleChapters,
+        });
+        body = new Uint8Array(generated);
+      }
+    }
+
+    if (!body) {
       return NextResponse.json(
         { error: "Berkas E-Book tidak ditemukan di penyimpanan sekolah" },
         { status: 404 }
@@ -108,8 +136,6 @@ export async function GET(
         ipAddress: getRequestIp(authCtx.reqHeaders),
       });
     }
-
-    const body: BodyInit = found.stream;
 
     return new NextResponse(body, {
       status: 200,
