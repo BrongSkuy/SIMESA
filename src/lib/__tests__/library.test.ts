@@ -18,6 +18,7 @@ import {
   type LibraryLoanDTO,
 } from "../library";
 import { canAccessNavHref, computeModuleAccess } from "../rbac";
+import { buildSampleSchoolModulePdf } from "../sample-ebook-pdf";
 
 describe("Encoder Barcode Code-128B (Fitur 8 Perpustakaan Digital)", () => {
   it("memastikan seluruh 106 pola simbol Code-128 memiliki lebar total 11 modul dengan paritas genap-ganjil yang sah", () => {
@@ -115,11 +116,11 @@ describe("Aturan Bisnis Peminjaman, Denda & Keamanan Tautan Perpustakaan", () =>
     ).toBe("Dikembalikan");
   });
 
-  it("memvalidasi dan menyanitasi tautan E-Book dengan aman", () => {
-    expect(validateEbookUrl("https://www.faa.gov/sample.pdf").valid).toBe(true);
+  it("memvalidasi dan menyanitasi jalur E-Book agar hanya menerima berkas PDF internal privat", () => {
     expect(
       validateEbookUrl("/api/library/files/library/123-modul.pdf").valid
     ).toBe(true);
+    expect(validateEbookUrl("https://www.faa.gov/sample.pdf").valid).toBe(false);
     expect(validateEbookUrl("http://insecure.example.com/book.pdf").valid).toBe(
       false
     );
@@ -140,14 +141,32 @@ describe("Aturan Bisnis Peminjaman, Denda & Keamanan Tautan Perpustakaan", () =>
     expect(formatRupiah(12500)).toMatch(/^Rp 12[.,]500$/);
   });
 
-  it("memastikan seluruh 8 buku katalog contoh memiliki kode Code-128B unik dan tautan E-Book valid", () => {
+  it("memastikan seluruh 8 buku katalog contoh memiliki kode Code-128B unik dan modul PDF internal valid", () => {
     expect(DEFAULT_SAMPLE_LIBRARY_BOOKS).toHaveLength(8);
     const codes = new Set<string>();
     for (const book of DEFAULT_SAMPLE_LIBRARY_BOOKS) {
       expect(isValidCode128B(book.kodeBuku)).toBe(true);
       expect(codes.has(book.kodeBuku)).toBe(false);
       codes.add(book.kodeBuku);
-      expect(validateEbookUrl(book.ebookUrl).valid).toBe(true);
+      if (book.jenisBuku !== "Fisik") {
+        expect(book.ebookFileName).toMatch(/\.pdf$/i);
+        expect(book.sampleChapters?.length).toBeGreaterThan(0);
+
+        const pdfBuf = buildSampleSchoolModulePdf({
+          kodeBuku: book.kodeBuku,
+          judul: book.judul,
+          penulis: book.penulis,
+          penerbit: book.penerbit,
+          tahunTerbit: book.tahunTerbit,
+          kategori: book.kategori,
+          deskripsi: book.deskripsi,
+          chapters: book.sampleChapters!,
+        });
+        const pdfText = pdfBuf.toString("latin1");
+        expect(pdfText.startsWith("%PDF-1.4")).toBe(true);
+        expect(pdfText.trimEnd().endsWith("%%EOF")).toBe(true);
+        expect(pdfText).toContain(`/Count ${book.sampleChapters!.length + 1}`);
+      }
     }
   });
 
@@ -197,11 +216,12 @@ describe("Aturan Bisnis Peminjaman, Denda & Keamanan Tautan Perpustakaan", () =>
 });
 
 describe("Kontrol Hak Akses (RBAC) Perpustakaan Digital 11 Peran", () => {
-  it("memberikan hak kelola penuh kepada ADMIN, SUPERADMIN, dan STAF_PERPUS", () => {
+  it("memberikan hak kelola penuh dan unduh PDF kepada SUPERADMIN, ADMIN, dan STAF_PERPUS", () => {
     for (const role of ["SUPERADMIN", "ADMIN", "STAF_PERPUS"] as const) {
       const access = computeModuleAccess([role], false);
       expect(access.canManageLibrary).toBe(true);
       expect(access.canViewLibrary).toBe(true);
+      expect(access.canDownloadLibraryEbook).toBe(true);
       expect(canAccessNavHref("/admin/perpustakaan", access)).toBe(true);
     }
 
@@ -212,27 +232,37 @@ describe("Kontrol Hak Akses (RBAC) Perpustakaan Digital 11 Peran", () => {
     expect(canAccessNavHref("/admin/whatsapp", perpusAccess)).toBe(false);
   });
 
-  it("memisahkan mode lihat eksekutif KEPALA_SEKOLAH dan mode katalog STAF_SARPRAS, GURU, serta SISWA", () => {
+  it("memisahkan hak unduh PDF KEPALA_SEKOLAH dari mode baca terproteksi STAF_SARPRAS, seluruh GURU, dan SISWA", () => {
     const kepsek = computeModuleAccess(["KEPALA_SEKOLAH"], true);
     expect(kepsek.canManageLibrary).toBe(false);
     expect(kepsek.isExecutiveReadOnly).toBe(true);
     expect(kepsek.canViewLibrary).toBe(true);
+    expect(kepsek.canDownloadLibraryEbook).toBe(true);
     expect(canAccessNavHref("/admin/perpustakaan", kepsek)).toBe(true);
 
-    const sarpras = computeModuleAccess(["STAF_SARPRAS"], false);
-    expect(sarpras.canManageLibrary).toBe(false);
-    expect(sarpras.isExecutiveReadOnly).toBe(false);
-    expect(sarpras.canViewLibrary).toBe(true);
-    expect(canAccessNavHref("/admin/perpustakaan", sarpras)).toBe(true);
+    for (const role of [
+      "STAF_SARPRAS",
+      "GURU",
+      "WALI_KELAS",
+      "GURU_PIKET",
+      "GURU_BK",
+      "PEMBINA_EKSKUL",
+      "SISWA",
+    ] as const) {
+      const access = computeModuleAccess([role], false);
+      expect(access.canManageLibrary).toBe(false);
+      expect(access.canViewLibrary).toBe(true);
+      expect(access.canDownloadLibraryEbook).toBe(false);
+    }
 
-    const guru = computeModuleAccess(["GURU"], false);
-    expect(guru.canManageLibrary).toBe(false);
-    expect(guru.canViewLibrary).toBe(true);
-    expect(canAccessNavHref("/guru/perpustakaan", guru)).toBe(true);
-
-    const siswa = computeModuleAccess(["SISWA"], false);
-    expect(siswa.canManageLibrary).toBe(false);
-    expect(siswa.canViewLibrary).toBe(true);
-    expect(canAccessNavHref("/siswa/perpustakaan", siswa)).toBe(true);
+    expect(
+      canAccessNavHref("/admin/perpustakaan", computeModuleAccess(["STAF_SARPRAS"], false))
+    ).toBe(true);
+    expect(
+      canAccessNavHref("/guru/perpustakaan", computeModuleAccess(["GURU"], false))
+    ).toBe(true);
+    expect(
+      canAccessNavHref("/siswa/perpustakaan", computeModuleAccess(["SISWA"], false))
+    ).toBe(true);
   });
 });

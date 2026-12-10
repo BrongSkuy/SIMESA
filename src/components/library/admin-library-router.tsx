@@ -32,8 +32,9 @@ export function AdminLibraryRouter() {
           primaryRole === "STAF_PERPUS" ? "Petugas Perpustakaan" : roleLabel
         }
         currentUserId={currentUserId}
-        canDeleteArchives={access.isAdmin}
-        canSeedDefaults={access.isAdmin}
+        canDeleteArchives={access.canManageLibrary}
+        canSeedDefaults={access.canManageLibrary}
+        canDownloadEbook={access.canDownloadLibraryEbook}
       />
     );
   }
@@ -47,6 +48,7 @@ export function AdminLibraryRouter() {
         currentUserId={currentUserId}
         canDeleteArchives={false}
         canSeedDefaults={false}
+        canDownloadEbook={access.canDownloadLibraryEbook}
       />
     );
   }

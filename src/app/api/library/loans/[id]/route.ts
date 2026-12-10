@@ -87,11 +87,8 @@ export async function DELETE(
   if (!authCtx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (!authCtx.access.isAdmin) {
-    return NextResponse.json(
-      { error: "Penghapusan arsip transaksi hanya diizinkan untuk Administrator atau Superadmin" },
-      { status: 403 }
-    );
+  if (!authCtx.access.canManageLibrary) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const { id } = await params;

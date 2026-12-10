@@ -34,6 +34,10 @@ import {
 import { getTodayWIB } from "@/lib/utils";
 import type { RequestAuthContext } from "@/lib/rbac-server";
 import { isValidCode128B } from "@/lib/barcode";
+import { storePrivateFile } from "@/lib/file-storage";
+import { buildSampleSchoolModulePdf } from "@/lib/sample-ebook-pdf";
+
+let sampleEbookMigrationPromise: Promise<void> | null = null;
 
 export class LibraryServiceError extends Error {
   status: number;
@@ -47,6 +51,11 @@ function mapBookToDto(
   row: LibraryBook,
   activeLoanCount = 0
 ): LibraryBookDTO {
+  const hasInternalEbook = Boolean(
+    row.jenisBuku !== "Fisik" &&
+      row.ebookUrl &&
+      row.ebookUrl.startsWith("/api/library/files/library/")
+  );
   return {
     id: row.id,
     kodeBuku: row.kodeBuku,
@@ -63,6 +72,7 @@ function mapBookToDto(
     deskripsi: row.deskripsi ?? null,
     coverUrl: row.coverUrl ?? null,
     ebookUrl: row.ebookUrl ?? null,
+    hasEbook: hasInternalEbook,
     ebookStorageProvider:
       (row.ebookStorageProvider as LibraryBookDTO["ebookStorageProvider"]) ??
       null,
@@ -72,6 +82,120 @@ function mapBookToDto(
     updatedAt: row.updatedAt,
     activeLoanCount,
   };
+}
+
+/**
+ * Memastikan koleksi contoh bawaan yang sebelumnya memakai tautan eksternal (`faa.gov` / `openstax.org`)
+ * otomatis dimigrasikan ke berkas PDF internal privat sekolah sehingga langsung terbaca di In-App Reader.
+ */
+export async function ensureSampleInternalEbooksMigrated(): Promise<void> {
+  if (!sampleEbookMigrationPromise) {
+    sampleEbookMigrationPromise = (async () => {
+      await ensureLibraryTables();
+      const sampleWithEbook = DEFAULT_SAMPLE_LIBRARY_BOOKS.filter(
+        (s) => s.jenisBuku !== "Fisik" && s.sampleChapters && s.ebookFileName
+      );
+      if (sampleWithEbook.length === 0) return;
+
+      const sampleCodes = sampleWithEbook.map((s) => s.kodeBuku);
+      const existingRows = await db
+        .select()
+        .from(libraryBooks)
+        .where(inArray(libraryBooks.kodeBuku, sampleCodes))
+        .all();
+
+      const nowIso = new Date().toISOString();
+      for (const row of existingRows) {
+        const needsMigration =
+          !row.ebookUrl ||
+          !row.ebookUrl.startsWith("/api/library/files/library/") ||
+          row.ebookStorageProvider === "EXTERNAL";
+        if (!needsMigration) continue;
+
+        const spec = sampleWithEbook.find((s) => s.kodeBuku === row.kodeBuku);
+        if (!spec || !spec.sampleChapters || !spec.ebookFileName) continue;
+
+        const pdfBuffer = buildSampleSchoolModulePdf({
+          kodeBuku: spec.kodeBuku,
+          judul: spec.judul,
+          penulis: spec.penulis,
+          penerbit: spec.penerbit,
+          tahunTerbit: spec.tahunTerbit,
+          kategori: spec.kategori,
+          deskripsi: spec.deskripsi,
+          chapters: spec.sampleChapters,
+        });
+        const stored = await storePrivateFile({
+          module: "library",
+          fileName: spec.ebookFileName,
+          buffer: pdfBuffer,
+          contentType: "application/pdf",
+          apiBasePath: "/api/library/files",
+        });
+
+        await db
+          .update(libraryBooks)
+          .set({
+            ebookUrl: stored.url,
+            ebookStorageProvider: stored.storageProvider,
+            ebookFileName: stored.fileName,
+            updatedAt: nowIso,
+          })
+          .where(eq(libraryBooks.id, row.id));
+      }
+    })().catch((err) => {
+      sampleEbookMigrationPromise = null;
+      throw err;
+    });
+  }
+  return sampleEbookMigrationPromise;
+}
+
+/**
+ * Memverifikasi secara real-time bahwa akun pemohon masih aktif (tidak dibanned dan
+ * bagi siswa/guru status keanggotaan sekolahnya masih "aktif") sebelum menyalurkan konten E-Book.
+ */
+export async function assertActiveLibraryReader(
+  userId: string
+): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const [[authUser], [studentRow], [teacherRow]] = await Promise.all([
+    db
+      .select({ id: user.id, banned: user.banned, appRole: user.appRole })
+      .from(user)
+      .where(eq(user.id, userId))
+      .limit(1),
+    db
+      .select({ status: students.status })
+      .from(students)
+      .where(eq(students.userId, userId))
+      .limit(1),
+    db
+      .select({ status: teachers.status })
+      .from(teachers)
+      .where(eq(teachers.userId, userId))
+      .limit(1),
+  ]);
+
+  if (!authUser || authUser.banned) {
+    return {
+      ok: false,
+      reason: "Akun Anda sudah nonaktif sehingga akses E-Book perpustakaan dihentikan",
+    };
+  }
+  if (studentRow && studentRow.status !== "aktif") {
+    return {
+      ok: false,
+      reason:
+        "Status keanggotaan siswa Anda tidak aktif (lulus/keluar) sehingga akses E-Book ditutup",
+    };
+  }
+  if (teacherRow && teacherRow.status !== "aktif") {
+    return {
+      ok: false,
+      reason: "Status keanggotaan guru Anda tidak aktif sehingga akses E-Book ditutup",
+    };
+  }
+  return { ok: true };
 }
 
 function mapLoanToDto(
@@ -200,7 +324,7 @@ export async function listLibraryBooks(filters?: {
   status?: string;
   kodeBuku?: string;
 }): Promise<LibraryBookDTO[]> {
-  await ensureLibraryTables();
+  await ensureSampleInternalEbooksMigrated();
   const conditions = [];
 
   if (filters?.kodeBuku && filters.kodeBuku.trim() !== "") {
@@ -271,7 +395,7 @@ export async function listLibraryBooks(filters?: {
 export async function getLibraryBookById(
   id: string
 ): Promise<LibraryBookDTO | null> {
-  await ensureLibraryTables();
+  await ensureSampleInternalEbooksMigrated();
   const [book] = await db
     .select()
     .from(libraryBooks)
@@ -1480,9 +1604,66 @@ export async function seedDefaultLibraryCatalog(): Promise<{
   await ensureLibraryTables();
   const nowIso = new Date().toISOString();
 
+  const existingSampleRows = await db
+    .select({ kodeBuku: libraryBooks.kodeBuku })
+    .from(libraryBooks)
+    .where(
+      inArray(
+        libraryBooks.kodeBuku,
+        DEFAULT_SAMPLE_LIBRARY_BOOKS.map((s) => s.kodeBuku)
+      )
+    )
+    .all();
+  const existingCodeSet = new Set(existingSampleRows.map((r) => r.kodeBuku));
+
+  // Siapkan berkas PDF contoh internal hanya untuk koleksi contoh yang belum ada di DB
+  const preparedSamples: Array<{
+    sample: (typeof DEFAULT_SAMPLE_LIBRARY_BOOKS)[number];
+    ebookUrl: string | null;
+    ebookStorageProvider: "BLOB_PRIVATE" | "LOCAL" | null;
+    ebookFileName: string | null;
+  }> = [];
+
+  for (const sample of DEFAULT_SAMPLE_LIBRARY_BOOKS) {
+    if (existingCodeSet.has(sample.kodeBuku)) continue;
+    if (sample.jenisBuku !== "Fisik" && sample.sampleChapters && sample.ebookFileName) {
+      const pdfBuffer = buildSampleSchoolModulePdf({
+        kodeBuku: sample.kodeBuku,
+        judul: sample.judul,
+        penulis: sample.penulis,
+        penerbit: sample.penerbit,
+        tahunTerbit: sample.tahunTerbit,
+        kategori: sample.kategori,
+        deskripsi: sample.deskripsi,
+        chapters: sample.sampleChapters,
+      });
+      const stored = await storePrivateFile({
+        module: "library",
+        fileName: sample.ebookFileName,
+        buffer: pdfBuffer,
+        contentType: "application/pdf",
+        apiBasePath: "/api/library/files",
+      });
+      preparedSamples.push({
+        sample,
+        ebookUrl: stored.url,
+        ebookStorageProvider: stored.storageProvider,
+        ebookFileName: stored.fileName,
+      });
+    } else {
+      preparedSamples.push({
+        sample,
+        ebookUrl: null,
+        ebookStorageProvider: null,
+        ebookFileName: null,
+      });
+    }
+  }
+
   const result = await db.transaction(async (tx) => {
     let insertedBooks = 0;
-    for (const sample of DEFAULT_SAMPLE_LIBRARY_BOOKS) {
+    for (const item of preparedSamples) {
+      const { sample } = item;
       const inserted = await tx
         .insert(libraryBooks)
         .values({
@@ -1498,8 +1679,9 @@ export async function seedDefaultLibraryCatalog(): Promise<{
           stokTotal: sample.stokTotal,
           stokTersedia: sample.stokTotal,
           deskripsi: sample.deskripsi,
-          ebookUrl: sample.ebookUrl ?? null,
-          ebookStorageProvider: sample.ebookStorageProvider ?? null,
+          ebookUrl: item.ebookUrl,
+          ebookStorageProvider: item.ebookStorageProvider,
+          ebookFileName: item.ebookFileName,
           status: "Tersedia",
           createdAt: nowIso,
           updatedAt: nowIso,
@@ -1521,5 +1703,6 @@ export async function seedDefaultLibraryCatalog(): Promise<{
     };
   });
 
+  await ensureSampleInternalEbooksMigrated();
   return result;
 }

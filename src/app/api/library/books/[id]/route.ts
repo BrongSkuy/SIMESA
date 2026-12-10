@@ -34,7 +34,15 @@ export async function GET(
       );
     }
     return NextResponse.json({
-      book: canSeeAllStatuses ? book : { ...book, activeLoanCount: undefined },
+      book: canSeeAllStatuses
+        ? book
+        : {
+            ...book,
+            ebookUrl: null,
+            ebookStorageProvider: null,
+            ebookFileName: null,
+            activeLoanCount: undefined,
+          },
     });
   } catch (error: unknown) {
     const message =

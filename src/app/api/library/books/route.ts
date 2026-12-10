@@ -36,6 +36,9 @@ export async function GET(request: NextRequest) {
       ? books
       : books.map((b) => ({
           ...b,
+          ebookUrl: null,
+          ebookStorageProvider: null,
+          ebookFileName: null,
           activeLoanCount: undefined,
         }));
 

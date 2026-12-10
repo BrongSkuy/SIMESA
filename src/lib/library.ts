@@ -63,8 +63,8 @@ export interface DefaultSampleLibraryBook {
   lokasiRak: string;
   stokTotal: number;
   deskripsi: string;
-  ebookUrl?: string;
-  ebookStorageProvider?: "EXTERNAL";
+  ebookFileName?: string;
+  sampleChapters?: Array<{ heading: string; paragraphs: string[] }>;
 }
 
 export const DEFAULT_SAMPLE_LIBRARY_BOOKS: readonly DefaultSampleLibraryBook[] = [
@@ -81,8 +81,25 @@ export const DEFAULT_SAMPLE_LIBRARY_BOOKS: readonly DefaultSampleLibraryBook[] =
     stokTotal: 6,
     deskripsi:
       "Pengantar prinsip gaya angkat, hambatan udara, profil sayap, serta stabilitas terbang untuk siswa jurusan teknologi pesawat udara.",
-    ebookUrl: "https://www.faa.gov/sites/faa.gov/files/04_phak_ch2.pdf",
-    ebookStorageProvider: "EXTERNAL",
+    ebookFileName: "Dasar-Aerodinamika-Pesawat-Udara.pdf",
+    sampleChapters: [
+      {
+        heading: "Empat Gaya Utama Penerbangan",
+        paragraphs: [
+          "Pesawat udara dapat melayang stabil di atmosfer karena keseimbangan antara empat gaya aerodinamika utama, yaitu Gaya Angkat (Lift), Gaya Berat (Weight), Gaya Dorong (Thrust), dan Gaya Hambat (Drag).",
+          "Pada penerbangan jelajah datar (straight and level flight), besar Lift setara dengan Weight, sedangkan Thrust menandingi Drag. Perubahan sudut serang (angle of attack) dan kecepatan aliran udara akan langsung memengaruhi besarnya gaya angkat yang dihasilkan profil sayap (airfoil).",
+          "Hukum Bernoulli dan Hukum Ketiga Newton bekerja saling melengkapi untuk menjelaskan perbedaan tekanan udara di permukaan atas dan bawah sayap serta pembelokan aliran udara ke arah bawah (downwash).",
+        ],
+      },
+      {
+        heading: "Profil Airfoil, Stall, dan Stabilitas Terbang",
+        paragraphs: [
+          "Bentuk geometri airfoil mencakup leading edge, trailing edge, chord line, dan camber. Semakin besar kelengkungan camber, semakin tinggi koefisien gaya angkat pada kecepatan rendah, sehingga sangat berguna saat fase lepas landas dan pendaratan.",
+          "Kondisi stall terjadi apabila sudut serang melampaui batas kritis (critical angle of attack), menyebabkan pemisahan aliran udara di permukaan atas sayap dan penurunan gaya angkat secara drastis. Pemulihan stall dilakukan dengan menurunkan hidung pesawat untuk mengurangi sudut serang serta menambah daya dorong secara terkendali.",
+          "Stabilitas pesawat terbagi menjadi tiga sumbu: sumbu longitudinal (roll dikendalikan aileron), sumbu lateral (pitch dikendalikan elevator), dan sumbu vertikal (yaw dikendalikan rudder).",
+        ],
+      },
+    ],
   },
   {
     kodeBuku: "BK-PNB-002",
@@ -111,8 +128,25 @@ export const DEFAULT_SAMPLE_LIBRARY_BOOKS: readonly DefaultSampleLibraryBook[] =
     stokTotal: 1,
     deskripsi:
       "Modul keselamatan kerja di area apron dan hangar pemeliharaan pesawat sesuai standar kelaikudaraan.",
-    ebookUrl: "https://www.faa.gov/sites/faa.gov/files/03_phak_ch1.pdf",
-    ebookStorageProvider: "EXTERNAL",
+    ebookFileName: "Prosedur-Keselamatan-Hangar-SMKPD.pdf",
+    sampleChapters: [
+      {
+        heading: "Standar Alat Pelindung Diri dan Pencegahan FOD",
+        paragraphs: [
+          "Setiap teknisi dan peserta didik yang memasuki area hangar maupun apron wajib mengenakan Alat Pelindung Diri (APD) lengkap, meliputi sepatu keselamatan anti-statis, pelindung pendengaran (ear muff), kacamata pelindung, serta rompi visibilitas tinggi.",
+          "Foreign Object Debris (FOD) seperti baut terlepas, potongan kawat pengaman, atau alat kerja yang tertinggal di dekat mesin pesawat dapat menyebabkan kerusakan fatal pada bilah kompresor dan sistem kendali terbang.",
+          "Penerapan prinsip tool control wajib dilakukan sebelum dan sesudah praktik dengan mencocokkan jumlah peralatan pada shadow board serta melakukan inspeksi visual menyeluruh di sekitar area kerja.",
+        ],
+      },
+      {
+        heading: "Prosedur Grounding, Pemadaman Kebakaran, dan Inspeksi Rangka",
+        paragraphs: [
+          "Sebelum melakukan pengisian bahan bakar, pencucian komponen, atau perawatan kelistrikan, rangka pesawat wajib dihubungkan ke titik grounding elektrostatis hangar untuk mencegah percikan listrik statis.",
+          "Seluruh petugas harus memahami lokasi titik kumpul darurat, jalur evakuasi, serta pemilihan alat pemadam api ringan (APAR) kelas B dan C untuk kebakaran bahan bakar avtur maupun panel kelistrikan avionika.",
+          "Pemeriksaan struktur rangka pesawat mencakup deteksi dini korosi, keretakan mikro di sekitar paku keling (rivet), serta pencatatan teliti pada lembar logbook perawatan sesuai standar kelaikudaraan.",
+        ],
+      },
+    ],
   },
   {
     kodeBuku: "BK-PLJ-001",
@@ -141,8 +175,25 @@ export const DEFAULT_SAMPLE_LIBRARY_BOOKS: readonly DefaultSampleLibraryBook[] =
     stokTotal: 8,
     deskripsi:
       "Pembahasan hukum gerak, fluida dinamika, dan prinsip mesin turbin gas untuk kelas X dan XI.",
-    ebookUrl: "https://openstax.org/details/books/college-physics-2e",
-    ebookStorageProvider: "EXTERNAL",
+    ebookFileName: "Fisika-Mekanika-dan-Termodinamika.pdf",
+    sampleChapters: [
+      {
+        heading: "Dinamika Fluida dan Persamaan Kontinuitas",
+        paragraphs: [
+          "Fluida ideal yang mengalir tunak melalui saluran berpenampang variabel memenuhi persamaan kontinuitas A1 x v1 = A2 x v2. Ketika luas penampang menyempit, kelajuan aliran fluida meningkat sebanding dengan rasio luas penampang.",
+          "Penerapan prinsip venturi digunakan secara luas pada karburator mesin piston pesawat ringan, sistem pitot-static pengukur kecepatan udara (Airspeed Indicator), serta profil sayap pesawat.",
+          "Memahami pengaruh kerapatan udara (density altitude) terhadap performa mesin dan gaya angkat membantu taruna memperhitungkan jarak lepas landas pada suhu dan ketinggian bandara yang berbeda.",
+        ],
+      },
+      {
+        heading: "Siklus Brayton pada Mesin Turbin Gas",
+        paragraphs: [
+          "Mesin jet dan turboprop bekerja berdasarkan siklus termodinamika Brayton yang terdiri atas empat tahapan berkesinambungan: hisap dan kompresi adiabatik, pembakaran isobarik, ekspansi adiabatik pada turbin, serta pembuangan gas panas melalui nosel.",
+          "Efisiensi termal mesin turbin gas meningkat seiring kenaikan rasio tekanan kompresor dan ketahanan material sudu turbin terhadap temperatur pembakaran tinggi.",
+          "Latihan perhitungan kalor, kerja mekanis, dan efisiensi daya dorong menjadi fondasi penting sebelum siswa mempelajari pemeliharaan powerplant pesawat udara.",
+        ],
+      },
+    ],
   },
   {
     kodeBuku: "BK-REF-001",
@@ -185,8 +236,25 @@ export const DEFAULT_SAMPLE_LIBRARY_BOOKS: readonly DefaultSampleLibraryBook[] =
     stokTotal: 6,
     deskripsi:
       "Panduan sikap kerja presisi, kedisiplinan, dan standar keselamatan kerja sebelum praktik kerja lapangan.",
-    ebookUrl: "https://www.faa.gov/regulations_policies/handbooks_manuals/aviation",
-    ebookStorageProvider: "EXTERNAL",
+    ebookFileName: "Etika-Profesi-Industri-Dirgantara.pdf",
+    sampleChapters: [
+      {
+        heading: "Integritas, Presisi, dan Budaya Keselamatan",
+        paragraphs: [
+          "Industri penerbangan menuntut ketepatan kerja tanpa toleransi terhadap kelalaian. Setiap langkah pemeriksaan dan pencatatan teknis harus didasarkan pada manual resmi (Aircraft Maintenance Manual), bukan hafalan semata.",
+          "Budaya keselamatan (safety culture) mendorong setiap personel untuk berani melaporkan potensi ketidaksesuaian prosedur sedini mungkin demi keselamatan penumpang dan awak penerbangan.",
+          "Kedisiplinan waktu, kerapian seragam, serta ketertiban administrasi di lingkungan SMK Penerbangan Dirgantara merupakan latihan langsung menuju standar kerja profesional.",
+        ],
+      },
+      {
+        heading: "Komunikasi Tim dan Persiapan Praktik Kerja Lapangan",
+        paragraphs: [
+          "Kerja sama tim lintas divisi di hangar membutuhkan komunikasi yang jelas, singkat, dan terverifikasi (read-back), terutama saat serah terima shift perawatan atau pemindahan peralatan berat.",
+          "Menjaga kerahasiaan dokumen teknis perusahaan dan mematuhi tata tertib area terbatas bandara adalah bagian tak terpisahkan dari etika profesi insan dirgantara.",
+          "Peserta didik diharapkan menyiapkan portofolio kompetensi, kesehatan fisik, serta mental tangguh sebelum memasuki dunia usaha dan dunia industri penerbangan.",
+        ],
+      },
+    ],
   },
 ];
 
@@ -206,6 +274,7 @@ export interface LibraryBookDTO {
   deskripsi: string | null;
   coverUrl: string | null;
   ebookUrl: string | null;
+  hasEbook: boolean;
   ebookStorageProvider: "EXTERNAL" | "BLOB_PRIVATE" | "LOCAL" | null;
   ebookFileName: string | null;
   status: LibraryBookStatus;
@@ -367,7 +436,8 @@ export function formatRupiah(nominal: number): string {
 }
 
 /**
- * Memvalidasi URL E-Book agar hanya menerima HTTPS atau rute API berkas privat internal.
+ * Memvalidasi jalur berkas E-Book agar hanya menerima berkas PDF internal privat sekolah
+ * (`/api/library/files/library/...`) demi mencegah penyebaran tautan eksternal tak terkontrol.
  */
 export function validateEbookUrl(rawUrl?: string | null): {
   valid: boolean;
@@ -385,33 +455,26 @@ export function validateEbookUrl(rawUrl?: string | null): {
       error: "Skema tautan E-Book tidak diizinkan demi keamanan",
     };
   }
-  if (trimmed.startsWith("/api/library/files/")) {
-    if (trimmed.includes("..") || trimmed.includes("\\")) {
+  if (trimmed.startsWith("/api/library/files/library/")) {
+    if (
+      trimmed.includes("..") ||
+      trimmed.includes("\\") ||
+      !/^\/api\/library\/files\/library\/[a-zA-Z0-9._-]+$/.test(trimmed)
+    ) {
       return {
         valid: false,
         normalized: null,
-        error: "Jalur berkas E-Book tidak valid",
+        error: "Jalur berkas E-Book internal tidak valid",
       };
     }
     return { valid: true, normalized: trimmed };
   }
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol !== "https:") {
-      return {
-        valid: false,
-        normalized: null,
-        error: "Tautan E-Book eksternal wajib menggunakan protokol HTTPS",
-      };
-    }
-    return { valid: true, normalized: parsed.toString() };
-  } catch {
-    return {
-      valid: false,
-      normalized: null,
-      error: "Format tautan E-Book tidak valid",
-    };
-  }
+  return {
+    valid: false,
+    normalized: null,
+    error:
+      "E-Book wajib diunggah sebagai berkas PDF internal sekolah (tautan eksternal tidak diperbolehkan)",
+  };
 }
 
 /**

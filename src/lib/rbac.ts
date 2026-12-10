@@ -578,6 +578,7 @@ export interface ModuleAccessFlags {
   // Perpustakaan Digital (Fitur 8)
   canManageLibrary: boolean;
   canViewLibrary: boolean;
+  canDownloadLibraryEbook: boolean;
 }
 
 /**
@@ -621,6 +622,7 @@ export function computeModuleAccess(
     hasAnalytics ||
     isStudentOrAcademic ||
     normalized.includes("STAF_SARPRAS");
+  const canDownloadLibraryEbook = canManageLibrary || executiveReadOnly;
 
   return {
     isSuperAdmin: superAdmin,
@@ -674,6 +676,7 @@ export function computeModuleAccess(
     // Perpustakaan Digital (Fitur 8)
     canManageLibrary,
     canViewLibrary,
+    canDownloadLibraryEbook,
   };
 }
 

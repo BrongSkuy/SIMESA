@@ -500,7 +500,7 @@ export function LibraryCatalogView({
                       <Eye className="h-3.5 w-3.5" />
                       Detail Koleksi
                     </Button>
-                    {book.ebookUrl && book.jenisBuku !== "Fisik" && (
+                    {book.hasEbook && book.jenisBuku !== "Fisik" && (
                       <Button
                         type="button"
                         size="sm"
@@ -818,7 +818,7 @@ export function LibraryCatalogView({
             >
               Tutup
             </Button>
-            {detailBook?.ebookUrl && detailBook.jenisBuku !== "Fisik" && (
+            {detailBook?.hasEbook && detailBook.jenisBuku !== "Fisik" && (
               <Button
                 type="button"
                 size="sm"
@@ -837,9 +837,10 @@ export function LibraryCatalogView({
         </DialogContent>
       </Dialog>
 
-      {/* Dialog Baca E-Book */}
+      {/* Dialog Baca E-Book (Terproteksi: hanya baca di aplikasi, tanpa unduh) */}
       <LibraryEbookDialog
         book={ebookBook}
+        canDownload={false}
         onOpenChange={(open) => {
           if (!open) setEbookBook(null);
         }}

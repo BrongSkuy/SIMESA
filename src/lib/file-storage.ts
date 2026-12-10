@@ -14,8 +14,16 @@ export interface StoredFileResult {
   size: number;
 }
 
-const LOCAL_UPLOAD_ROOT = path.resolve(process.cwd(), ".data", "private-uploads");
-const LEGACY_PUBLIC_UPLOAD_ROOT = path.resolve(process.cwd(), "public", "uploads");
+const LOCAL_UPLOAD_ROOT = path.resolve(
+  /*turbopackIgnore: true*/ process.cwd(),
+  ".data",
+  "private-uploads"
+);
+const LEGACY_PUBLIC_UPLOAD_ROOT = path.resolve(
+  /*turbopackIgnore: true*/ process.cwd(),
+  "public",
+  "uploads"
+);
 
 /**
  * Membersihkan nama berkas agar aman dari karakter ilegal dan path traversal.
@@ -127,7 +135,7 @@ export async function storePrivateFile(params: {
     };
   }
 
-  const targetPath = path.resolve(LOCAL_UPLOAD_ROOT, relativePathname);
+  const targetPath = path.resolve(/*turbopackIgnore: true*/ LOCAL_UPLOAD_ROOT, relativePathname);
   if (!targetPath.startsWith(LOCAL_UPLOAD_ROOT + path.sep)) {
     throw new Error("Lokasi penyimpanan lokal tidak valid");
   }
@@ -171,7 +179,7 @@ export async function readPrivateFile(rawPathname: string): Promise<{
 
   const candidateRoots = [LOCAL_UPLOAD_ROOT, LEGACY_PUBLIC_UPLOAD_ROOT];
   for (const root of candidateRoots) {
-    const targetPath = path.resolve(root, safePathname);
+    const targetPath = path.resolve(/*turbopackIgnore: true*/ root, safePathname);
     if (!targetPath.startsWith(root + path.sep)) {
       throw new Error("Jalur berkas lokal tidak diizinkan");
     }
@@ -199,7 +207,7 @@ export async function removeLocalPrivateFileIfExists(
   try {
     const safePathname = assertSafeRelativePathname(cleaned);
     for (const root of [LOCAL_UPLOAD_ROOT, LEGACY_PUBLIC_UPLOAD_ROOT]) {
-      const targetPath = path.resolve(root, safePathname);
+      const targetPath = path.resolve(/*turbopackIgnore: true*/ root, safePathname);
       if (targetPath.startsWith(root + path.sep)) {
         await unlink(targetPath).catch(() => {});
       }
