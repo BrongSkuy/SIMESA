@@ -39,6 +39,7 @@ import { logActivity } from "@/lib/audit-server";
 import { ensureExtracurricularTables } from "@/lib/ekskul-db";
 import { ensureParentAcknowledgementsTable } from "@/lib/parent-monitoring-db";
 import { ensureLibraryTables } from "@/lib/library-db";
+import { removePrivateFileIfExists } from "@/lib/file-storage";
 
 // POST /api/system/reset — Reset (delete) all operational data (khusus SUPERADMIN)
 export async function POST() {
@@ -57,6 +58,16 @@ export async function POST() {
     await ensureExtracurricularTables();
     await ensureParentAcknowledgementsTable();
     await ensureLibraryTables();
+
+    // Kumpulkan daftar berkas E-Book privat agar bisa dibersihkan setelah transaksi reset berhasil
+    const uploadedEbooks = await db
+      .select({
+        ebookUrl: libraryBooks.ebookUrl,
+        ebookStorageProvider: libraryBooks.ebookStorageProvider,
+      })
+      .from(libraryBooks)
+      .all();
+
     await db.transaction(async (tx) => {
       // Delete in order to avoid FK / orphan issues (most dependent first)
       await tx.delete(libraryLoans);
@@ -113,6 +124,17 @@ export async function POST() {
       }
     });
 
+    await Promise.all(
+      uploadedEbooks
+        .filter((b) => b.ebookUrl && b.ebookStorageProvider !== "EXTERNAL")
+        .map((b) =>
+          removePrivateFileIfExists(
+            b.ebookUrl,
+            b.ebookStorageProvider as "EXTERNAL" | "BLOB_PRIVATE" | "LOCAL" | null
+          )
+        )
+    );
+
     await logActivity({
       userId: authCtx.session.user.id,
       userName: authCtx.session.user.name || "Superadmin",
@@ -122,7 +144,7 @@ export async function POST() {
       targetId: "system_reset",
       targetName: "Reset Data Operasional",
       description:
-        "Melakukan reset seluruh data operasional sekolah (Siswa, Guru, Kelas, Mapel, Absensi, Nilai, E-Rapor, SPK, Buku Poin, & Konseling BK)",
+        "Melakukan reset seluruh data operasional sekolah (Siswa, Guru, Kelas, Mapel, Absensi, Nilai, E-Rapor, SPK, Buku Poin, Konseling BK, Ekstrakurikuler, & Perpustakaan Digital)",
       ipAddress: getRequestIp(authCtx.reqHeaders),
     });
 

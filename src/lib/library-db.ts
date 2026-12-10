@@ -64,6 +64,7 @@ export async function ensureLibraryTables(): Promise<void> {
           hari_terlambat INTEGER NOT NULL DEFAULT 0,
           denda_nominal INTEGER NOT NULL DEFAULT 0,
           status_denda TEXT NOT NULL DEFAULT 'Tidak Ada',
+          extend_count INTEGER NOT NULL DEFAULT 0,
           catatan TEXT,
           processed_by TEXT NOT NULL,
           processed_by_user_id TEXT NOT NULL,
@@ -91,6 +92,15 @@ export async function ensureLibraryTables(): Promise<void> {
         CREATE INDEX IF NOT EXISTS library_loans_due_idx
         ON library_loans(tanggal_jatuh_tempo)
       `);
+
+      // Migrasi idempoten untuk tabel lama yang belum memiliki kolom extend_count
+      try {
+        await db.run(sql`
+          ALTER TABLE library_loans ADD COLUMN extend_count INTEGER NOT NULL DEFAULT 0
+        `);
+      } catch {
+        // Kolom sudah ada
+      }
 
       await db.run(sql`
         CREATE TABLE IF NOT EXISTS library_settings (

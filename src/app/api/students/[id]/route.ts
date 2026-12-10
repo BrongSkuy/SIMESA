@@ -17,10 +17,9 @@ import {
   whatsappLogs,
   parentAcknowledgements,
   extracurricularEnrollments,
-  libraryBooks,
   libraryLoans,
 } from "@/db/schema";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import { getRequestAuth } from "@/lib/rbac-server";
 import { logActivity } from "@/lib/audit-server";
 import { syncPublishedSpkSnapshotIfActive } from "@/lib/spk";
@@ -213,6 +212,30 @@ export async function DELETE(
       }
       const student = studentList[0];
 
+      // Blokir penghapusan siswa jika masih memiliki pinjaman perpustakaan aktif atau denda belum lunas
+      if (student.userId) {
+        const blockingLoans = await tx
+          .select({
+            status: libraryLoans.status,
+            statusDenda: libraryLoans.statusDenda,
+          })
+          .from(libraryLoans)
+          .where(
+            and(
+              eq(libraryLoans.borrowerUserId, student.userId),
+              or(
+                inArray(libraryLoans.status, ["Dipinjam", "Terlambat"]),
+                eq(libraryLoans.statusDenda, "Belum Lunas")
+              )
+            )
+          )
+          .all();
+
+        if (blockingLoans.length > 0) {
+          throw new Error("HAS_PENDING_LIBRARY_OBLIGATION");
+        }
+      }
+
       // Cleanup all related module records so no orphan rows remain
       await tx.delete(spkResults).where(eq(spkResults.studentId, id));
       await tx.delete(spkScores).where(eq(spkScores.studentId, id));
@@ -249,40 +272,8 @@ export async function DELETE(
         .delete(extracurricularEnrollments)
         .where(eq(extracurricularEnrollments.studentId, id));
 
-      // Delete auth user if it exists
+      // Delete auth user if it exists (riwayat pinjaman yang sudah selesai tetap dibersihkan tanpa mengubah stok buku)
       if (student.userId) {
-        const activeBookLoans = await tx
-          .select({ bookId: libraryLoans.bookId })
-          .from(libraryLoans)
-          .where(
-            and(
-              eq(libraryLoans.borrowerUserId, student.userId),
-              inArray(libraryLoans.status, ["Dipinjam", "Terlambat"])
-            )
-          )
-          .all();
-
-        for (const activeLoan of activeBookLoans) {
-          const [book] = await tx
-            .select({
-              id: libraryBooks.id,
-              stokTotal: libraryBooks.stokTotal,
-              stokTersedia: libraryBooks.stokTersedia,
-            })
-            .from(libraryBooks)
-            .where(eq(libraryBooks.id, activeLoan.bookId))
-            .limit(1);
-          if (book) {
-            await tx
-              .update(libraryBooks)
-              .set({
-                stokTersedia: Math.min(book.stokTotal, book.stokTersedia + 1),
-                updatedAt: new Date().toISOString(),
-              })
-              .where(eq(libraryBooks.id, book.id));
-          }
-        }
-
         await tx
           .delete(libraryLoans)
           .where(eq(libraryLoans.borrowerUserId, student.userId));
@@ -339,6 +330,18 @@ export async function DELETE(
   } catch (error: unknown) {
     if (error instanceof Error && error.message === "NOT_FOUND") {
       return NextResponse.json({ error: "Siswa tidak ditemukan" }, { status: 404 });
+    }
+    if (
+      error instanceof Error &&
+      error.message === "HAS_PENDING_LIBRARY_OBLIGATION"
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Siswa tidak dapat dihapus karena masih memiliki pinjaman buku perpustakaan aktif atau tagihan denda belum lunas. Selesaikan kewajiban perpustakaan terlebih dahulu.",
+        },
+        { status: 409 }
+      );
     }
     const message = error instanceof Error ? error.message : "Gagal menghapus data siswa";
     return NextResponse.json({ error: message }, { status: 500 });

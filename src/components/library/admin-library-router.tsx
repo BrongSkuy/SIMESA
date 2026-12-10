@@ -10,8 +10,9 @@ import { ROLE_CONFIGS } from "@/lib/rbac";
 export function AdminLibraryRouter() {
   const { access, primaryRole, loading } = useModuleAccess();
   const { data: session } = authClient.useSession();
-  const resolvedActorName =
-    session?.user?.name || ROLE_CONFIGS[primaryRole]?.label || "Staf Perpustakaan";
+  const roleLabel = ROLE_CONFIGS[primaryRole]?.label || "Petugas Perpustakaan";
+  const resolvedActorName = session?.user?.name || roleLabel;
+  const currentUserId = session?.user?.id || "";
 
   if (loading) {
     return (
@@ -27,6 +28,12 @@ export function AdminLibraryRouter() {
       <LibraryManagementView
         readOnly={false}
         actorName={resolvedActorName}
+        actorRoleLabel={
+          primaryRole === "STAF_PERPUS" ? "Petugas Perpustakaan" : roleLabel
+        }
+        currentUserId={currentUserId}
+        canDeleteArchives={access.isAdmin}
+        canSeedDefaults={access.isAdmin}
       />
     );
   }
@@ -36,6 +43,10 @@ export function AdminLibraryRouter() {
       <LibraryManagementView
         readOnly={true}
         actorName={session?.user?.name || "Kepala Sekolah"}
+        actorRoleLabel={roleLabel}
+        currentUserId={currentUserId}
+        canDeleteArchives={false}
+        canSeedDefaults={false}
       />
     );
   }

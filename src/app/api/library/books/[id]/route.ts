@@ -8,7 +8,7 @@ import {
   updateLibraryBook,
 } from "@/lib/library-server";
 import { logActivity } from "@/lib/audit-server";
-import { removeLocalPrivateFileIfExists } from "@/lib/file-storage";
+import { removePrivateFileIfExists } from "@/lib/file-storage";
 
 export async function GET(
   _request: NextRequest,
@@ -24,14 +24,18 @@ export async function GET(
 
   const { id } = await params;
   try {
+    const canSeeAllStatuses =
+      authCtx.access.canManageLibrary || authCtx.access.isExecutiveReadOnly;
     const book = await getLibraryBookById(id);
-    if (!book) {
+    if (!book || (!canSeeAllStatuses && book.status !== "Tersedia")) {
       return NextResponse.json(
         { error: "Buku tidak ditemukan" },
         { status: 404 }
       );
     }
-    return NextResponse.json({ book });
+    return NextResponse.json({
+      book: canSeeAllStatuses ? book : { ...book, activeLoanCount: undefined },
+    });
   } catch (error: unknown) {
     const message =
       error instanceof Error ? error.message : "Gagal memuat detail buku";
@@ -61,10 +65,13 @@ export async function PUT(
 
     if (
       existing?.ebookUrl &&
-      existing.ebookStorageProvider === "LOCAL" &&
+      existing.ebookStorageProvider !== "EXTERNAL" &&
       existing.ebookUrl !== updated.ebookUrl
     ) {
-      await removeLocalPrivateFileIfExists(existing.ebookUrl);
+      await removePrivateFileIfExists(
+        existing.ebookUrl,
+        existing.ebookStorageProvider
+      );
     }
 
     await logActivity({
@@ -114,8 +121,11 @@ export async function DELETE(
   const { id } = await params;
   try {
     const deleted = await deleteLibraryBook(id);
-    if (deleted.ebookUrl && deleted.ebookStorageProvider === "LOCAL") {
-      await removeLocalPrivateFileIfExists(deleted.ebookUrl);
+    if (deleted.ebookUrl && deleted.ebookStorageProvider !== "EXTERNAL") {
+      await removePrivateFileIfExists(
+        deleted.ebookUrl,
+        deleted.ebookStorageProvider
+      );
     }
 
     await logActivity({

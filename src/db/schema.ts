@@ -689,6 +689,7 @@ export const libraryLoans = sqliteTable(
     })
       .notNull()
       .default("Tidak Ada"),
+    extendCount: integer("extend_count").notNull().default(0),
     catatan: text("catatan"),
     processedBy: text("processed_by").notNull(),
     processedByUserId: text("processed_by_user_id").notNull(),

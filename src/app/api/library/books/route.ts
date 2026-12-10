@@ -19,14 +19,27 @@ export async function GET(request: NextRequest) {
 
   try {
     const { searchParams } = new URL(request.url);
+    const canSeeAllStatuses =
+      authCtx.access.canManageLibrary || authCtx.access.isExecutiveReadOnly;
+
     const books = await listLibraryBooks({
       search: searchParams.get("search") || undefined,
       kategori: searchParams.get("kategori") || undefined,
       jenisBuku: searchParams.get("jenisBuku") || undefined,
-      status: searchParams.get("status") || undefined,
+      status: canSeeAllStatuses
+        ? searchParams.get("status") || undefined
+        : "Tersedia",
       kodeBuku: searchParams.get("kodeBuku") || undefined,
     });
-    return NextResponse.json({ books });
+
+    const sanitizedBooks = canSeeAllStatuses
+      ? books
+      : books.map((b) => ({
+          ...b,
+          activeLoanCount: undefined,
+        }));
+
+    return NextResponse.json({ books: sanitizedBooks });
   } catch (error: unknown) {
     const message =
       error instanceof Error ? error.message : "Gagal memuat katalog buku";

@@ -14,6 +14,7 @@ import { ensureLibraryTables } from "@/lib/library-db";
 import {
   DEFAULT_LIBRARY_SETTINGS,
   DEFAULT_SAMPLE_LIBRARY_BOOKS,
+  MAX_LOAN_EXTENSIONS,
   addDaysWib,
   calculateLoanFine,
   computeEffectiveLoanStatus,
@@ -118,6 +119,7 @@ function mapLoanToDto(
     estimasiHariTerlambat: liveFine.hariTerlambat,
     estimasiDenda: liveFine.dendaNominal,
     statusDenda: loan.statusDenda as LibraryFineStatus,
+    extendCount: loan.extendCount ?? 0,
     catatan: loan.catatan ?? null,
     processedBy: loan.processedBy,
     processedByUserId: loan.processedByUserId,
@@ -330,7 +332,7 @@ export async function createLibraryBook(input: {
   }
   if (
     input.coverUrl &&
-    !/^(https?:\/\/|data:image\/(jpeg|jpg|png|webp);base64,|\/)/i.test(
+    !/^(https?:\/\/|data:image\/(jpeg|jpg|png|webp);base64,|\/(?!\/))/i.test(
       input.coverUrl.trim()
     )
   ) {
@@ -349,7 +351,8 @@ export async function createLibraryBook(input: {
     );
   }
 
-  const urlCheck = validateEbookUrl(input.ebookUrl);
+  const rawEbookUrl = input.jenisBuku === "Fisik" ? null : input.ebookUrl;
+  const urlCheck = validateEbookUrl(rawEbookUrl);
   if (!urlCheck.valid) {
     throw new LibraryServiceError(urlCheck.error || "Tautan E-Book tidak valid", 400);
   }
@@ -469,14 +472,18 @@ export async function updateLibraryBook(
     }
     if (
       input.coverUrl &&
-      !/^(https?:\/\/|data:image\/(jpeg|jpg|png|webp);base64,|\/)/i.test(
+      !/^(https?:\/\/|data:image\/(jpeg|jpg|png|webp);base64,|\/(?!\/))/i.test(
         input.coverUrl.trim()
       )
     ) {
       throw new LibraryServiceError("Format tautan gambar sampul tidak valid", 400);
     }
     const nextEbookUrlRaw =
-      input.ebookUrl !== undefined ? input.ebookUrl : existing.ebookUrl;
+      nextJenis === "Fisik"
+        ? null
+        : input.ebookUrl !== undefined
+          ? input.ebookUrl
+          : existing.ebookUrl;
     const urlCheck = validateEbookUrl(nextEbookUrlRaw);
     if (!urlCheck.valid) {
       throw new LibraryServiceError(
@@ -494,7 +501,11 @@ export async function updateLibraryBook(
     let nextStokTotal = existing.stokTotal;
     let nextStokTersedia = existing.stokTersedia;
 
-    if (input.stokTotal !== undefined) {
+    if (nextJenis === "E-Book") {
+      const requested = input.stokTotal ?? existing.stokTotal;
+      nextStokTotal = Math.max(1, requested || 1);
+      nextStokTersedia = nextStokTotal;
+    } else if (input.stokTotal !== undefined) {
       if (input.stokTotal < activeCount) {
         throw new LibraryServiceError(
           `Stok total (${input.stokTotal}) tidak boleh kurang dari jumlah buku yang sedang dipinjam (${activeCount} eksemplar)`,
@@ -590,7 +601,35 @@ export async function deleteLibraryBook(id: string): Promise<LibraryBookDTO> {
       );
     }
 
-    await tx.delete(libraryLoans).where(eq(libraryLoans.bookId, id));
+    const [unpaidRow] = await tx
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(libraryLoans)
+      .where(
+        and(
+          eq(libraryLoans.bookId, id),
+          eq(libraryLoans.statusDenda, "Belum Lunas")
+        )
+      );
+    const unpaidCount = Number(unpaidRow?.count || 0);
+    if (unpaidCount > 0) {
+      throw new LibraryServiceError(
+        `Buku tidak dapat dihapus karena masih memiliki ${unpaidCount} tagihan denda belum lunas. Selesaikan denda terlebih dahulu atau ubah status menjadi "Tidak Aktif".`,
+        409
+      );
+    }
+
+    const [historyRow] = await tx
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(libraryLoans)
+      .where(eq(libraryLoans.bookId, id));
+    const historyCount = Number(historyRow?.count || 0);
+    if (historyCount > 0) {
+      throw new LibraryServiceError(
+        `Buku ini memiliki ${historyCount} arsip riwayat sirkulasi sehingga tidak dapat dihapus permanen demi integritas audit. Ubah status buku menjadi "Tidak Aktif" untuk mengarsipkannya.`,
+        409
+      );
+    }
+
     const [deleted] = await tx
       .delete(libraryBooks)
       .where(eq(libraryBooks.id, id))
@@ -608,10 +647,7 @@ export async function listLibraryLoans(filters?: {
   activeOnly?: boolean;
 }): Promise<LibraryLoanDTO[]> {
   await ensureLibraryTables();
-  const [settings, allBooks] = await Promise.all([
-    getLibrarySettings(),
-    db.select().from(libraryBooks).all(),
-  ]);
+  const settings = await getLibrarySettings();
 
   const conditions = [];
   if (filters?.borrowerUserId) {
@@ -633,23 +669,29 @@ export async function listLibraryLoans(filters?: {
         ? conditions[0]
         : and(...conditions);
 
-  const rawLoans = whereClause
-    ? await db
-        .select()
-        .from(libraryLoans)
+  const baseQuery = db
+    .select({
+      loan: libraryLoans,
+      book: libraryBooks,
+    })
+    .from(libraryLoans)
+    .leftJoin(libraryBooks, eq(libraryLoans.bookId, libraryBooks.id));
+
+  const joinedRows = whereClause
+    ? await baseQuery
         .where(whereClause)
         .orderBy(desc(libraryLoans.createdAt))
         .all()
-    : await db
-        .select()
-        .from(libraryLoans)
-        .orderBy(desc(libraryLoans.createdAt))
-        .all();
+    : await baseQuery.orderBy(desc(libraryLoans.createdAt)).all();
 
-  const bookMap = new Map(allBooks.map((b) => [b.id, b]));
   const todayWib = getTodayWIB();
-  const mapped = rawLoans.map((loan) =>
-    mapLoanToDto(loan, bookMap.get(loan.bookId), todayWib, settings.dendaPerHari)
+  const mapped = joinedRows.map((row) =>
+    mapLoanToDto(
+      row.loan,
+      row.book ?? undefined,
+      todayWib,
+      settings.dendaPerHari
+    )
   );
 
   const searchQ = filters?.search?.trim().toLowerCase() || "";
@@ -680,17 +722,49 @@ async function resolveBorrowerRecord(borrowerUserId: string): Promise<{
   identitas: string;
   kelas: string | null;
 }> {
-  const [student] = await db
-    .select({
-      userId: students.userId,
-      namaLengkap: students.namaLengkap,
-      nis: students.nis,
-      kelas: students.kelas,
-      status: students.status,
-    })
-    .from(students)
-    .where(eq(students.userId, borrowerUserId))
-    .limit(1);
+  const [[authUser], [student], [teacher]] = await Promise.all([
+    db
+      .select({
+        id: user.id,
+        name: user.name,
+        username: user.username,
+        banned: user.banned,
+      })
+      .from(user)
+      .where(eq(user.id, borrowerUserId))
+      .limit(1),
+    db
+      .select({
+        userId: students.userId,
+        namaLengkap: students.namaLengkap,
+        nis: students.nis,
+        kelas: students.kelas,
+        status: students.status,
+      })
+      .from(students)
+      .where(eq(students.userId, borrowerUserId))
+      .limit(1),
+    db
+      .select({
+        userId: teachers.userId,
+        namaLengkap: teachers.namaLengkap,
+        nip: teachers.nip,
+        status: teachers.status,
+      })
+      .from(teachers)
+      .where(eq(teachers.userId, borrowerUserId))
+      .limit(1),
+  ]);
+
+  if (!authUser) {
+    throw new LibraryServiceError("Data akun peminjam tidak ditemukan", 404);
+  }
+  if (authUser.banned) {
+    throw new LibraryServiceError(
+      "Akun peminjam sedang dinonaktifkan dan tidak dapat meminjam buku",
+      403
+    );
+  }
 
   if (student) {
     if (student.status !== "aktif") {
@@ -708,17 +782,6 @@ async function resolveBorrowerRecord(borrowerUserId: string): Promise<{
     };
   }
 
-  const [teacher] = await db
-    .select({
-      userId: teachers.userId,
-      namaLengkap: teachers.namaLengkap,
-      nip: teachers.nip,
-      status: teachers.status,
-    })
-    .from(teachers)
-    .where(eq(teachers.userId, borrowerUserId))
-    .limit(1);
-
   if (teacher) {
     if (teacher.status !== "aktif") {
       throw new LibraryServiceError(
@@ -733,21 +796,6 @@ async function resolveBorrowerRecord(borrowerUserId: string): Promise<{
       identitas: teacher.nip,
       kelas: null,
     };
-  }
-
-  const [authUser] = await db
-    .select({
-      id: user.id,
-      name: user.name,
-      username: user.username,
-      banned: user.banned,
-    })
-    .from(user)
-    .where(eq(user.id, borrowerUserId))
-    .limit(1);
-
-  if (!authUser || authUser.banned) {
-    throw new LibraryServiceError("Data peminjam tidak ditemukan atau nonaktif", 404);
   }
 
   return {
@@ -775,9 +823,19 @@ export async function createLibraryLoan(
   ]);
 
   const todayWib = getTodayWIB();
+  const requestedDays = input.lamaPinjamHari;
+  if (
+    requestedDays !== undefined &&
+    requestedDays > settings.lamaPinjamMaksHari
+  ) {
+    throw new LibraryServiceError(
+      `Lama peminjaman (${requestedDays} hari) melebihi batas maksimal sekolah (${settings.lamaPinjamMaksHari} hari)`,
+      400
+    );
+  }
   const durationDays =
-    input.lamaPinjamHari && input.lamaPinjamHari >= 1
-      ? Math.min(30, input.lamaPinjamHari)
+    requestedDays && requestedDays >= 1
+      ? requestedDays
       : settings.lamaPinjamMaksHari;
   const dueDate = addDaysWib(todayWib, durationDays);
   const nowIso = new Date().toISOString();
@@ -804,16 +862,53 @@ export async function createLibraryLoan(
       );
     }
 
-    const activeUserLoans = await tx
-      .select({ id: libraryLoans.id, bookId: libraryLoans.bookId })
+    const borrowerLoans = await tx
+      .select({
+        id: libraryLoans.id,
+        bookId: libraryLoans.bookId,
+        status: libraryLoans.status,
+        tanggalJatuhTempo: libraryLoans.tanggalJatuhTempo,
+        statusDenda: libraryLoans.statusDenda,
+      })
       .from(libraryLoans)
       .where(
         and(
           eq(libraryLoans.borrowerUserId, borrower.userId),
-          inArray(libraryLoans.status, ["Dipinjam", "Terlambat"])
+          or(
+            inArray(libraryLoans.status, ["Dipinjam", "Terlambat"]),
+            eq(libraryLoans.statusDenda, "Belum Lunas")
+          )
         )
       )
       .all();
+
+    const unpaidFines = borrowerLoans.filter(
+      (l) => l.statusDenda === "Belum Lunas"
+    );
+    if (unpaidFines.length > 0) {
+      throw new LibraryServiceError(
+        `${borrower.nama} masih memiliki ${unpaidFines.length} tagihan denda belum lunas. Lunasi atau bebaskan denda terlebih dahulu sebelum meminjam buku baru.`,
+        409
+      );
+    }
+
+    const activeUserLoans = borrowerLoans.filter(
+      (l) => l.status === "Dipinjam" || l.status === "Terlambat"
+    );
+    const overdueUserLoans = activeUserLoans.filter(
+      (l) =>
+        computeEffectiveLoanStatus(
+          l.status as LibraryLoanStatus,
+          l.tanggalJatuhTempo,
+          todayWib
+        ) === "Terlambat"
+    );
+    if (overdueUserLoans.length > 0) {
+      throw new LibraryServiceError(
+        `${borrower.nama} masih memiliki ${overdueUserLoans.length} buku yang terlambat dikembalikan. Proses pengembalian terlebih dahulu sebelum meminjam buku baru.`,
+        409
+      );
+    }
 
     if (activeUserLoans.some((l) => l.bookId === book.id)) {
       throw new LibraryServiceError(
@@ -931,7 +1026,7 @@ export async function processLibraryLoanAction(
         await tx
           .update(libraryBooks)
           .set({
-            stokTersedia: Math.min(book.stokTotal, book.stokTersedia + 1),
+            stokTersedia: sql`MIN(${libraryBooks.stokTotal}, ${libraryBooks.stokTersedia} + 1)`,
             updatedAt: nowIso,
           })
           .where(eq(libraryBooks.id, book.id));
@@ -961,19 +1056,41 @@ export async function processLibraryLoanAction(
           409
         );
       }
+      if (todayWib > loan.tanggalJatuhTempo) {
+        throw new LibraryServiceError(
+          "Peminjaman yang sudah melewati jatuh tempo tidak dapat diperpanjang. Proses pengembalian dan selesaikan denda terlebih dahulu.",
+          409
+        );
+      }
+      const currentExtends = loan.extendCount ?? 0;
+      if (currentExtends >= MAX_LOAN_EXTENSIONS) {
+        throw new LibraryServiceError(
+          `Peminjaman ini sudah mencapai batas maksimal ${MAX_LOAN_EXTENSIONS} kali perpanjangan`,
+          409
+        );
+      }
+      const requestedExtra = input.extraDays;
+      if (
+        requestedExtra !== undefined &&
+        requestedExtra > settings.lamaPinjamMaksHari
+      ) {
+        throw new LibraryServiceError(
+          `Durasi perpanjangan (${requestedExtra} hari) melebihi batas maksimal sekolah (${settings.lamaPinjamMaksHari} hari)`,
+          400
+        );
+      }
       const addDays = Math.max(
         1,
-        Math.min(30, input.extraDays ?? settings.lamaPinjamMaksHari)
+        requestedExtra ?? settings.lamaPinjamMaksHari
       );
-      const baseDate =
-        todayWib > loan.tanggalJatuhTempo ? todayWib : loan.tanggalJatuhTempo;
-      const nextDueDate = addDaysWib(baseDate, addDays);
+      const nextDueDate = addDaysWib(loan.tanggalJatuhTempo, addDays);
 
       const [row] = await tx
         .update(libraryLoans)
         .set({
           tanggalJatuhTempo: nextDueDate,
           status: "Dipinjam",
+          extendCount: currentExtends + 1,
           catatan: input.catatan?.trim() || loan.catatan,
           processedBy: actor.name,
           processedByUserId: actor.userId,
@@ -1078,6 +1195,12 @@ export async function deleteLibraryLoan(id: string): Promise<LibraryLoan> {
       409
     );
   }
+  if (loan.statusDenda === "Belum Lunas") {
+    throw new LibraryServiceError(
+      "Riwayat dengan tagihan denda belum lunas tidak dapat dihapus. Lunasi atau bebaskan denda terlebih dahulu.",
+      409
+    );
+  }
 
   const [deleted] = await db
     .delete(libraryLoans)
@@ -1090,7 +1213,7 @@ export async function listLibraryBorrowers(
   search?: string
 ): Promise<LibraryBorrowerDTO[]> {
   await ensureLibraryTables();
-  const [activeStudents, activeTeachers, allUsers, activeLoans] =
+  const [activeStudents, activeTeachers, allUsers, relevantLoans] =
     await Promise.all([
       db
         .select({
@@ -1124,23 +1247,64 @@ export async function listLibraryBorrowers(
       db
         .select({
           borrowerUserId: libraryLoans.borrowerUserId,
-          count: sql<number>`COUNT(*)`,
+          status: libraryLoans.status,
+          tanggalJatuhTempo: libraryLoans.tanggalJatuhTempo,
+          statusDenda: libraryLoans.statusDenda,
+          dendaNominal: libraryLoans.dendaNominal,
         })
         .from(libraryLoans)
-        .where(inArray(libraryLoans.status, ["Dipinjam", "Terlambat"]))
-        .groupBy(libraryLoans.borrowerUserId)
+        .where(
+          or(
+            inArray(libraryLoans.status, ["Dipinjam", "Terlambat"]),
+            eq(libraryLoans.statusDenda, "Belum Lunas")
+          )
+        )
         .all(),
     ]);
 
+  const todayWib = getTodayWIB();
+  const activeUserIds = new Set<string>();
+  for (const u of allUsers) {
+    if (!u.banned) activeUserIds.add(u.id);
+  }
+
   const activeLoanMap = new Map<string, number>();
-  for (const row of activeLoans) {
-    activeLoanMap.set(row.borrowerUserId, Number(row.count || 0));
+  const overdueLoanMap = new Map<string, number>();
+  const unpaidFineMap = new Map<string, number>();
+
+  for (const row of relevantLoans) {
+    const isActive = row.status === "Dipinjam" || row.status === "Terlambat";
+    if (isActive) {
+      activeLoanMap.set(
+        row.borrowerUserId,
+        (activeLoanMap.get(row.borrowerUserId) || 0) + 1
+      );
+      if (
+        computeEffectiveLoanStatus(
+          row.status as LibraryLoanStatus,
+          row.tanggalJatuhTempo,
+          todayWib
+        ) === "Terlambat"
+      ) {
+        overdueLoanMap.set(
+          row.borrowerUserId,
+          (overdueLoanMap.get(row.borrowerUserId) || 0) + 1
+        );
+      }
+    }
+    if (row.statusDenda === "Belum Lunas") {
+      unpaidFineMap.set(
+        row.borrowerUserId,
+        (unpaidFineMap.get(row.borrowerUserId) || 0) + (row.dendaNominal || 0)
+      );
+    }
   }
 
   const seenUserIds = new Set<string>();
   const borrowers: LibraryBorrowerDTO[] = [];
 
   for (const s of activeStudents) {
+    if (!activeUserIds.has(s.userId)) continue;
     seenUserIds.add(s.userId);
     borrowers.push({
       userId: s.userId,
@@ -1149,10 +1313,13 @@ export async function listLibraryBorrowers(
       identitas: s.nis,
       kelas: s.kelas,
       activeLoanCount: activeLoanMap.get(s.userId) || 0,
+      overdueLoanCount: overdueLoanMap.get(s.userId) || 0,
+      unpaidFineTotal: unpaidFineMap.get(s.userId) || 0,
     });
   }
 
   for (const t of activeTeachers) {
+    if (!activeUserIds.has(t.userId)) continue;
     seenUserIds.add(t.userId);
     borrowers.push({
       userId: t.userId,
@@ -1161,6 +1328,8 @@ export async function listLibraryBorrowers(
       identitas: t.nip,
       kelas: null,
       activeLoanCount: activeLoanMap.get(t.userId) || 0,
+      overdueLoanCount: overdueLoanMap.get(t.userId) || 0,
+      unpaidFineTotal: unpaidFineMap.get(t.userId) || 0,
     });
   }
 
@@ -1175,6 +1344,8 @@ export async function listLibraryBorrowers(
       identitas: u.username || u.id.slice(0, 8),
       kelas: null,
       activeLoanCount: activeLoanMap.get(u.id) || 0,
+      overdueLoanCount: overdueLoanMap.get(u.id) || 0,
+      unpaidFineTotal: unpaidFineMap.get(u.id) || 0,
     });
   }
 
@@ -1225,7 +1396,8 @@ export async function getLibraryStats(
 
   let sedangDipinjam = 0;
   let terlambatAktif = 0;
-  let totalDendaBelumLunas = 0;
+  let totalDendaFinalBelumLunas = 0;
+  let totalEstimasiDendaAktif = 0;
   let jumlahDendaBelumLunas = 0;
   let myActiveLoans = 0;
   let myOverdueLoans = 0;
@@ -1248,13 +1420,13 @@ export async function getLibraryStats(
             todayWib,
             settings.dendaPerHari
           );
-          totalDendaBelumLunas += est.dendaNominal;
+          totalEstimasiDendaAktif += est.dendaNominal;
         }
       }
     }
     if (loan.statusDenda === "Belum Lunas") {
       jumlahDendaBelumLunas++;
-      totalDendaBelumLunas += loan.dendaNominal;
+      totalDendaFinalBelumLunas += loan.dendaNominal;
     }
 
     if (loan.borrowerUserId === authCtx.userId) {
@@ -1286,7 +1458,9 @@ export async function getLibraryStats(
     totalEbook,
     sedangDipinjam,
     terlambatAktif,
-    totalDendaBelumLunas,
+    totalDendaBelumLunas: totalDendaFinalBelumLunas + totalEstimasiDendaAktif,
+    totalDendaFinalBelumLunas,
+    totalEstimasiDendaAktif,
     jumlahDendaBelumLunas,
     myActiveLoans,
     myOverdueLoans,
@@ -1295,129 +1469,57 @@ export async function getLibraryStats(
 }
 
 /**
- * Mengisi katalog contoh awal (8 buku + 2 transaksi peminjaman awal bila masih kosong) secara idempoten.
+ * Mengisi katalog contoh awal (8 buku tema SMK Penerbangan Dirgantara) secara idempoten dalam transaksi.
+ * Tidak menyisipkan transaksi pinjaman fiktif pada akun siswa nyata.
  */
-export async function seedDefaultLibraryCatalog(actor: {
-  userId: string;
-  name: string;
-}): Promise<{ insertedBooks: number; insertedLoans: number; totalBooks: number }> {
+export async function seedDefaultLibraryCatalog(): Promise<{
+  insertedBooks: number;
+  insertedLoans: number;
+  totalBooks: number;
+}> {
   await ensureLibraryTables();
   const nowIso = new Date().toISOString();
-  const todayWib = getTodayWIB();
 
-  let insertedBooks = 0;
-  for (const sample of DEFAULT_SAMPLE_LIBRARY_BOOKS) {
-    const inserted = await db
-      .insert(libraryBooks)
-      .values({
-        kodeBuku: sample.kodeBuku,
-        isbn: sample.isbn,
-        judul: sample.judul,
-        penulis: sample.penulis,
-        penerbit: sample.penerbit,
-        tahunTerbit: sample.tahunTerbit,
-        kategori: sample.kategori,
-        jenisBuku: sample.jenisBuku,
-        lokasiRak: sample.lokasiRak,
-        stokTotal: sample.stokTotal,
-        stokTersedia: sample.stokTotal,
-        deskripsi: sample.deskripsi,
-        ebookUrl: sample.ebookUrl ?? null,
-        ebookStorageProvider: sample.ebookStorageProvider ?? null,
-        status: "Tersedia",
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      })
-      .onConflictDoNothing()
-      .returning({ id: libraryBooks.id });
-
-    if (inserted.length > 0) insertedBooks++;
-  }
-
-  const [existingLoans, allBooks, sampleStudents] = await Promise.all([
-    db.select({ id: libraryLoans.id }).from(libraryLoans).limit(1),
-    db.select().from(libraryBooks).all(),
-    db
-      .select({
-        userId: students.userId,
-        nis: students.nis,
-        namaLengkap: students.namaLengkap,
-        kelas: students.kelas,
-      })
-      .from(students)
-      .where(inArray(students.nis, ["2024001", "2024002"]))
-      .all(),
-  ]);
-
-  let insertedLoans = 0;
-  if (existingLoans.length === 0) {
-    const bookAero = allBooks.find((b) => b.kodeBuku === "BK-PNB-001");
-    const bookAvionika = allBooks.find((b) => b.kodeBuku === "BK-PNB-002");
-    const andi = sampleStudents.find((s) => s.nis === "2024001");
-    const dewi = sampleStudents.find((s) => s.nis === "2024002");
-
-    const pairs = [
-      {
-        book: bookAero,
-        student: andi,
-        kode: `PJM-${todayWib.replace(/-/g, "")}-001`,
-        pinjam: addDaysWib(todayWib, -2),
-        tempo: addDaysWib(todayWib, 5),
-        catatan: "Peminjaman praktikum aerodinamika",
-      },
-      {
-        book: bookAvionika,
-        student: dewi,
-        kode: `PJM-${todayWib.replace(/-/g, "")}-002`,
-        pinjam: addDaysWib(todayWib, -10),
-        tempo: addDaysWib(todayWib, -3),
-        catatan: "Referensi tugas avionika kelas X-A",
-      },
-    ];
-
-    for (const item of pairs) {
-      if (!item.book || !item.student) continue;
-      const insertedLoan = await db
-        .insert(libraryLoans)
+  const result = await db.transaction(async (tx) => {
+    let insertedBooks = 0;
+    for (const sample of DEFAULT_SAMPLE_LIBRARY_BOOKS) {
+      const inserted = await tx
+        .insert(libraryBooks)
         .values({
-          kodePeminjaman: item.kode,
-          bookId: item.book.id,
-          borrowerUserId: item.student.userId,
-          borrowerName: item.student.namaLengkap,
-          borrowerType: "SISWA",
-          borrowerIdentity: item.student.nis,
-          borrowerKelas: item.student.kelas,
-          tanggalPinjam: item.pinjam,
-          tanggalJatuhTempo: item.tempo,
-          status: "Dipinjam",
-          hariTerlambat: 0,
-          dendaNominal: 0,
-          statusDenda: "Tidak Ada",
-          catatan: item.catatan,
-          processedBy: actor.name,
-          processedByUserId: actor.userId,
+          kodeBuku: sample.kodeBuku,
+          isbn: sample.isbn,
+          judul: sample.judul,
+          penulis: sample.penulis,
+          penerbit: sample.penerbit,
+          tahunTerbit: sample.tahunTerbit,
+          kategori: sample.kategori,
+          jenisBuku: sample.jenisBuku,
+          lokasiRak: sample.lokasiRak,
+          stokTotal: sample.stokTotal,
+          stokTersedia: sample.stokTotal,
+          deskripsi: sample.deskripsi,
+          ebookUrl: sample.ebookUrl ?? null,
+          ebookStorageProvider: sample.ebookStorageProvider ?? null,
+          status: "Tersedia",
           createdAt: nowIso,
           updatedAt: nowIso,
         })
         .onConflictDoNothing()
-        .returning({ id: libraryLoans.id });
+        .returning({ id: libraryBooks.id });
 
-      if (insertedLoan.length > 0) {
-        insertedLoans++;
-        await db
-          .update(libraryBooks)
-          .set({
-            stokTersedia: Math.max(0, item.book.stokTersedia - 1),
-            updatedAt: nowIso,
-          })
-          .where(eq(libraryBooks.id, item.book.id));
-      }
+      if (inserted.length > 0) insertedBooks++;
     }
-  }
 
-  return {
-    insertedBooks,
-    insertedLoans,
-    totalBooks: allBooks.length,
-  };
+    const [countRow] = await tx
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(libraryBooks);
+
+    return {
+      insertedBooks,
+      insertedLoans: 0,
+      totalBooks: Number(countRow?.count || 0),
+    };
+  });
+
+  return result;
 }

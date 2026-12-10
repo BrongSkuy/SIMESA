@@ -70,6 +70,7 @@ import {
   LIBRARY_CATEGORIES,
   LIBRARY_FINE_STATUSES,
   LIBRARY_LOAN_STATUSES,
+  MAX_LOAN_EXTENSIONS,
   addDaysWib,
   buildBarcodeLabelsPrintHtml,
   buildLibraryLoansReportHtml,
@@ -94,6 +95,10 @@ import { cn, getTodayWIB } from "@/lib/utils";
 interface LibraryManagementViewProps {
   readOnly?: boolean;
   actorName?: string;
+  actorRoleLabel?: string;
+  currentUserId?: string;
+  canDeleteArchives?: boolean;
+  canSeedDefaults?: boolean;
 }
 
 type LibraryTabKey = "katalog" | "sirkulasi" | "riwayat" | "barcode" | "pengaturan";
@@ -101,6 +106,10 @@ type LibraryTabKey = "katalog" | "sirkulasi" | "riwayat" | "barcode" | "pengatur
 export function LibraryManagementView({
   readOnly = false,
   actorName = "Staf Perpustakaan",
+  actorRoleLabel = "Petugas Perpustakaan",
+  currentUserId = "",
+  canDeleteArchives = false,
+  canSeedDefaults = false,
 }: LibraryManagementViewProps) {
   const [activeTab, setActiveTab] = useState<LibraryTabKey>("katalog");
   const [loading, setLoading] = useState(true);
@@ -147,16 +156,21 @@ export function LibraryManagementView({
   const [creatingLoan, setCreatingLoan] = useState(false);
   const [activeLoanSearch, setActiveLoanSearch] = useState("");
 
-  // Dialog Konfirmasi Pengembalian / Aksi Sirkulasi
+  // Dialog Konfirmasi Pengembalian / Aksi Sirkulasi & Denda
   const [returnTarget, setReturnTarget] = useState<LibraryLoanDTO | null>(null);
   const [returnCatatan, setReturnCatatan] = useState("");
+  const [extendTarget, setExtendTarget] = useState<LibraryLoanDTO | null>(null);
   const [lostTarget, setLostTarget] = useState<LibraryLoanDTO | null>(null);
+  const [payFineTarget, setPayFineTarget] = useState<LibraryLoanDTO | null>(null);
+  const [waiveFineTarget, setWaiveFineTarget] = useState<LibraryLoanDTO | null>(null);
+  const [waiveCatatan, setWaiveCatatan] = useState("");
   const [processingLoanId, setProcessingLoanId] = useState<string | null>(null);
 
   // Filter Tab 3: Riwayat & Denda
   const [historySearch, setHistorySearch] = useState("");
   const [historyStatusFilter, setHistoryStatusFilter] = useState("all");
   const [historyFineFilter, setHistoryFineFilter] = useState("all");
+  const [historyOnlyMine, setHistoryOnlyMine] = useState(false);
   const [historyPage, setHistoryPage] = useState(1);
   const HISTORY_PER_PAGE = 15;
   const [deleteLoanTarget, setDeleteLoanTarget] =
@@ -166,6 +180,7 @@ export function LibraryManagementView({
   // Tab 4: Cetak Label Barcode A4
   const [labelCopies, setLabelCopies] = useState<Record<string, number>>({});
   const [labelSearch, setLabelSearch] = useState("");
+  const [showAllLabelBooks, setShowAllLabelBooks] = useState(false);
 
   // Tab 5: Pengaturan Denda
   const [dendaPerHariInput, setDendaPerHariInput] = useState("1000");
@@ -292,6 +307,9 @@ export function LibraryManagementView({
   const filteredHistoryLoans = useMemo(() => {
     const q = historySearch.trim().toLowerCase();
     return loans.filter((l) => {
+      if (historyOnlyMine && currentUserId && l.borrowerUserId !== currentUserId) {
+        return false;
+      }
       if (
         historyStatusFilter !== "all" &&
         l.effectiveStatus !== historyStatusFilter
@@ -310,7 +328,14 @@ export function LibraryManagementView({
         l.borrowerIdentity.toLowerCase().includes(q)
       );
     });
-  }, [loans, historySearch, historyStatusFilter, historyFineFilter]);
+  }, [
+    loans,
+    historySearch,
+    historyStatusFilter,
+    historyFineFilter,
+    historyOnlyMine,
+    currentUserId,
+  ]);
 
   const totalHistoryPages = Math.max(
     1,
@@ -353,14 +378,18 @@ export function LibraryManagementView({
 
   const filteredLabelBooks = useMemo(() => {
     const q = labelSearch.trim().toLowerCase();
-    return books.filter(
-      (b) =>
+    return books.filter((b) => {
+      if (!showAllLabelBooks && (b.jenisBuku === "E-Book" || b.status !== "Tersedia")) {
+        return false;
+      }
+      return (
         !q ||
         b.kodeBuku.toLowerCase().includes(q) ||
         b.judul.toLowerCase().includes(q) ||
         (b.lokasiRak || "").toLowerCase().includes(q)
-    );
-  }, [books, labelSearch]);
+      );
+    });
+  }, [books, labelSearch, showAllLabelBooks]);
 
   const selectedLabelCount = useMemo(
     () =>
@@ -432,7 +461,7 @@ export function LibraryManagementView({
         throw new Error(json.error || "Gagal memuat katalog contoh");
       }
       toast.success(
-        `Berhasil memuat ${json.insertedBooks || 0} buku contoh dan ${json.insertedLoans || 0} contoh peminjaman`
+        `Berhasil memuat ${json.insertedBooks || 0} buku contoh ke katalog perpustakaan`
       );
       await loadAllData(true);
     } catch (err: unknown) {
@@ -519,7 +548,11 @@ export function LibraryManagementView({
       toast.success(successLabel[action]);
       setReturnTarget(null);
       setReturnCatatan("");
+      setExtendTarget(null);
       setLostTarget(null);
+      setPayFineTarget(null);
+      setWaiveFineTarget(null);
+      setWaiveCatatan("");
       await loadAllData(true);
     } catch (err: unknown) {
       toast.error(
@@ -721,6 +754,7 @@ export function LibraryManagementView({
       filterSummary: `${statusLabel} dan ${fineLabel}`,
       printedAtWib: getTodayWIB(),
       printedBy: actorName,
+      signerRoleLabel: actorRoleLabel,
     });
     printIsolatedHtmlDocument(html);
   };
@@ -843,7 +877,11 @@ export function LibraryManagementView({
           ? "Pemantauan Eksekutif | Perpustakaan"
           : "Layanan | Manajemen Perpustakaan"
       }
-      description="Kelola katalog buku fisik dan E-Book, transaksi peminjaman dengan pemindai barcode USB, denda otomatis, serta cetak label stiker A4."
+      description={
+        readOnly
+          ? "Pantau katalog koleksi buku, sirkulasi peminjaman aktif, dan rekapitulasi denda perpustakaan sekolah secara baca-saja."
+          : "Kelola katalog buku fisik dan E-Book, transaksi peminjaman dengan pemindai barcode USB, denda otomatis, serta cetak label stiker A4."
+      }
       icon={Library}
       theme="emerald"
       actions={
@@ -914,7 +952,10 @@ export function LibraryManagementView({
         {
           label: "Terlambat dan Denda Aktif",
           value: formatRupiah(stats?.totalDendaBelumLunas ?? 0),
-          sublabel: `${stats?.terlambatAktif ?? 0} terlambat · ${stats?.jumlahDendaBelumLunas ?? 0} tagihan belum lunas`,
+          sublabel:
+            (stats?.totalEstimasiDendaAktif ?? 0) > 0
+              ? `${stats?.terlambatAktif ?? 0} terlambat (est. ${formatRupiah(stats?.totalEstimasiDendaAktif ?? 0)}) · ${stats?.jumlahDendaBelumLunas ?? 0} denda final`
+              : `${stats?.terlambatAktif ?? 0} terlambat · ${stats?.jumlahDendaBelumLunas ?? 0} tagihan belum lunas`,
           tone:
             (stats?.terlambatAktif ?? 0) > 0 ||
             (stats?.jumlahDendaBelumLunas ?? 0) > 0
@@ -977,6 +1018,8 @@ export function LibraryManagementView({
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <Input
+                id="mgmt-book-search"
+                aria-label="Cari judul buku, penulis, kode barcode, ISBN, atau lokasi rak"
                 value={bookSearch}
                 onChange={(e) => {
                   setBookSearch(e.target.value);
@@ -995,7 +1038,7 @@ export function LibraryManagementView({
                   setBookPage(1);
                 }}
               >
-                <SelectTrigger className="h-10 text-xs rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
+                <SelectTrigger aria-label="Filter kategori koleksi" className="h-10 text-xs rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
                   <SelectValue placeholder="Kategori" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1015,7 +1058,7 @@ export function LibraryManagementView({
                   setBookPage(1);
                 }}
               >
-                <SelectTrigger className="h-10 text-xs rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
+                <SelectTrigger aria-label="Filter jenis koleksi" className="h-10 text-xs rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
                   <SelectValue placeholder="Jenis" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1035,7 +1078,7 @@ export function LibraryManagementView({
                   setBookPage(1);
                 }}
               >
-                <SelectTrigger className="h-10 text-xs rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
+                <SelectTrigger aria-label="Filter status koleksi" className="h-10 text-xs rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
                   <SelectValue placeholder="Status" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1056,30 +1099,36 @@ export function LibraryManagementView({
                 <EmptyState
                   icon={BookOpen}
                   title="Katalog Perpustakaan Masih Kosong"
-                  description="Tambahkan koleksi buku baru atau muat 8 buku contoh bertema SMK Penerbangan Dirgantara secara otomatis."
+                  description={
+                    canSeedDefaults
+                      ? "Tambahkan koleksi buku baru atau muat 8 buku contoh bertema SMK Penerbangan Dirgantara secara otomatis."
+                      : "Tambahkan koleksi buku fisik atau E-Book pertama ke katalog perpustakaan."
+                  }
                   actionLabel="Tambah Koleksi Buku"
                   onAction={() => {
                     setEditingBook(null);
                     setBookDialogOpen(true);
                   }}
                 />
-                <div className="flex justify-center">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={seedingDefaults}
-                    onClick={() => void handleSeedDefaults()}
-                    className="gap-1.5 rounded-xl border-emerald-300 text-emerald-800 hover:bg-emerald-50 cursor-pointer"
-                  >
-                    {seedingDefaults ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <BookOpen className="h-3.5 w-3.5" />
-                    )}
-                    Muat Katalog Contoh Sekolah (8 Buku)
-                  </Button>
-                </div>
+                {canSeedDefaults && (
+                  <div className="flex justify-center">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={seedingDefaults}
+                      onClick={() => void handleSeedDefaults()}
+                      className="gap-1.5 rounded-xl border-emerald-300 text-emerald-800 hover:bg-emerald-50 cursor-pointer"
+                    >
+                      {seedingDefaults ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <BookOpen className="h-3.5 w-3.5" />
+                      )}
+                      Muat Katalog Contoh Sekolah (8 Buku)
+                    </Button>
+                  </div>
+                )}
               </div>
             ) : (
               <EmptyState
@@ -1099,6 +1148,9 @@ export function LibraryManagementView({
             )
           ) : (
             <div className="space-y-3">
+              <p className="text-[11px] text-slate-400 sm:hidden">
+                Geser tabel ke kanan untuk melihat stok dan tombol aksi →
+              </p>
               <div
                 tabIndex={0}
                 role="region"
@@ -1198,12 +1250,13 @@ export function LibraryManagementView({
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="inline-flex items-center justify-end gap-1">
-                            {book.ebookUrl && (
+                            {book.ebookUrl && book.jenisBuku !== "Fisik" && (
                               <Button
                                 type="button"
                                 variant="ghost"
                                 size="icon-sm"
                                 title="Baca E-Book"
+                                aria-label={`Baca E-Book ${book.judul}`}
                                 onClick={() => setEbookPreviewBook(book)}
                                 className="text-emerald-700 hover:bg-emerald-50 cursor-pointer"
                               >
@@ -1215,6 +1268,7 @@ export function LibraryManagementView({
                               variant="ghost"
                               size="icon-sm"
                               title="Lihat Barcode Code-128"
+                              aria-label={`Lihat barcode ${book.kodeBuku}`}
                               onClick={() => setBarcodePreviewBook(book)}
                               className="text-slate-600 hover:bg-slate-100 cursor-pointer"
                             >
@@ -1227,6 +1281,7 @@ export function LibraryManagementView({
                                   variant="ghost"
                                   size="icon-sm"
                                   title="Edit Buku"
+                                  aria-label={`Edit buku ${book.judul}`}
                                   onClick={() => {
                                     setEditingBook(book);
                                     setBookDialogOpen(true);
@@ -1240,6 +1295,7 @@ export function LibraryManagementView({
                                   variant="ghost"
                                   size="icon-sm"
                                   title="Hapus Buku"
+                                  aria-label={`Hapus buku ${book.judul}`}
                                   onClick={() => setDeleteBookTarget(book)}
                                   className="text-rose-600 hover:bg-rose-50 cursor-pointer"
                                 >
@@ -1267,6 +1323,7 @@ export function LibraryManagementView({
                       type="button"
                       variant="outline"
                       size="icon-sm"
+                      aria-label="Halaman katalog sebelumnya"
                       disabled={safeBookPage <= 1}
                       onClick={() => setBookPage((p) => Math.max(1, p - 1))}
                       className="cursor-pointer"
@@ -1280,6 +1337,7 @@ export function LibraryManagementView({
                       type="button"
                       variant="outline"
                       size="icon-sm"
+                      aria-label="Halaman katalog berikutnya"
                       disabled={safeBookPage >= totalBookPages}
                       onClick={() =>
                         setBookPage((p) => Math.min(totalBookPages, p + 1))
@@ -1319,6 +1377,8 @@ export function LibraryManagementView({
 
                 <form onSubmit={handleBarcodeScanSubmit} className="flex gap-2">
                   <Input
+                    id="barcode-scanner-input"
+                    aria-label="Kode barcode buku"
                     value={scannerInput}
                     onChange={(e) => setScannerInput(e.target.value.toUpperCase())}
                     placeholder="Contoh: BK-PNB-001"
@@ -1420,10 +1480,11 @@ export function LibraryManagementView({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-slate-700">
+                    <Label htmlFor="borrower-search-input" className="text-xs font-semibold text-slate-700">
                       Cari Peminjam (Siswa, Guru, atau Staf)
                     </Label>
                     <Input
+                      id="borrower-search-input"
                       value={borrowerQuery}
                       onChange={(e) => setBorrowerQuery(e.target.value)}
                       placeholder="Ketik nama, NIS, NIP, atau kelas..."
@@ -1433,46 +1494,93 @@ export function LibraryManagementView({
                       value={selectedBorrowerUserId}
                       onValueChange={(v) => setSelectedBorrowerUserId(v || "")}
                     >
-                      <SelectTrigger className="h-10 text-xs rounded-xl bg-white border-slate-200 cursor-pointer">
+                      <SelectTrigger id="borrower-select" aria-label="Pilih nama peminjam" className="h-10 text-xs rounded-xl bg-white border-slate-200 cursor-pointer">
                         <SelectValue placeholder="Pilih nama peminjam" />
                       </SelectTrigger>
                       <SelectContent>
-                        {filteredBorrowers.map((b) => (
-                          <SelectItem key={b.userId} value={b.userId}>
-                            {b.nama} ({b.tipe} · {b.identitas}
-                            {b.kelas ? ` · ${b.kelas}` : ""})
-                          </SelectItem>
-                        ))}
+                        {filteredBorrowers.length === 0 ? (
+                          <div className="px-3 py-2 text-xs text-slate-500">
+                            Peminjam tidak ditemukan untuk kata kunci ini
+                          </div>
+                        ) : (
+                          filteredBorrowers.map((b) => (
+                            <SelectItem key={b.userId} value={b.userId}>
+                              {b.nama} ({b.tipe} · {b.identitas}
+                              {b.kelas ? ` · ${b.kelas}` : ""})
+                              {b.overdueLoanCount > 0 || b.unpaidFineTotal > 0
+                                ? " [Ada Tunggakan]"
+                                : ""}
+                            </SelectItem>
+                          ))
+                        )}
                       </SelectContent>
                     </Select>
+                    <p className="text-[11px] text-slate-500">
+                      Menampilkan {filteredBorrowers.length} dari {borrowers.length} anggota aktif
+                      {borrowers.length > 60 && !borrowerQuery.trim()
+                        ? " — ketik nama/NIS/NIP untuk menyaring."
+                        : "."}
+                    </p>
                     {selectedBorrowerObj && (
-                      <p className="text-[11px] text-slate-600">
-                        Pinjaman aktif saat ini:{" "}
-                        <strong className="font-mono">
-                          {selectedBorrowerObj.activeLoanCount} dari{" "}
-                          {settings.maksBukuPerPeminjam}
-                        </strong>
-                      </p>
+                      <div className="space-y-1.5">
+                        <p className="text-[11px] text-slate-600">
+                          Pinjaman aktif saat ini:{" "}
+                          <strong className="font-mono">
+                            {selectedBorrowerObj.activeLoanCount} dari{" "}
+                            {settings.maksBukuPerPeminjam}
+                          </strong>
+                        </p>
+                        {(selectedBorrowerObj.overdueLoanCount > 0 ||
+                          selectedBorrowerObj.unpaidFineTotal > 0) && (
+                          <div
+                            role="alert"
+                            className="rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] text-rose-800 space-y-0.5"
+                          >
+                            <p className="font-semibold">
+                              Peminjaman diblokir sementara (ada tunggakan):
+                            </p>
+                            {selectedBorrowerObj.overdueLoanCount > 0 && (
+                              <p>
+                                • {selectedBorrowerObj.overdueLoanCount} buku melewati jatuh tempo
+                              </p>
+                            )}
+                            {selectedBorrowerObj.unpaidFineTotal > 0 && (
+                              <p>
+                                • Tagihan denda belum lunas sebesar{" "}
+                                <strong className="font-mono">
+                                  {formatRupiah(selectedBorrowerObj.unpaidFineTotal)}
+                                </strong>
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-slate-700">
+                    <Label htmlFor="loan-book-select" className="text-xs font-semibold text-slate-700">
                       Pilih Buku Fisik Tersedia
                     </Label>
                     <Select
                       value={selectedLoanBookId}
                       onValueChange={(v) => setSelectedLoanBookId(v || "")}
                     >
-                      <SelectTrigger className="h-10 text-xs rounded-xl bg-white border-slate-200 cursor-pointer">
+                      <SelectTrigger id="loan-book-select" aria-label="Pilih buku fisik tersedia" className="h-10 text-xs rounded-xl bg-white border-slate-200 cursor-pointer">
                         <SelectValue placeholder="Pilih judul atau kode buku" />
                       </SelectTrigger>
                       <SelectContent>
-                        {borrowableBooks.map((b) => (
-                          <SelectItem key={b.id} value={b.id}>
-                            [{b.kodeBuku}] {b.judul} (Tersisa {b.stokTersedia})
-                          </SelectItem>
-                        ))}
+                        {borrowableBooks.length === 0 ? (
+                          <div className="px-3 py-2 text-xs text-slate-500">
+                            Belum ada buku fisik yang tersedia untuk dipinjam
+                          </div>
+                        ) : (
+                          borrowableBooks.map((b) => (
+                            <SelectItem key={b.id} value={b.id}>
+                              [{b.kodeBuku}] {b.judul} (Tersisa {b.stokTersedia})
+                            </SelectItem>
+                          ))
+                        )}
                       </SelectContent>
                     </Select>
 
@@ -1482,13 +1590,13 @@ export function LibraryManagementView({
                           htmlFor="loan-duration"
                           className="text-[11px] font-semibold text-slate-600"
                         >
-                          Lama Pinjam (Hari)
+                          Lama Pinjam (Maks {settings.lamaPinjamMaksHari} Hari)
                         </Label>
                         <Input
                           id="loan-duration"
                           type="number"
                           min={1}
-                          max={30}
+                          max={settings.lamaPinjamMaksHari}
                           value={loanDurationDays}
                           onChange={(e) => setLoanDurationDays(e.target.value)}
                           className="font-mono text-xs h-9 rounded-xl bg-white border-slate-200"
@@ -1508,6 +1616,8 @@ export function LibraryManagementView({
 
                 <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
                   <Input
+                    id="loan-note-input"
+                    aria-label="Catatan peminjaman opsional"
                     value={loanCatatan}
                     onChange={(e) => setLoanCatatan(e.target.value)}
                     placeholder="Catatan peminjaman (opsional)"
@@ -1516,7 +1626,14 @@ export function LibraryManagementView({
                   <Button
                     type="submit"
                     size="sm"
-                    disabled={creatingLoan}
+                    disabled={
+                      creatingLoan ||
+                      Boolean(
+                        selectedBorrowerObj &&
+                          (selectedBorrowerObj.overdueLoanCount > 0 ||
+                            selectedBorrowerObj.unpaidFineTotal > 0)
+                      )
+                    }
                     className="h-10 px-4 bg-[#1e3a8a] hover:bg-[#172554] text-white rounded-xl cursor-pointer shrink-0"
                   >
                     {creatingLoan && (
@@ -1543,6 +1660,8 @@ export function LibraryManagementView({
               <div className="relative sm:w-72">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <Input
+                  id="active-loan-search"
+                  aria-label="Filter pinjaman aktif berdasarkan nama peminjam atau kode"
                   value={activeLoanSearch}
                   onChange={(e) => setActiveLoanSearch(e.target.value)}
                   placeholder="Filter nama peminjam atau kode..."
@@ -1558,12 +1677,16 @@ export function LibraryManagementView({
                 description="Seluruh koleksi buku yang dipinjam telah dikembalikan."
               />
             ) : (
-              <div
-                tabIndex={0}
-                role="region"
-                aria-label="Tabel daftar peminjaman buku aktif"
-                className="overflow-x-auto rounded-xl border border-slate-200/80"
-              >
+              <div className="space-y-1.5">
+                <p className="text-[11px] text-slate-400 sm:hidden">
+                  Geser tabel ke kanan untuk melihat status dan tombol tindakan →
+                </p>
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Tabel daftar peminjaman buku aktif"
+                  className="overflow-x-auto rounded-xl border border-slate-200/80"
+                >
                 <Table>
                   <TableHeader className="bg-slate-50/60">
                     <TableRow>
@@ -1626,6 +1749,11 @@ export function LibraryManagementView({
                                 {formatRupiah(loan.estimasiDenda)}
                               </p>
                             )}
+                            {(loan.extendCount ?? 0) > 0 && (
+                              <p className="text-[10px] text-slate-500">
+                                Perpanjangan {loan.extendCount}/{MAX_LOAN_EXTENSIONS}
+                              </p>
+                            )}
                           </div>
                         </TableCell>
                         {!readOnly && (
@@ -1648,8 +1776,19 @@ export function LibraryManagementView({
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                disabled={processingLoanId === loan.id}
-                                onClick={() => void handleLoanAction(loan, "extend")}
+                                disabled={
+                                  processingLoanId === loan.id ||
+                                  loan.effectiveStatus === "Terlambat" ||
+                                  (loan.extendCount ?? 0) >= MAX_LOAN_EXTENSIONS
+                                }
+                                title={
+                                  loan.effectiveStatus === "Terlambat"
+                                    ? "Pinjaman terlambat tidak dapat diperpanjang"
+                                    : (loan.extendCount ?? 0) >= MAX_LOAN_EXTENSIONS
+                                      ? `Sudah mencapai batas maksimal ${MAX_LOAN_EXTENSIONS}x perpanjangan`
+                                      : `Perpanjang ${settings.lamaPinjamMaksHari} hari`
+                                }
+                                onClick={() => setExtendTarget(loan)}
                                 className="h-8 text-xs cursor-pointer"
                               >
                                 <Clock className="h-3.5 w-3.5 mr-1" />
@@ -1672,6 +1811,7 @@ export function LibraryManagementView({
                     ))}
                   </TableBody>
                 </Table>
+                </div>
               </div>
             )}
           </div>
@@ -1686,6 +1826,8 @@ export function LibraryManagementView({
               <div className="relative flex-1">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <Input
+                  id="history-loan-search"
+                  aria-label="Cari riwayat sirkulasi berdasarkan kode, judul buku, atau peminjam"
                   value={historySearch}
                   onChange={(e) => {
                     setHistorySearch(e.target.value);
@@ -1703,7 +1845,7 @@ export function LibraryManagementView({
                   setHistoryPage(1);
                 }}
               >
-                <SelectTrigger className="h-10 sm:w-44 text-xs rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
+                <SelectTrigger aria-label="Filter status peminjaman" className="h-10 sm:w-44 text-xs rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
                   <SelectValue placeholder="Status Pinjaman" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1723,7 +1865,7 @@ export function LibraryManagementView({
                   setHistoryPage(1);
                 }}
               >
-                <SelectTrigger className="h-10 sm:w-44 text-xs rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
+                <SelectTrigger aria-label="Filter status denda" className="h-10 sm:w-44 text-xs rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
                   <SelectValue placeholder="Status Denda" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1738,6 +1880,24 @@ export function LibraryManagementView({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {currentUserId && (
+                <Button
+                  type="button"
+                  variant={historyOnlyMine ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => {
+                    setHistoryOnlyMine((prev) => !prev);
+                    setHistoryPage(1);
+                  }}
+                  className={cn(
+                    "h-10 rounded-xl text-xs cursor-pointer",
+                    historyOnlyMine &&
+                      "bg-emerald-700 hover:bg-emerald-800 text-white"
+                  )}
+                >
+                  Pinjaman Saya
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="outline"
@@ -1768,6 +1928,9 @@ export function LibraryManagementView({
             />
           ) : (
             <div className="space-y-3">
+              <p className="text-[11px] text-slate-400 sm:hidden">
+                Geser tabel ke kanan untuk melihat rincian denda dan aksi →
+              </p>
               <div
                 tabIndex={0}
                 role="region"
@@ -1820,12 +1983,20 @@ export function LibraryManagementView({
                               <span className="font-mono">{loan.borrowerIdentity}</span>
                             </p>
                           </TableCell>
-                          <TableCell className="font-mono text-[11px] text-slate-600 tabular-nums">
+                          <TableCell className="font-mono text-[11px] text-slate-600 tabular-nums whitespace-nowrap">
                             <p>Pinjam: {loan.tanggalPinjam}</p>
                             <p>Tempo: {loan.tanggalJatuhTempo}</p>
                             {loan.tanggalKembali && (
-                              <p className="text-emerald-700">
-                                Kembali: {loan.tanggalKembali}
+                              <p
+                                className={
+                                  loan.status === "Hilang"
+                                    ? "text-rose-700"
+                                    : "text-emerald-700"
+                                }
+                              >
+                                {loan.status === "Hilang"
+                                  ? `Hilang: ${loan.tanggalKembali}`
+                                  : `Kembali: ${loan.tanggalKembali}`}
                               </p>
                             )}
                           </TableCell>
@@ -1867,9 +2038,7 @@ export function LibraryManagementView({
                                       type="button"
                                       size="sm"
                                       disabled={processingLoanId === loan.id}
-                                      onClick={() =>
-                                        void handleLoanAction(loan, "pay_fine")
-                                      }
+                                      onClick={() => setPayFineTarget(loan)}
                                       className="h-7 text-[11px] bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer"
                                     >
                                       <Banknote className="h-3 w-3 mr-1" />
@@ -1880,27 +2049,31 @@ export function LibraryManagementView({
                                       variant="outline"
                                       size="sm"
                                       disabled={processingLoanId === loan.id}
-                                      onClick={() =>
-                                        void handleLoanAction(loan, "waive_fine")
-                                      }
+                                      onClick={() => {
+                                        setWaiveFineTarget(loan);
+                                        setWaiveCatatan("");
+                                      }}
                                       className="h-7 text-[11px] cursor-pointer"
                                     >
                                       Bebaskan
                                     </Button>
                                   </>
                                 )}
-                                {isFinished && (
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    title="Hapus Arsip Transaksi"
-                                    onClick={() => setDeleteLoanTarget(loan)}
-                                    className="text-rose-600 hover:bg-rose-50 cursor-pointer"
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </Button>
-                                )}
+                                {canDeleteArchives &&
+                                  isFinished &&
+                                  loan.statusDenda !== "Belum Lunas" && (
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon-sm"
+                                      title="Hapus Arsip Transaksi"
+                                      aria-label={`Hapus arsip transaksi ${loan.kodePeminjaman}`}
+                                      onClick={() => setDeleteLoanTarget(loan)}
+                                      className="text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  )}
                               </div>
                             </TableCell>
                           )}
@@ -1921,6 +2094,7 @@ export function LibraryManagementView({
                       type="button"
                       variant="outline"
                       size="icon-sm"
+                      aria-label="Halaman riwayat sebelumnya"
                       disabled={safeHistoryPage <= 1}
                       onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
                       className="cursor-pointer"
@@ -1931,6 +2105,7 @@ export function LibraryManagementView({
                       type="button"
                       variant="outline"
                       size="icon-sm"
+                      aria-label="Halaman riwayat berikutnya"
                       disabled={safeHistoryPage >= totalHistoryPages}
                       onClick={() =>
                         setHistoryPage((p) => Math.min(totalHistoryPages, p + 1))
@@ -1950,45 +2125,75 @@ export function LibraryManagementView({
       {/* TAB 4: CETAK LABEL BARCODE A4 */}
       {activeTab === "barcode" && (
         <div className="space-y-5">
-          <div className="pb-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="relative sm:w-80">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <Input
-                value={labelSearch}
-                onChange={(e) => setLabelSearch(e.target.value)}
-                placeholder="Cari buku untuk cetak stiker barcode..."
-                className="pl-10 h-10 rounded-xl bg-slate-50 border-slate-200 text-xs sm:text-sm"
-              />
+          <div className="pb-4 border-b border-slate-100 flex flex-col gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="relative sm:w-80">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Input
+                  id="barcode-label-search"
+                  aria-label="Cari buku untuk cetak stiker barcode"
+                  value={labelSearch}
+                  onChange={(e) => setLabelSearch(e.target.value)}
+                  placeholder="Cari buku untuk cetak stiker barcode..."
+                  className="pl-10 h-10 rounded-xl bg-slate-50 border-slate-200 text-xs sm:text-sm"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {selectedLabelCount > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setLabelCopies({})}
+                    className="h-10 rounded-xl text-xs text-slate-600 hover:bg-slate-100 cursor-pointer"
+                  >
+                    Bersihkan Pilihan
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const next: Record<string, number> = {};
+                    const picked = filteredLabelBooks.slice(0, 12);
+                    for (const b of picked) {
+                      next[b.id] = 3;
+                    }
+                    setLabelCopies(next);
+                    if (filteredLabelBooks.length > 12) {
+                      toast.info(
+                        "Dipilih otomatis 3 stiker untuk 12 buku pertama (36 stiker per lembar A4)."
+                      );
+                    }
+                  }}
+                  className="h-10 rounded-xl gap-1.5 cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Pilih 3 Stiker (Maks 12 Buku)
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handlePrintLabelsA4}
+                  disabled={selectedLabelCount === 0}
+                  className="h-10 rounded-xl gap-1.5 bg-[#1e3a8a] hover:bg-[#172554] text-white cursor-pointer"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  Cetak Lembar Stiker A4 ({selectedLabelCount})
+                </Button>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  const next: Record<string, number> = {};
-                  for (const b of filteredLabelBooks.slice(0, 12)) {
-                    next[b.id] = 3;
-                  }
-                  setLabelCopies(next);
-                }}
-                className="h-10 rounded-xl gap-1.5 cursor-pointer"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Pilih 3 Stiker per Buku
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={handlePrintLabelsA4}
-                disabled={selectedLabelCount === 0}
-                className="h-10 rounded-xl gap-1.5 bg-[#1e3a8a] hover:bg-[#172554] text-white cursor-pointer"
-              >
-                <Printer className="h-3.5 w-3.5" />
-                Cetak Lembar Stiker A4 ({selectedLabelCount})
-              </Button>
-            </div>
+            <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer w-fit">
+              <Checkbox
+                checked={showAllLabelBooks}
+                onCheckedChange={(v) => setShowAllLabelBooks(Boolean(v))}
+                className="border-slate-400 bg-white data-[checked]:border-emerald-600 cursor-pointer"
+              />
+              <span>Tampilkan juga koleksi khusus E-Book dan status Tidak Aktif</span>
+            </label>
           </div>
 
           {filteredLabelBooks.length === 0 ? (
@@ -2022,7 +2227,7 @@ export function LibraryManagementView({
                             [book.id]: v ? Math.max(1, book.stokTotal) : 0,
                           }))
                         }
-                        className="mt-0.5 cursor-pointer"
+                        className="mt-0.5 border-slate-400 bg-white data-[checked]:border-emerald-600 cursor-pointer"
                       />
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-slate-900 line-clamp-2">
@@ -2074,6 +2279,11 @@ export function LibraryManagementView({
       {/* TAB 5: PENGATURAN DENDA */}
       {activeTab === "pengaturan" && (
         <form onSubmit={handleSaveSettings} className="max-w-2xl space-y-5">
+          {readOnly && (
+            <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-3 text-xs text-blue-900">
+              <strong>Mode Pemantauan Eksekutif (Baca-Saja):</strong> Anda dapat meninjau kebijakan peminjaman dan denda aktif sekolah. Perubahan konfigurasi dilakukan oleh Staf Perpustakaan atau Administrator.
+            </div>
+          )}
           <div className="rounded-2xl border border-slate-200/90 bg-slate-50/60 p-5 space-y-4">
             <div className="flex items-center gap-2.5 pb-3 border-b border-slate-200/80">
               <Settings className="h-4 w-4 text-emerald-700" />
@@ -2355,6 +2565,136 @@ export function LibraryManagementView({
           }
         }}
       />
+
+      {/* Confirm Perpanjang Masa Pinjam */}
+      <ConfirmDialog
+        open={Boolean(extendTarget)}
+        onOpenChange={(open) => {
+          if (!open) setExtendTarget(null);
+        }}
+        title="Konfirmasi Perpanjangan Masa Pinjam"
+        description={
+          extendTarget
+            ? `Perpanjang masa pinjam "${extendTarget.bookJudul}" atas nama ${extendTarget.borrowerName} selama ${settings.lamaPinjamMaksHari} hari (dari ${extendTarget.tanggalJatuhTempo} menjadi ${addDaysWib(extendTarget.tanggalJatuhTempo, settings.lamaPinjamMaksHari)})?`
+            : ""
+        }
+        confirmLabel="Ya, Perpanjang"
+        loading={Boolean(processingLoanId)}
+        onConfirm={async () => {
+          if (extendTarget) {
+            await handleLoanAction(extendTarget, "extend");
+          }
+        }}
+      />
+
+      {/* Confirm Pelunasan Denda */}
+      <ConfirmDialog
+        open={Boolean(payFineTarget)}
+        onOpenChange={(open) => {
+          if (!open) setPayFineTarget(null);
+        }}
+        title="Konfirmasi Pelunasan Denda"
+        description={
+          payFineTarget
+            ? `Tandai tagihan denda sebesar ${formatRupiah(payFineTarget.dendaNominal)} untuk transaksi ${payFineTarget.kodePeminjaman} (${payFineTarget.borrowerName}) sebagai Lunas?`
+            : ""
+        }
+        confirmLabel="Ya, Tandai Lunas"
+        loading={Boolean(processingLoanId)}
+        onConfirm={async () => {
+          if (payFineTarget) {
+            await handleLoanAction(payFineTarget, "pay_fine");
+          }
+        }}
+      />
+
+      {/* Dialog Pembebasan Denda dengan Catatan Alasan */}
+      <Dialog
+        open={Boolean(waiveFineTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setWaiveFineTarget(null);
+            setWaiveCatatan("");
+          }
+        }}
+      >
+        <DialogContent className="rounded-2xl sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-slate-900">
+              Konfirmasi Pembebasan Denda
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Tindakan ini akan membebaskan tagihan denda yang belum dibayar dan tercatat di log audit.
+            </DialogDescription>
+          </DialogHeader>
+          {waiveFineTarget && (
+            <div className="space-y-3 text-xs">
+              <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 space-y-1 text-amber-950">
+                <p className="font-bold">{waiveFineTarget.bookJudul}</p>
+                <p>
+                  Peminjam: <strong>{waiveFineTarget.borrowerName}</strong> (
+                  <span className="font-mono">{waiveFineTarget.kodePeminjaman}</span>)
+                </p>
+                <p>
+                  Nominal denda dibebaskan:{" "}
+                  <strong className="font-mono">
+                    {formatRupiah(waiveFineTarget.dendaNominal)}
+                  </strong>
+                </p>
+              </div>
+              <div className="space-y-1">
+                <Label
+                  htmlFor="waive-fine-reason"
+                  className="text-xs font-semibold text-slate-700"
+                >
+                  Alasan Pembebasan Denda (Opsional)
+                </Label>
+                <Input
+                  id="waive-fine-reason"
+                  value={waiveCatatan}
+                  onChange={(e) => setWaiveCatatan(e.target.value)}
+                  placeholder="Contoh: Dispensasi sakit / persetujuan Kepala Perpustakaan"
+                  className="h-9 text-xs rounded-xl bg-slate-50 border-slate-200"
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setWaiveFineTarget(null);
+                setWaiveCatatan("");
+              }}
+              disabled={Boolean(processingLoanId)}
+              className="cursor-pointer"
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={!waiveFineTarget || Boolean(processingLoanId)}
+              onClick={() =>
+                waiveFineTarget &&
+                void handleLoanAction(
+                  waiveFineTarget,
+                  "waive_fine",
+                  waiveCatatan.trim() || undefined
+                )
+              }
+              className="bg-amber-600 hover:bg-amber-700 text-white cursor-pointer"
+            >
+              {processingLoanId && (
+                <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+              )}
+              Ya, Bebaskan Denda
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Confirm Hapus Arsip Pinjaman */}
       <ConfirmDialog

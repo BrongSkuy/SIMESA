@@ -5,6 +5,8 @@ import {
   AlertCircle,
   BookOpen,
   Calendar,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   FileText,
   Library,
@@ -45,6 +47,7 @@ import { LibraryEbookDialog } from "@/components/library/library-ebook-dialog";
 import {
   LIBRARY_BOOK_TYPES,
   LIBRARY_CATEGORIES,
+  LIBRARY_LOAN_STATUSES,
   diffCalendarDays,
   formatRupiah,
   getBookCoverGradient,
@@ -76,6 +79,11 @@ export function LibraryCatalogView({
   const [search, setSearch] = useState("");
   const [kategoriFilter, setKategoriFilter] = useState("all");
   const [jenisFilter, setJenisFilter] = useState("all");
+  const [catalogPage, setCatalogPage] = useState(1);
+  const CATALOG_PER_PAGE = 12;
+
+  const [loanSearch, setLoanSearch] = useState("");
+  const [loanStatusFilter, setLoanStatusFilter] = useState("all");
 
   const [detailBook, setDetailBook] = useState<LibraryBookDTO | null>(null);
   const [ebookBook, setEbookBook] = useState<LibraryBookDTO | null>(null);
@@ -139,10 +147,37 @@ export function LibraryCatalogView({
         b.judul.toLowerCase().includes(q) ||
         b.penulis.toLowerCase().includes(q) ||
         b.kodeBuku.toLowerCase().includes(q) ||
+        (b.isbn || "").toLowerCase().includes(q) ||
+        (b.lokasiRak || "").toLowerCase().includes(q) ||
         (b.deskripsi || "").toLowerCase().includes(q)
       );
     });
   }, [books, search, kategoriFilter, jenisFilter]);
+
+  const totalCatalogPages = Math.max(
+    1,
+    Math.ceil(filteredBooks.length / CATALOG_PER_PAGE)
+  );
+  const safeCatalogPage = Math.min(catalogPage, totalCatalogPages);
+  const pagedBooks = useMemo(() => {
+    const start = (safeCatalogPage - 1) * CATALOG_PER_PAGE;
+    return filteredBooks.slice(start, start + CATALOG_PER_PAGE);
+  }, [filteredBooks, safeCatalogPage]);
+
+  const filteredLoans = useMemo(() => {
+    const q = loanSearch.trim().toLowerCase();
+    return loans.filter((l) => {
+      if (loanStatusFilter !== "all" && l.effectiveStatus !== loanStatusFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        l.kodePeminjaman.toLowerCase().includes(q) ||
+        l.bookJudul.toLowerCase().includes(q) ||
+        l.bookKode.toLowerCase().includes(q)
+      );
+    });
+  }, [loans, loanSearch, loanStatusFilter]);
 
   const todayWib = getTodayWIB();
 
@@ -174,7 +209,7 @@ export function LibraryCatalogView({
     <ModulePageShell
       title="Perpustakaan Digital"
       eyebrow={`${portalLabel} | SMK Penerbangan Dirgantara`}
-      description="Jelajahi katalog buku cetak dan bacaan E-Book digital sekolah, cek ketersediaan rak, serta pantau status peminjaman pribadi Anda."
+      description={`${portalLabel} — Jelajahi katalog buku cetak dan bacaan E-Book digital sekolah, cek ketersediaan rak, serta pantau status peminjaman pribadi Anda.`}
       icon={Library}
       theme="emerald"
       actions={
@@ -198,8 +233,12 @@ export function LibraryCatalogView({
           value: stats?.totalJudul ?? books.length,
           sublabel: `${stats?.eksemplarTersedia ?? 0} eksemplar fisik di rak`,
           tone: "emerald",
-          onClick: () => setActiveTab("katalog"),
-          active: activeTab === "katalog",
+          onClick: () => {
+            setActiveTab("katalog");
+            setJenisFilter("all");
+            setCatalogPage(1);
+          },
+          active: activeTab === "katalog" && jenisFilter === "all",
         },
         {
           label: "Koleksi E-Book",
@@ -209,7 +248,9 @@ export function LibraryCatalogView({
           onClick: () => {
             setActiveTab("katalog");
             setJenisFilter("has-ebook");
+            setCatalogPage(1);
           },
+          active: activeTab === "katalog" && jenisFilter === "has-ebook",
         },
         {
           label: "Sedang Saya Pinjam",
@@ -306,9 +347,14 @@ export function LibraryCatalogView({
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <Input
+                id="catalog-search"
+                aria-label="Cari judul buku, penulis, kode pustaka, ISBN, atau rak"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari judul buku, penulis, atau kode pustaka..."
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setCatalogPage(1);
+                }}
+                placeholder="Cari judul buku, penulis, kode pustaka, ISBN, atau rak..."
                 className="pl-10 h-10 rounded-xl bg-slate-50 border-slate-200 text-xs sm:text-sm"
               />
             </div>
@@ -316,9 +362,12 @@ export function LibraryCatalogView({
             <div className="grid grid-cols-2 gap-2.5 md:w-[340px]">
               <Select
                 value={kategoriFilter}
-                onValueChange={(v) => setKategoriFilter(v || "all")}
+                onValueChange={(v) => {
+                  setKategoriFilter(v || "all");
+                  setCatalogPage(1);
+                }}
               >
-                <SelectTrigger className="h-10 text-xs rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
+                <SelectTrigger aria-label="Filter kategori buku" className="h-10 text-xs rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
                   <SelectValue placeholder="Kategori" />
                 </SelectTrigger>
                 <SelectContent>
@@ -333,9 +382,12 @@ export function LibraryCatalogView({
 
               <Select
                 value={jenisFilter}
-                onValueChange={(v) => setJenisFilter(v || "all")}
+                onValueChange={(v) => {
+                  setJenisFilter(v || "all");
+                  setCatalogPage(1);
+                }}
               >
-                <SelectTrigger className="h-10 text-xs rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
+                <SelectTrigger aria-label="Filter jenis koleksi" className="h-10 text-xs rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
                   <SelectValue placeholder="Jenis" />
                 </SelectTrigger>
                 <SelectContent>
@@ -351,41 +403,42 @@ export function LibraryCatalogView({
             </div>
           </div>
 
-          {filteredBooks.length === 0 ? (
+          {pagedBooks.length === 0 ? (
             <EmptyState
               icon={BookOpen}
               title="Buku Tidak Ditemukan"
               description="Coba ubah kata kunci pencarian atau pilih kategori koleksi yang lain."
             />
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredBooks.map((book) => (
-                <article
-                  key={book.id}
-                  className="rounded-2xl border border-slate-200/90 bg-white shadow-2xs hover:shadow-md hover:border-emerald-200 transition-all overflow-hidden flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="flex gap-3.5 p-4 border-b border-slate-100">
-                      {book.coverUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={book.coverUrl}
-                          alt={book.judul}
-                          className="h-24 w-16 rounded-xl object-cover border border-slate-200 shrink-0"
-                        />
-                      ) : (
-                        <div
-                          className={cn(
-                            "h-24 w-16 rounded-xl bg-gradient-to-br flex flex-col items-center justify-center p-2 text-white text-center shrink-0",
-                            getBookCoverGradient(book.kategori)
-                          )}
-                        >
-                          <BookOpen className="h-5 w-5 opacity-90 mb-1" />
-                          <span className="text-[9px] font-bold uppercase tracking-wider leading-tight">
-                            {book.kategori}
-                          </span>
-                        </div>
-                      )}
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {pagedBooks.map((book) => (
+                  <article
+                    key={book.id}
+                    className="rounded-2xl border border-slate-200/90 bg-white shadow-2xs hover:shadow-md hover:border-emerald-200 transition-all overflow-hidden flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex gap-3.5 p-4 border-b border-slate-100">
+                        {book.coverUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={book.coverUrl}
+                            alt={book.judul}
+                            className="h-24 w-[72px] rounded-xl object-cover border border-slate-200 shrink-0"
+                          />
+                        ) : (
+                          <div
+                            className={cn(
+                              "h-24 w-[72px] rounded-xl bg-gradient-to-br flex flex-col items-center justify-center px-1.5 py-2 text-white text-center shrink-0 overflow-hidden",
+                              getBookCoverGradient(book.kategori)
+                            )}
+                          >
+                            <BookOpen className="h-5 w-5 opacity-90 mb-1 shrink-0" />
+                            <span className="text-[8px] font-bold uppercase tracking-tight leading-tight break-words w-full">
+                              {book.kategori}
+                            </span>
+                          </div>
+                        )}
 
                       <div className="min-w-0 flex-1 space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
@@ -447,7 +500,7 @@ export function LibraryCatalogView({
                       <Eye className="h-3.5 w-3.5" />
                       Detail Koleksi
                     </Button>
-                    {book.ebookUrl && (
+                    {book.ebookUrl && book.jenisBuku !== "Fisik" && (
                       <Button
                         type="button"
                         size="sm"
@@ -461,6 +514,46 @@ export function LibraryCatalogView({
                   </div>
                 </article>
               ))}
+              </div>
+
+              {totalCatalogPages > 1 && (
+                <div className="flex items-center justify-between pt-1 text-xs text-slate-500">
+                  <span>
+                    Menampilkan {(safeCatalogPage - 1) * CATALOG_PER_PAGE + 1} sampai{" "}
+                    {Math.min(safeCatalogPage * CATALOG_PER_PAGE, filteredBooks.length)} dari{" "}
+                    {filteredBooks.length} koleksi
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      aria-label="Halaman katalog sebelumnya"
+                      disabled={safeCatalogPage <= 1}
+                      onClick={() => setCatalogPage((p) => Math.max(1, p - 1))}
+                      className="cursor-pointer"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </Button>
+                    <span className="font-mono px-2">
+                      {safeCatalogPage} dari {totalCatalogPages}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      aria-label="Halaman katalog berikutnya"
+                      disabled={safeCatalogPage >= totalCatalogPages}
+                      onClick={() =>
+                        setCatalogPage((p) => Math.min(totalCatalogPages, p + 1))
+                      }
+                      className="cursor-pointer"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -469,119 +562,181 @@ export function LibraryCatalogView({
       {/* TAB 2: RIWAYAT PINJAMAN SAYA */}
       {activeTab === "pinjaman" && (
         <div className="space-y-4">
+          {loans.length > 0 && (
+            <div className="pb-3 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Input
+                  id="my-loan-search"
+                  aria-label="Cari riwayat pinjaman berdasarkan kode atau judul buku"
+                  value={loanSearch}
+                  onChange={(e) => setLoanSearch(e.target.value)}
+                  placeholder="Cari kode peminjaman atau judul buku..."
+                  className="pl-10 h-9 rounded-xl bg-slate-50 border-slate-200 text-xs"
+                />
+              </div>
+              <Select
+                value={loanStatusFilter}
+                onValueChange={(v) => setLoanStatusFilter(v || "all")}
+              >
+                <SelectTrigger aria-label="Filter status peminjaman pribadi" className="h-9 sm:w-44 text-xs rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Semua Status</SelectItem>
+                  {LIBRARY_LOAN_STATUSES.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
           {loans.length === 0 ? (
             <EmptyState
               icon={Calendar}
               title="Belum Ada Riwayat Peminjaman"
-              description="Anda belum memiliki transaksi peminjaman buku fisik di perpustakaan. Kunjungi ruang perpustakaan dengan membawa kartu pelajar atau identitas untuk meminjam buku."
+              description="Anda belum memiliki transaksi peminjaman buku fisik di perpustakaan. Kunjungi ruang perpustakaan dengan membawa kartu identitas atau kartu pelajar untuk meminjam buku."
+            />
+          ) : filteredLoans.length === 0 ? (
+            <EmptyState
+              icon={Calendar}
+              title="Riwayat Tidak Ditemukan"
+              description="Tidak ada catatan pinjaman pribadi yang cocok dengan filter yang dipilih."
             />
           ) : (
-            <div
-              tabIndex={0}
-              role="region"
-              aria-label="Tabel riwayat peminjaman buku pribadi"
-              className="overflow-x-auto rounded-xl border border-slate-200/80"
-            >
-              <Table>
-                <TableHeader className="bg-slate-50/60">
-                  <TableRow>
-                    <TableHead>Kode dan Judul Buku</TableHead>
-                    <TableHead>Tanggal Pinjam</TableHead>
-                    <TableHead>Jatuh Tempo</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Denda</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {loans.map((loan) => {
-                    const isActive =
-                      loan.status === "Dipinjam" || loan.status === "Terlambat";
-                    const remainingDays = diffCalendarDays(
-                      todayWib,
-                      loan.tanggalJatuhTempo
-                    );
-                    const shownFine =
-                      loan.dendaNominal > 0
-                        ? loan.dendaNominal
-                        : loan.estimasiDenda;
+            <div className="space-y-1.5">
+              <p className="text-[11px] text-slate-400 sm:hidden">
+                Geser tabel ke kanan untuk melihat status dan rincian denda →
+              </p>
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="Tabel riwayat peminjaman buku pribadi"
+                className="overflow-x-auto rounded-xl border border-slate-200/80"
+              >
+                <Table>
+                  <TableHeader className="bg-slate-50/60">
+                    <TableRow>
+                      <TableHead className="min-w-[200px]">Kode dan Judul Buku</TableHead>
+                      <TableHead className="whitespace-nowrap">Tanggal Sirkulasi</TableHead>
+                      <TableHead className="whitespace-nowrap">Jatuh Tempo</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Denda</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredLoans.map((loan) => {
+                      const isActive =
+                        loan.status === "Dipinjam" || loan.status === "Terlambat";
+                      const remainingDays = diffCalendarDays(
+                        todayWib,
+                        loan.tanggalJatuhTempo
+                      );
+                      const shownFine =
+                        loan.dendaNominal > 0
+                          ? loan.dendaNominal
+                          : loan.estimasiDenda;
 
-                    return (
-                      <TableRow key={loan.id} className="hover:bg-slate-50/90">
-                        <TableCell>
-                          <div className="space-y-0.5">
-                            <p className="font-mono text-[11px] font-semibold text-emerald-800">
-                              {loan.kodePeminjaman}
-                            </p>
-                            <p className="text-xs font-semibold text-slate-900">
-                              {loan.bookJudul}
-                            </p>
-                            <p className="font-mono text-[11px] text-slate-500">
-                              {loan.bookKode}
-                            </p>
-                          </div>
-                        </TableCell>
-                        <TableCell className="font-mono text-xs text-slate-600 tabular-nums">
-                          {loan.tanggalPinjam}
-                        </TableCell>
-                        <TableCell>
-                          <div className="space-y-0.5">
-                            <p className="font-mono text-xs text-slate-700 tabular-nums">
-                              {loan.tanggalJatuhTempo}
-                            </p>
-                            {isActive && (
+                      return (
+                        <TableRow key={loan.id} className="hover:bg-slate-50/90">
+                          <TableCell>
+                            <div className="space-y-0.5">
+                              <p className="font-mono text-[11px] font-semibold text-emerald-800">
+                                {loan.kodePeminjaman}
+                              </p>
+                              <p className="text-xs font-semibold text-slate-900">
+                                {loan.bookJudul}
+                              </p>
+                              <p className="font-mono text-[11px] text-slate-500">
+                                {loan.bookKode}
+                              </p>
+                              {loan.catatan && (
+                                <p className="text-[11px] text-slate-500 italic">
+                                  Catatan: {loan.catatan}
+                                </p>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="font-mono text-xs text-slate-600 tabular-nums whitespace-nowrap">
+                            <p>Pinjam: {loan.tanggalPinjam}</p>
+                            {loan.tanggalKembali && (
                               <p
                                 className={cn(
-                                  "text-[11px] font-medium",
-                                  remainingDays < 0
+                                  "text-[11px] mt-0.5",
+                                  loan.status === "Hilang"
                                     ? "text-rose-700"
-                                    : remainingDays <= 2
-                                      ? "text-amber-700"
-                                      : "text-emerald-700"
+                                    : "text-emerald-700"
                                 )}
                               >
-                                {remainingDays < 0
-                                  ? `Terlambat ${Math.abs(remainingDays)} hari`
-                                  : remainingDays === 0
-                                    ? "Jatuh tempo hari ini"
-                                    : `Sisa ${remainingDays} hari`}
+                                {loan.status === "Hilang"
+                                  ? `Hilang: ${loan.tanggalKembali}`
+                                  : `Kembali: ${loan.tanggalKembali}`}
                               </p>
                             )}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <span
-                            className={cn(
-                              "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border",
-                              getLoanStatusBadgeClass(loan.effectiveStatus)
-                            )}
-                          >
-                            {loan.effectiveStatus}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <div className="space-y-1">
-                            <p className="font-mono text-xs font-semibold text-slate-900 tabular-nums">
-                              {shownFine > 0 ? formatRupiah(shownFine) : "-"}
-                            </p>
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            <div className="space-y-0.5">
+                              <p className="font-mono text-xs text-slate-700 tabular-nums">
+                                {loan.tanggalJatuhTempo}
+                              </p>
+                              {isActive && (
+                                <p
+                                  className={cn(
+                                    "text-[11px] font-medium",
+                                    remainingDays < 0
+                                      ? "text-rose-700"
+                                      : remainingDays <= 2
+                                        ? "text-amber-700"
+                                        : "text-emerald-700"
+                                  )}
+                                >
+                                  {remainingDays < 0
+                                    ? `Terlambat ${Math.abs(remainingDays)} hari`
+                                    : remainingDays === 0
+                                      ? "Jatuh tempo hari ini"
+                                      : `Sisa ${remainingDays} hari`}
+                                </p>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
                             <span
                               className={cn(
-                                "inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border",
-                                loan.dendaNominal === 0 && loan.estimasiDenda > 0
-                                  ? "bg-amber-50 text-amber-800 border-amber-200"
-                                  : getFineStatusBadgeClass(loan.statusDenda)
+                                "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap",
+                                getLoanStatusBadgeClass(loan.effectiveStatus)
                               )}
                             >
-                              {loan.dendaNominal === 0 && loan.estimasiDenda > 0
-                                ? "Estimasi Berjalan"
-                                : loan.statusDenda}
+                              {loan.effectiveStatus}
                             </span>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            <div className="space-y-1">
+                              <p className="font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                                {shownFine > 0 ? formatRupiah(shownFine) : "-"}
+                              </p>
+                              <span
+                                className={cn(
+                                  "inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border",
+                                  loan.dendaNominal === 0 && loan.estimasiDenda > 0
+                                    ? "bg-amber-50 text-amber-800 border-amber-200"
+                                    : getFineStatusBadgeClass(loan.statusDenda)
+                                )}
+                              >
+                                {loan.dendaNominal === 0 && loan.estimasiDenda > 0
+                                  ? "Estimasi Berjalan"
+                                  : loan.statusDenda}
+                              </span>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
             </div>
           )}
         </div>
@@ -616,6 +771,12 @@ export function LibraryCatalogView({
                   </span>
                 </div>
                 <div>
+                  <span className="text-slate-500 block">ISBN</span>
+                  <span className="font-mono font-semibold text-slate-900">
+                    {detailBook.isbn || "-"}
+                  </span>
+                </div>
+                <div>
                   <span className="text-slate-500 block">Kategori dan Jenis</span>
                   <span className="font-semibold text-slate-900">
                     {detailBook.kategori} ({detailBook.jenisBuku})
@@ -627,7 +788,7 @@ export function LibraryCatalogView({
                     {detailBook.lokasiRak || "Rak Utama"}
                   </span>
                 </div>
-                <div>
+                <div className="col-span-2">
                   <span className="text-slate-500 block">Ketersediaan Fisik</span>
                   <span className="font-mono font-semibold text-emerald-800">
                     {detailBook.jenisBuku === "E-Book"
@@ -657,7 +818,7 @@ export function LibraryCatalogView({
             >
               Tutup
             </Button>
-            {detailBook?.ebookUrl && (
+            {detailBook?.ebookUrl && detailBook.jenisBuku !== "Fisik" && (
               <Button
                 type="button"
                 size="sm"

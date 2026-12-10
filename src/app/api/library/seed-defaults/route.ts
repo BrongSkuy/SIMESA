@@ -8,16 +8,16 @@ export async function POST() {
   if (!authCtx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (!authCtx.access.canManageLibrary) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!authCtx.access.isAdmin) {
+    return NextResponse.json(
+      { error: "Hanya Administrator atau Superadmin yang dapat memuat katalog contoh awal" },
+      { status: 403 }
+    );
   }
 
   try {
     const actorName = authCtx.session.user.name || "Staf Perpustakaan";
-    const result = await seedDefaultLibraryCatalog({
-      userId: authCtx.userId,
-      name: actorName,
-    });
+    const result = await seedDefaultLibraryCatalog();
 
     await logActivity({
       userId: authCtx.userId,

@@ -40,6 +40,13 @@ import { getRequestAuth, getRequestIp } from "@/lib/rbac-server";
 import { logActivity } from "@/lib/audit-server";
 import { ensureExtracurricularTables } from "@/lib/ekskul-db";
 import { ensureLibraryTables } from "@/lib/library-db";
+import { getLibrarySettings } from "@/lib/library-server";
+import {
+  calculateLoanFine,
+  computeEffectiveLoanStatus,
+  formatRupiah,
+  type LibraryLoanStatus,
+} from "@/lib/library";
 import {
   DEFAULT_KKM_KEY,
   PREDICATE_CONFIG_KEY,
@@ -85,6 +92,8 @@ export async function GET() {
     const allEkskulEnrollments = await db.select().from(extracurricularEnrollments);
     const allLibraryBooks = await db.select().from(libraryBooks);
     const allLibraryLoans = await db.select().from(libraryLoans);
+    const librarySettingsData = await getLibrarySettings();
+    const todayWib = getTodayWIB();
     const allAuditLogs = await db.select().from(activityLogs);
 
     const libraryBookById = new Map(allLibraryBooks.map((b) => [b.id, b]));
@@ -783,6 +792,27 @@ export async function GET() {
       ],
       allLibraryLoans.map((loan) => {
         const book = libraryBookById.get(loan.bookId);
+        const baseStatus = loan.status as LibraryLoanStatus;
+        const effectiveStatus = computeEffectiveLoanStatus(
+          baseStatus,
+          loan.tanggalJatuhTempo,
+          todayWib
+        );
+        const isActive = baseStatus === "Dipinjam" || baseStatus === "Terlambat";
+        const liveFine = isActive
+          ? calculateLoanFine(
+              loan.tanggalJatuhTempo,
+              todayWib,
+              librarySettingsData.dendaPerHari
+            )
+          : { dendaNominal: loan.dendaNominal };
+        const shownFine =
+          loan.dendaNominal > 0 ? loan.dendaNominal : liveFine.dendaNominal;
+        const shownFineStatus =
+          loan.dendaNominal === 0 && liveFine.dendaNominal > 0
+            ? "Estimasi Berjalan"
+            : loan.statusDenda;
+
         return {
           KodePinjam: loan.kodePeminjaman,
           KodeBuku: book?.kodeBuku || "-",
@@ -793,11 +823,43 @@ export async function GET() {
           TanggalPinjam: loan.tanggalPinjam,
           JatuhTempo: loan.tanggalJatuhTempo,
           TanggalKembali: loan.tanggalKembali || "-",
-          Status: loan.status,
-          Denda: loan.dendaNominal,
-          StatusDenda: loan.statusDenda,
+          Status: effectiveStatus,
+          Denda: shownFine,
+          StatusDenda: shownFineStatus,
         };
       }),
+      { theme: "emerald", landscape: true }
+    );
+
+    pushTableSheet(
+      "Aturan Perpustakaan",
+      "Konfigurasi Aturan Peminjaman dan Denda Perpustakaan",
+      [
+        { key: "Parameter", header: "Parameter", minWidth: 32 },
+        { key: "Nilai", header: "Nilai Berlaku", width: 22, align: "center" },
+      ],
+      [
+        {
+          Parameter: "Denda Keterlambatan per Hari",
+          Nilai: formatRupiah(librarySettingsData.dendaPerHari),
+        },
+        {
+          Parameter: "Durasi Pinjam Baku (Hari)",
+          Nilai: `${librarySettingsData.lamaPinjamMaksHari} hari`,
+        },
+        {
+          Parameter: "Maksimal Buku Aktif per Peminjam",
+          Nilai: `${librarySettingsData.maksBukuPerPeminjam} buku`,
+        },
+        {
+          Parameter: "Denda Penggantian Buku Hilang",
+          Nilai: formatRupiah(librarySettingsData.dendaBukuHilang),
+        },
+        {
+          Parameter: "Terakhir Diperbarui Oleh",
+          Nilai: librarySettingsData.updatedBy || "Pengaturan Baku Sekolah",
+        },
+      ],
       { theme: "emerald" }
     );
 

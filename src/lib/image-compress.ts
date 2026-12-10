@@ -1,3 +1,11 @@
+const ALLOWED_IMAGE_TYPES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+]);
+const MAX_INPUT_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
+
 /**
  * Compresses an image file in the browser using HTML Canvas.
  * Returns a lightweight data URL (JPEG ~25-45KB).
@@ -8,8 +16,12 @@ export function compressImage(
   quality = 0.85
 ): Promise<string> {
   return new Promise((resolve, reject) => {
-    if (!file.type.startsWith("image/")) {
-      reject(new Error("File yang dipilih bukan gambar"));
+    if (!ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase())) {
+      reject(new Error("Hanya gambar berformat JPG, PNG, atau WebP yang diperbolehkan"));
+      return;
+    }
+    if (file.size > MAX_INPUT_IMAGE_BYTES) {
+      reject(new Error("Ukuran file gambar maksimal 10 MB"));
       return;
     }
     const reader = new FileReader();
@@ -34,7 +46,7 @@ export function compressImage(
         canvas.height = height;
         const ctx = canvas.getContext("2d");
         if (!ctx) {
-          resolve(e.target?.result as string);
+          reject(new Error("Peramban tidak mendukung pemrosesan gambar"));
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);

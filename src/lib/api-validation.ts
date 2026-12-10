@@ -875,7 +875,7 @@ export const libraryLoanCreateSchema = z.object({
         .number()
         .int("Lama peminjaman harus bilangan bulat")
         .min(1, "Lama peminjaman minimal 1 hari")
-        .max(30, "Lama peminjaman maksimal 30 hari")
+        .max(60, "Lama peminjaman maksimal 60 hari")
         .optional()
     ),
   catatan: optionalTrimmed(500),
@@ -894,7 +894,7 @@ export const libraryLoanActionSchema = z.object({
         .number()
         .int("Tambahan hari perpanjangan harus bilangan bulat")
         .min(1, "Perpanjangan minimal 1 hari")
-        .max(30, "Perpanjangan maksimal 30 hari")
+        .max(60, "Perpanjangan maksimal 60 hari")
         .optional()
     ),
   catatan: optionalTrimmed(500),

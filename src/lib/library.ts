@@ -41,6 +41,8 @@ export type LibraryFineStatus = (typeof LIBRARY_FINE_STATUSES)[number];
 export const LIBRARY_BORROWER_TYPES = ["SISWA", "GURU", "STAF"] as const;
 export type LibraryBorrowerType = (typeof LIBRARY_BORROWER_TYPES)[number];
 
+export const MAX_LOAN_EXTENSIONS = 2;
+
 export const DEFAULT_LIBRARY_SETTINGS = {
   id: "default",
   dendaPerHari: 1000,
@@ -235,6 +237,7 @@ export interface LibraryLoanDTO {
   estimasiHariTerlambat: number;
   estimasiDenda: number;
   statusDenda: LibraryFineStatus;
+  extendCount: number;
   catatan: string | null;
   processedBy: string;
   processedByUserId: string;
@@ -259,6 +262,8 @@ export interface LibraryBorrowerDTO {
   identitas: string;
   kelas: string | null;
   activeLoanCount: number;
+  overdueLoanCount: number;
+  unpaidFineTotal: number;
 }
 
 export interface LibraryStatsDTO {
@@ -270,6 +275,8 @@ export interface LibraryStatsDTO {
   sedangDipinjam: number;
   terlambatAktif: number;
   totalDendaBelumLunas: number;
+  totalDendaFinalBelumLunas: number;
+  totalEstimasiDendaAktif: number;
   jumlahDendaBelumLunas: number;
   myActiveLoans: number;
   myOverdueLoans: number;
@@ -360,7 +367,7 @@ export function formatRupiah(nominal: number): string {
 }
 
 /**
- * Memvalidasi URL E-Book agar hanya menerima HTTPS, HTTP, atau rute API berkas privat internal.
+ * Memvalidasi URL E-Book agar hanya menerima HTTPS atau rute API berkas privat internal.
  */
 export function validateEbookUrl(rawUrl?: string | null): {
   valid: boolean;
@@ -390,11 +397,11 @@ export function validateEbookUrl(rawUrl?: string | null): {
   }
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    if (parsed.protocol !== "https:") {
       return {
         valid: false,
         normalized: null,
-        error: "Tautan E-Book harus menggunakan protokol HTTP atau HTTPS",
+        error: "Tautan E-Book eksternal wajib menggunakan protokol HTTPS",
       };
     }
     return { valid: true, normalized: parsed.toString() };
@@ -626,7 +633,12 @@ export function buildBarcodeLabelsPrintHtml(
  */
 export function buildLibraryLoansReportHtml(
   loans: LibraryLoanDTO[],
-  meta: { filterSummary: string; printedAtWib: string; printedBy: string }
+  meta: {
+    filterSummary: string;
+    printedAtWib: string;
+    printedBy: string;
+    signerRoleLabel?: string;
+  }
 ): string {
   const totalDendaDanEstimasiAktif = loans.reduce((acc, l) => {
     if (l.statusDenda === "Belum Lunas") return acc + l.dendaNominal;
@@ -770,7 +782,7 @@ export function buildLibraryLoansReportHtml(
   <div class="sign-row">
     <div class="sign-box">
       <div>${escapeLetterHtml(SCHOOL_IDENTITY.kota)}, ${escapeLetterHtml(formatLetterDateIndonesia(meta.printedAtWib))}</div>
-      <div style="margin-top:2px;">Petugas Perpustakaan</div>
+      <div style="margin-top:2px;">${escapeLetterHtml(meta.signerRoleLabel || "Petugas Perpustakaan")}</div>
       <div style="height:56px;"></div>
       <div style="font-weight:700;text-decoration:underline;">${escapeLetterHtml(meta.printedBy)}</div>
     </div>

@@ -54,5 +54,6 @@ template surat/
 scratch/
 next-env.d.ts
 
-# local uploads fallback
+# local uploads fallback (privat & legacy)
+/.data/
 /public/uploads/

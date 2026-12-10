@@ -120,6 +120,9 @@ describe("Aturan Bisnis Peminjaman, Denda & Keamanan Tautan Perpustakaan", () =>
     expect(
       validateEbookUrl("/api/library/files/library/123-modul.pdf").valid
     ).toBe(true);
+    expect(validateEbookUrl("http://insecure.example.com/book.pdf").valid).toBe(
+      false
+    );
     expect(validateEbookUrl("javascript:alert(1)").valid).toBe(false);
     expect(validateEbookUrl("data:text/html,<script>alert(1)</script>").valid).toBe(
       false
@@ -173,6 +176,7 @@ describe("Aturan Bisnis Peminjaman, Denda & Keamanan Tautan Perpustakaan", () =>
         estimasiHariTerlambat: 3,
         estimasiDenda: 3000,
         statusDenda: "Tidak Ada",
+        extendCount: 0,
         catatan: null,
         processedBy: "Staf Perpustakaan",
         processedByUserId: "perpus-1",
@@ -183,9 +187,11 @@ describe("Aturan Bisnis Peminjaman, Denda & Keamanan Tautan Perpustakaan", () =>
     const html = buildLibraryLoansReportHtml(sampleLoans, {
       filterSummary: "Semua Status",
       printedAtWib: "2026-12-08",
-      printedBy: "Administrator",
+      printedBy: "Drs. H. Mulyadi, M.M.",
+      signerRoleLabel: "Kepala Sekolah",
     });
     expect(html).toContain("Estimasi Berjalan");
+    expect(html).toContain("Kepala Sekolah");
     expect(html).toMatch(/Rp 3[.,]000/);
   });
 });

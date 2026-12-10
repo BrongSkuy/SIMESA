@@ -1,4 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { and, eq, ne } from "drizzle-orm";
+import { db } from "@/db";
+import { libraryBooks } from "@/db/schema";
+import { ensureLibraryTables } from "@/lib/library-db";
 import { getRequestAuth } from "@/lib/rbac-server";
 import { readPrivateFile } from "@/lib/file-storage";
 
@@ -21,6 +25,32 @@ export async function GET(
       { error: "Berkas tidak ditemukan" },
       { status: 404 }
     );
+  }
+
+  const canSeeAllStatuses =
+    authCtx.access.canManageLibrary || authCtx.access.isExecutiveReadOnly;
+
+  if (!canSeeAllStatuses) {
+    await ensureLibraryTables();
+    const expectedUrl = `/api/library/files/${joined}`;
+    const [activeBook] = await db
+      .select({ id: libraryBooks.id })
+      .from(libraryBooks)
+      .where(
+        and(
+          eq(libraryBooks.ebookUrl, expectedUrl),
+          eq(libraryBooks.status, "Tersedia"),
+          ne(libraryBooks.jenisBuku, "Fisik")
+        )
+      )
+      .limit(1);
+
+    if (!activeBook) {
+      return NextResponse.json(
+        { error: "Berkas E-Book tidak tersedia atau tidak aktif" },
+        { status: 404 }
+      );
+    }
   }
 
   try {

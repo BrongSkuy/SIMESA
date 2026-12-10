@@ -104,7 +104,7 @@ export function LibraryBookDialog({
       setJudul("");
       setPenulis("");
       setPenerbit("");
-      setTahunTerbit("2025");
+      setTahunTerbit(String(new Date().getFullYear()));
       setKategori(defaultCategory);
       setJenisBuku("Fisik");
       setLokasiRak("Rak A-01");
@@ -205,7 +205,7 @@ export function LibraryBookDialog({
 
     setSaving(true);
     try {
-      const trimmedEbook = ebookUrl.trim();
+      const trimmedEbook = jenisBuku === "Fisik" ? "" : ebookUrl.trim();
       const payload = {
         kodeBuku: kodeBuku.trim().toUpperCase(),
         isbn: isbn.trim() || null,
@@ -298,6 +298,7 @@ export function LibraryBookDialog({
                       setCodeManuallyEdited(false);
                     }}
                     title="Buat kode otomatis"
+                    aria-label="Buat kode buku otomatis"
                     className="h-10 px-2.5 rounded-xl cursor-pointer shrink-0"
                   >
                     <Sparkles className="h-3.5 w-3.5 text-emerald-700" />
@@ -378,14 +379,14 @@ export function LibraryBookDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-slate-700">Kategori</Label>
+              <Label htmlFor="book-kategori" className="text-xs font-semibold text-slate-700">Kategori</Label>
               <Select
                 value={kategori}
                 onValueChange={(v) =>
                   handleCategoryChange((v || "Umum") as LibraryCategory)
                 }
               >
-                <SelectTrigger className="h-10 text-xs rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
+                <SelectTrigger id="book-kategori" className="h-10 text-xs rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -399,12 +400,20 @@ export function LibraryBookDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-slate-700">Jenis Koleksi</Label>
+              <Label htmlFor="book-jenis" className="text-xs font-semibold text-slate-700">Jenis Koleksi</Label>
               <Select
                 value={jenisBuku}
-                onValueChange={(v) => setJenisBuku((v || "Fisik") as LibraryBookType)}
+                onValueChange={(v) => {
+                  const nextType = (v || "Fisik") as LibraryBookType;
+                  setJenisBuku(nextType);
+                  if (nextType === "Fisik") {
+                    setEbookUrl("");
+                    setEbookStorageProvider(null);
+                    setEbookFileName(null);
+                  }
+                }}
               >
-                <SelectTrigger className="h-10 text-xs rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
+                <SelectTrigger id="book-jenis" className="h-10 text-xs rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -447,14 +456,14 @@ export function LibraryBookDialog({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-slate-700">Status</Label>
+                <Label htmlFor="book-status" className="text-xs font-semibold text-slate-700">Status</Label>
                 <Select
                   value={status}
                   onValueChange={(v) =>
                     setStatus((v || "Tersedia") as LibraryBookStatus)
                   }
                 >
-                  <SelectTrigger className="h-10 text-xs rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
+                  <SelectTrigger id="book-status" className="h-10 text-xs rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -514,6 +523,8 @@ export function LibraryBookDialog({
               </div>
               <div className="flex items-center gap-2">
                 <Input
+                  id="book-ebook-url"
+                  aria-label="Tautan atau berkas PDF E-Book"
                   value={ebookUrl}
                   onChange={(e) => {
                     setEbookUrl(e.target.value);
@@ -536,6 +547,7 @@ export function LibraryBookDialog({
                       setEbookStorageProvider(null);
                     }}
                     title="Hapus tautan E-Book"
+                    aria-label="Hapus tautan E-Book"
                     className="text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0"
                   >
                     <Trash2 className="h-4 w-4" />

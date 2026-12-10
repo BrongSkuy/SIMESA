@@ -486,6 +486,7 @@ export function Topbar({
   const pathname = usePathname();
   const router = useRouter();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [dismissedNavGroup, setDismissedNavGroup] = useState<string | null>(null);
   const [academicYearDisplay, setAcademicYearDisplay] = useState("T.A. 2025/2026 - Genap");
   const [hiddenAtPath, setHiddenAtPath] = useState<string | null>(null);
   const isNavbarHidden = hiddenAtPath === pathname;
@@ -685,10 +686,19 @@ export function Topbar({
     );
     const GroupIcon = group.icon;
 
+    const isDismissed = dismissedNavGroup === group.label;
+
     return (
-      <div key={group.label} className="relative group">
+      <div
+        key={group.label}
+        className="relative group"
+        onMouseLeave={() => {
+          if (dismissedNavGroup === group.label) setDismissedNavGroup(null);
+        }}
+      >
         <button
           type="button"
+          onClick={() => setDismissedNavGroup(null)}
           className={cn(
             "inline-flex items-center gap-1.5 px-2.5 py-1.5 xl:px-3 xl:py-1.5 text-xs xl:text-[13px] font-medium rounded-lg transition-colors focus:outline-none cursor-pointer whitespace-nowrap",
             groupActive
@@ -698,11 +708,17 @@ export function Topbar({
         >
           <GroupIcon className={cn("w-3.5 h-3.5 xl:w-4 xl:h-4", groupActive ? "text-amber-300" : "text-slate-400")} />
           {group.label}
-          <ChevronDown className={cn("w-3 h-3 xl:w-3.5 xl:h-3.5 transition-transform duration-200 group-hover:rotate-180", groupActive ? "text-slate-200" : "text-slate-400 group-hover:text-white")} />
+          <ChevronDown className={cn("w-3 h-3 xl:w-3.5 xl:h-3.5 transition-transform duration-200", !isDismissed && "group-hover:rotate-180", groupActive ? "text-slate-200" : "text-slate-400 group-hover:text-white")} />
         </button>
 
         {/* Dropdown Container dengan Invisible Bridge */}
-        <div className="absolute left-0 top-full pt-2 w-72 invisible opacity-0 translate-y-1 group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:visible group-focus-within:opacity-100 group-focus-within:translate-y-0 transition-all duration-150 z-50">
+        <div
+          className={cn(
+            "absolute left-0 top-full pt-2 w-72 invisible opacity-0 translate-y-1 transition-all duration-150 z-50",
+            !isDismissed &&
+              "group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:visible group-focus-within:opacity-100 group-focus-within:translate-y-0"
+          )}
+        >
           <div className="rounded-xl bg-white p-1.5 shadow-lg border border-slate-200 text-slate-800">
             <div className="px-3 py-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-100 mb-1">
               {group.sectionTitle}
@@ -714,6 +730,10 @@ export function Topbar({
                 <Link
                   key={item.href}
                   href={item.href}
+                  onClick={(e) => {
+                    setDismissedNavGroup(group.label);
+                    e.currentTarget.blur();
+                  }}
                   className={cn(
                     "flex items-start gap-2.5 p-2 rounded-lg transition-colors",
                     item.dividerBefore &&

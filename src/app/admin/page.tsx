@@ -409,7 +409,16 @@ export default function AdminDashboard() {
     (stats.kehadiranHariIni - (stats.avgAttendance || stats.kehadiranHariIni)).toFixed(1)
   );
 
-  if (!accessLoading && !access.canViewDashboardStats) {
+  if (accessLoading) {
+    return (
+      <div className="py-24 flex flex-col items-center justify-center gap-3 text-slate-500">
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-[#1e3a8a]" />
+        <p className="text-xs font-medium">Menyiapkan beranda sesuai peran Anda...</p>
+      </div>
+    );
+  }
+
+  if (!access.canViewDashboardStats) {
     const roleCfg = ROLE_CONFIGS[primaryRole];
     return (
       <div className="space-y-6 pb-8">

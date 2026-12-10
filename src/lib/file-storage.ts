@@ -1,6 +1,6 @@
 import path from "path";
 import { mkdir, readFile, writeFile, unlink } from "fs/promises";
-import { put, get } from "@vercel/blob";
+import { put, get, del } from "@vercel/blob";
 
 export const MAX_PRIVATE_UPLOAD_BYTES = Math.floor(4.5 * 1024 * 1024); // 4,5 MB
 
@@ -14,7 +14,8 @@ export interface StoredFileResult {
   size: number;
 }
 
-const LOCAL_UPLOAD_ROOT = path.resolve(process.cwd(), "public", "uploads");
+const LOCAL_UPLOAD_ROOT = path.resolve(process.cwd(), ".data", "private-uploads");
+const LEGACY_PUBLIC_UPLOAD_ROOT = path.resolve(process.cwd(), "public", "uploads");
 
 /**
  * Membersihkan nama berkas agar aman dari karakter ilegal dan path traversal.
@@ -94,7 +95,7 @@ function hasVercelBlobToken(): boolean {
 
 /**
  * Menyimpan berkas privat ke Vercel Blob Private Store jika token tersedia,
- * atau otomatis fallback ke folder lokal `public/uploads/` saat offline.
+ * atau otomatis fallback ke folder privat lokal `.data/private-uploads/` di luar `public/` saat offline.
  */
 export async function storePrivateFile(params: {
   module: StorageModuleName;
@@ -168,21 +169,24 @@ export async function readPrivateFile(rawPathname: string): Promise<{
     }
   }
 
-  const targetPath = path.resolve(LOCAL_UPLOAD_ROOT, safePathname);
-  if (!targetPath.startsWith(LOCAL_UPLOAD_ROOT + path.sep)) {
-    throw new Error("Jalur berkas lokal tidak diizinkan");
+  const candidateRoots = [LOCAL_UPLOAD_ROOT, LEGACY_PUBLIC_UPLOAD_ROOT];
+  for (const root of candidateRoots) {
+    const targetPath = path.resolve(root, safePathname);
+    if (!targetPath.startsWith(root + path.sep)) {
+      throw new Error("Jalur berkas lokal tidak diizinkan");
+    }
+    try {
+      const buffer = await readFile(targetPath);
+      return {
+        stream: new Uint8Array(buffer),
+        contentType: "application/pdf",
+        fileName,
+      };
+    } catch {
+      // Coba direktori berikutnya
+    }
   }
-
-  try {
-    const buffer = await readFile(targetPath);
-    return {
-      stream: new Uint8Array(buffer),
-      contentType: "application/pdf",
-      fileName,
-    };
-  } catch {
-    return null;
-  }
+  return null;
 }
 
 export async function removeLocalPrivateFileIfExists(
@@ -194,11 +198,40 @@ export async function removeLocalPrivateFileIfExists(
     .trim();
   try {
     const safePathname = assertSafeRelativePathname(cleaned);
-    const targetPath = path.resolve(LOCAL_UPLOAD_ROOT, safePathname);
-    if (targetPath.startsWith(LOCAL_UPLOAD_ROOT + path.sep)) {
-      await unlink(targetPath).catch(() => {});
+    for (const root of [LOCAL_UPLOAD_ROOT, LEGACY_PUBLIC_UPLOAD_ROOT]) {
+      const targetPath = path.resolve(root, safePathname);
+      if (targetPath.startsWith(root + path.sep)) {
+        await unlink(targetPath).catch(() => {});
+      }
     }
   } catch {
     // Abaikan jika bukan berkas lokal
   }
+}
+
+/**
+ * Menghapus berkas privat dari Vercel Blob Private Store maupun direktori lokal.
+ */
+export async function removePrivateFileIfExists(
+  rawUrlOrPathname?: string | null,
+  storageProvider?: "EXTERNAL" | "BLOB_PRIVATE" | "LOCAL" | null
+): Promise<void> {
+  if (!rawUrlOrPathname || storageProvider === "EXTERNAL") return;
+  const cleaned = rawUrlOrPathname
+    .replace(/^\/api\/(library|lms|mading)\/files\//, "")
+    .trim();
+  let safePathname: string;
+  try {
+    safePathname = assertSafeRelativePathname(cleaned);
+  } catch {
+    return;
+  }
+
+  if (
+    hasVercelBlobToken() &&
+    (storageProvider === "BLOB_PRIVATE" || !storageProvider)
+  ) {
+    await del(safePathname).catch(() => {});
+  }
+  await removeLocalPrivateFileIfExists(safePathname);
 }

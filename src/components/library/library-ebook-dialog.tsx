@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, FileText } from "lucide-react";
+import { ExternalLink, FileText, ShieldCheck } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -23,16 +23,30 @@ export function LibraryEbookDialog({
 }: LibraryEbookDialogProps) {
   const checked = validateEbookUrl(book?.ebookUrl);
   const safeUrl = checked.valid ? checked.normalized : null;
-  const isInternalPdf = Boolean(safeUrl && safeUrl.startsWith("/api/library/files/"));
-  const isDirectPdf = Boolean(
-    isInternalPdf || (safeUrl && /\.pdf(\?|#|$)/i.test(safeUrl))
+  const isInternalPdf = Boolean(
+    safeUrl && safeUrl.startsWith("/api/library/files/")
   );
+
+  let externalHostname: string | null = null;
+  if (safeUrl && !isInternalPdf) {
+    try {
+      externalHostname = new URL(safeUrl).hostname;
+    } catch {
+      externalHostname = null;
+    }
+  }
 
   return (
     <Dialog open={Boolean(book)} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-2xl sm:max-w-4xl">
-        <DialogHeader>
-          <DialogTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
+      <DialogContent
+        className={
+          isInternalPdf
+            ? "rounded-2xl sm:max-w-4xl"
+            : "rounded-2xl sm:max-w-xl"
+        }
+      >
+        <DialogHeader className="min-w-0 pr-6">
+          <DialogTitle className="text-base font-bold text-slate-900 flex items-center gap-2 min-w-0">
             <FileText className="h-4 w-4 text-emerald-700 shrink-0" />
             <span className="truncate">{book?.judul || "Baca E-Book"}</span>
           </DialogTitle>
@@ -43,12 +57,13 @@ export function LibraryEbookDialog({
         </DialogHeader>
 
         {safeUrl ? (
-          isDirectPdf ? (
+          isInternalPdf ? (
             <div className="space-y-2">
               <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100 h-[65vh]">
                 <iframe
                   src={safeUrl}
                   title={`Pratinjau E-Book ${book?.judul || ""}`}
+                  referrerPolicy="no-referrer"
                   className="h-full w-full border-0"
                 />
               </div>
@@ -58,8 +73,12 @@ export function LibraryEbookDialog({
             </div>
           ) : (
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-6 text-center space-y-3">
+              <div className="mx-auto inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-white px-3 py-1 text-[11px] font-semibold text-emerald-800">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>Tautan Referensi Eksternal HTTPS{externalHostname ? ` · ${externalHostname}` : ""}</span>
+              </div>
               <p className="text-xs sm:text-sm font-medium text-slate-700">
-                E-Book ini tersimpan pada tautan referensi eksternal resmi sekolah.
+                E-Book ini tersimpan pada sumber referensi eksternal resmi dan dibuka di tab baru demi keamanan peramban.
               </p>
               <p className="text-xs font-mono text-slate-500 break-all">{safeUrl}</p>
               <a
@@ -75,12 +94,12 @@ export function LibraryEbookDialog({
           )
         ) : (
           <div className="rounded-xl border border-rose-200 bg-rose-50 p-5 text-center text-xs text-rose-700">
-            Tautan E-Book tidak tersedia atau tidak memenuhi standar keamanan.
+            Tautan E-Book tidak tersedia atau tidak memenuhi standar keamanan (wajib HTTPS atau berkas internal sekolah).
           </div>
         )}
 
         <DialogFooter>
-          {safeUrl && (
+          {safeUrl && isInternalPdf && (
             <a
               href={safeUrl}
               target="_blank"
