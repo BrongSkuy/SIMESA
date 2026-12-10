@@ -495,77 +495,92 @@ export function LibraryBookDialog({
             </div>
           </div>
 
-          {/* Berkas E-Book PDF Internal Sekolah */}
-          {jenisBuku !== "Fisik" && (
-            <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3.5 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
+          {/* Berkas E-Book PDF Internal Sekolah (selalu tampil agar langsung terlihat saat tambah buku) */}
+          <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <p className="text-xs font-semibold text-emerald-950">
                     Berkas E-Book PDF Internal Sekolah
                   </p>
-                  <p className="text-[11px] text-emerald-800/80">
-                    Unggah file PDF (maksimal 4,5 MB). Siswa &amp; Guru hanya dapat membaca di aplikasi dengan watermark dan tidak dapat mengunduh file.
-                  </p>
-                </div>
-                <label className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-emerald-300 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 cursor-pointer transition-colors shrink-0">
-                  {uploadingPdf ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Upload className="h-3.5 w-3.5" />
-                  )}
-                  <span>
-                    {uploadingPdf
-                      ? "Mengunggah..."
-                      : ebookUrl
-                        ? "Ganti PDF"
-                        : "Unggah PDF"}
-                  </span>
-                  <input
-                    type="file"
-                    accept=".pdf,application/pdf"
-                    onChange={handlePdfUpload}
-                    disabled={uploadingPdf}
-                    className="sr-only"
-                  />
-                </label>
-              </div>
-
-              {ebookUrl && ebookUrl.startsWith("/api/library/files/library/") ? (
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-white px-3 py-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <FileText className="h-4 w-4 text-emerald-700 shrink-0" />
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-slate-800 truncate">
-                        {ebookFileName || "Dokumen-Ebook-Internal.pdf"}
-                      </p>
-                      <p className="text-[10px] text-emerald-700 font-medium">
-                        Tersimpan di penyimpanan privat sekolah (Terproteksi)
-                      </p>
-                    </div>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => {
-                      setEbookUrl("");
-                      setEbookFileName(null);
-                      setEbookStorageProvider(null);
-                    }}
-                    title="Hapus berkas PDF E-Book"
-                    aria-label="Hapus berkas PDF E-Book"
-                    className="text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0"
+                  <span
+                    className={
+                      jenisBuku === "E-Book"
+                        ? "rounded-full bg-rose-100 text-rose-700 border border-rose-200 px-2 py-0.5 text-[10px] font-semibold"
+                        : "rounded-full bg-white text-emerald-800 border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold"
+                    }
                   >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                    {jenisBuku === "E-Book"
+                      ? "Wajib Diunggah"
+                      : jenisBuku === "Keduanya"
+                        ? "Fisik + Digital"
+                        : "Opsional (Otomatis jadi Keduanya)"}
+                  </span>
                 </div>
-              ) : (
-                <div className="rounded-xl border border-dashed border-emerald-300/80 bg-white/70 px-3 py-2.5 text-[11px] text-slate-600">
-                  Belum ada berkas PDF yang diunggah. Klik <strong>Unggah PDF</strong> untuk melampirkan buku digital internal sekolah.
-                </div>
-              )}
+                <p className="text-[11px] text-emerald-800/80">
+                  Unggah file PDF (maksimal 4,5 MB). Siswa &amp; Guru hanya dapat membaca di aplikasi dengan watermark dan tidak dapat mengunduh file.
+                </p>
+              </div>
+              <label className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-emerald-300 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 cursor-pointer transition-colors shrink-0">
+                {uploadingPdf ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Upload className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {uploadingPdf
+                    ? "Mengunggah..."
+                    : ebookUrl
+                      ? "Ganti PDF"
+                      : "Unggah PDF"}
+                </span>
+                <input
+                  type="file"
+                  accept=".pdf,application/pdf"
+                  onChange={handlePdfUpload}
+                  disabled={uploadingPdf}
+                  className="sr-only"
+                />
+              </label>
             </div>
-          )}
+
+            {ebookUrl && ebookUrl.startsWith("/api/library/files/library/") ? (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-white px-3 py-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <FileText className="h-4 w-4 text-emerald-700 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-slate-800 truncate">
+                      {ebookFileName || "Dokumen-Ebook-Internal.pdf"}
+                    </p>
+                    <p className="text-[10px] text-emerald-700 font-medium">
+                      Tersimpan di penyimpanan privat sekolah (Terproteksi)
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => {
+                    setEbookUrl("");
+                    setEbookFileName(null);
+                    setEbookStorageProvider(null);
+                  }}
+                  title="Hapus berkas PDF E-Book"
+                  aria-label="Hapus berkas PDF E-Book"
+                  className="text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-dashed border-emerald-300/80 bg-white/70 px-3 py-2.5 text-[11px] text-slate-600">
+                {jenisBuku === "Fisik"
+                  ? "Koleksi saat ini bertipe Fisik. Klik Unggah PDF di atas bila ingin sekaligus menyediakan versi E-Book digital (jenis otomatis berubah ke Keduanya)."
+                  : "Belum ada berkas PDF yang diunggah. Klik Unggah PDF untuk melampirkan buku digital internal sekolah."}
+              </div>
+            )}
+          </div>
 
           {/* Sampul Buku & Ringkasan */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
