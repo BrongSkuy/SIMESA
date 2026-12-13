@@ -18,6 +18,7 @@ import {
   parentAcknowledgements,
   extracurricularEnrollments,
   libraryLoans,
+  lmsSubmissions,
 } from "@/db/schema";
 import { and, eq, inArray, or } from "drizzle-orm";
 import { getRequestAuth } from "@/lib/rbac-server";
@@ -27,6 +28,9 @@ import { normalizeIndonesiaPhone } from "@/lib/whatsapp";
 import { ensureParentAcknowledgementsTable } from "@/lib/parent-monitoring-db";
 import { ensureExtracurricularTables } from "@/lib/ekskul-db";
 import { ensureLibraryTables } from "@/lib/library-db";
+import { ensureLmsTables } from "@/lib/lms-db";
+import { cleanupLmsFileIfUnreferenced } from "@/lib/lms-server";
+import type { LmsStorageProvider } from "@/lib/lms";
 
 // PUT /api/students/[id] — update student
 export async function PUT(
@@ -203,7 +207,17 @@ export async function DELETE(
       ensureParentAcknowledgementsTable(),
       ensureExtracurricularTables(),
       ensureLibraryTables(),
+      ensureLmsTables(),
     ]);
+    const studentLmsFiles = await db
+      .select({
+        fileUrl: lmsSubmissions.fileUrl,
+        storageProvider: lmsSubmissions.storageProvider,
+      })
+      .from(lmsSubmissions)
+      .where(eq(lmsSubmissions.studentId, id))
+      .all();
+
     const result = await db.transaction(async (tx) => {
       // Find the student first
       const studentList = await tx.select().from(students).where(eq(students.id, id));
@@ -271,6 +285,9 @@ export async function DELETE(
       await tx
         .delete(extracurricularEnrollments)
         .where(eq(extracurricularEnrollments.studentId, id));
+      await tx
+        .delete(lmsSubmissions)
+        .where(eq(lmsSubmissions.studentId, id));
 
       // Delete auth user if it exists (riwayat pinjaman yang sudah selesai tetap dibersihkan tanpa mengubah stok buku)
       if (student.userId) {
@@ -298,6 +315,17 @@ export async function DELETE(
 
       return deleted;
     });
+
+    await Promise.all(
+      studentLmsFiles
+        .filter((f) => Boolean(f.fileUrl))
+        .map((f) =>
+          cleanupLmsFileIfUnreferenced(
+            f.fileUrl,
+            f.storageProvider as LmsStorageProvider | null
+          )
+        )
+    );
 
     await syncPublishedSpkSnapshotIfActive().catch(() => {});
 

@@ -33,6 +33,7 @@ import {
   MessageSquare,
   UserCheck,
   Library,
+  BookOpenCheck,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -191,6 +192,12 @@ export const ADMIN_DROPDOWN_GROUPS: NavDropdownGroup[] = [
         href: "/admin/perpustakaan",
         icon: Library,
       },
+      {
+        label: "LMS dan Tugas",
+        description: "Supervisi materi belajar, penugasan, dan rekap nilai daring",
+        href: "/admin/lms",
+        icon: BookOpenCheck,
+      },
     ],
   },
   {
@@ -262,6 +269,12 @@ export const GURU_DROPDOWN_GROUPS: NavDropdownGroup[] = [
         href: "/guru/mapel",
         icon: BookOpen,
       },
+      {
+        label: "LMS dan Tugas",
+        description: "Unggah materi ajar, buat tugas, dan nilai pengumpulan siswa",
+        href: "/guru/lms",
+        icon: BookOpenCheck,
+      },
     ],
   },
   {
@@ -311,6 +324,7 @@ export const GURU_NAV_ITEMS = [
   { label: "E-Rapor Siswa", href: "/guru/erapor", icon: BookMarked },
   { label: "Rekap Kelas", href: "/guru/rekap", icon: BarChart3 },
   { label: "Mata Pelajaran", href: "/guru/mapel", icon: BookOpen },
+  { label: "LMS dan Tugas", href: "/guru/lms", icon: BookOpenCheck },
   { label: "Buku Poin", href: "/guru/pelanggaran", icon: ShieldAlert },
   { label: "Konseling BK", href: "/guru/konseling", icon: HeartHandshake },
   { label: "Ekstrakurikuler", href: "/guru/ekskul", icon: Award },
@@ -386,6 +400,12 @@ export const SISWA_DROPDOWN_GROUPS: NavDropdownGroup[] = [
         href: "/siswa/perpustakaan",
         icon: Library,
       },
+      {
+        label: "LMS dan Tugas",
+        description: "Akses materi pelajaran, kumpulkan tugas, dan pantau nilai",
+        href: "/siswa/lms",
+        icon: BookOpenCheck,
+      },
     ],
   },
 ];
@@ -399,6 +419,7 @@ export const SISWA_NAV_ITEMS = [
   { label: "Ekstrakurikuler", href: "/siswa/ekskul", icon: Award },
   { label: "Pantauan Orang Tua", href: "/siswa/monitoring-ortu", icon: UserCheck },
   { label: "Perpustakaan Digital", href: "/siswa/perpustakaan", icon: Library },
+  { label: "LMS dan Tugas", href: "/siswa/lms", icon: BookOpenCheck },
   { label: "Leaderboard", href: "/siswa/leaderboard", icon: Trophy },
 ];
 

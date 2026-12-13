@@ -6,6 +6,37 @@ import { Readable } from "stream";
 import { put, get, del } from "@vercel/blob";
 
 export const MAX_PRIVATE_UPLOAD_BYTES = Math.floor(4.5 * 1024 * 1024); // 4,5 MB
+export const MAX_LMS_UPLOAD_BYTES = 4 * 1024 * 1024; // 4 MB (aman di bawah batas 4,5 MB HTTP body Vercel Serverless)
+
+export const LMS_ALLOWED_MIME_BY_EXT: Record<string, string> = {
+  ".pdf": "application/pdf",
+  ".doc": "application/msword",
+  ".docx":
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".ppt": "application/vnd.ms-powerpoint",
+  ".pptx":
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  ".xls": "application/vnd.ms-excel",
+  ".xlsx":
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+};
+
+export function getMimeTypeForFileName(fileName: string): string {
+  const ext = path.extname(String(fileName || "")).toLowerCase();
+  return LMS_ALLOWED_MIME_BY_EXT[ext] || "application/octet-stream";
+}
+
+export function isInlinePreviewableMime(contentType: string): boolean {
+  const clean = String(contentType || "").toLowerCase().split(";")[0].trim();
+  return (
+    clean === "application/pdf" ||
+    clean === "image/jpeg" ||
+    clean === "image/png"
+  );
+}
 
 export type StorageModuleName = "library" | "lms" | "mading";
 
@@ -45,8 +76,9 @@ export function sanitizeFileName(rawName: string): string {
   const base = path.basename(String(rawName || "dokumen.pdf").trim());
   const cleaned = base
     .replace(/[^a-zA-Z0-9._-]+/g, "-")
+    .replace(/\.{2,}/g, ".")
     .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
+    .replace(/^[.-]+|[.-]+$/g, "");
   return cleaned.slice(0, 120) || `dokumen-${Date.now()}.pdf`;
 }
 
@@ -107,6 +139,122 @@ export async function validatePdfUpload(
   };
 }
 
+function hasValidMagicBytesForExt(ext: string, buffer: Buffer): boolean {
+  if (ext === ".pdf") {
+    return buffer.length >= 5 && buffer.subarray(0, 5).toString("ascii") === "%PDF-";
+  }
+  if (ext === ".docx" || ext === ".pptx" || ext === ".xlsx") {
+    // ZIP archive signature (PK\x03\x04, PK\x05\x06, atau PK\x07\x08)
+    return (
+      buffer.length >= 4 &&
+      buffer[0] === 0x50 &&
+      buffer[1] === 0x4b &&
+      ((buffer[2] === 0x03 && buffer[3] === 0x04) ||
+        (buffer[2] === 0x05 && buffer[3] === 0x06) ||
+        (buffer[2] === 0x07 && buffer[3] === 0x08))
+    );
+  }
+  if (ext === ".doc" || ext === ".ppt" || ext === ".xls") {
+    // OLE2 Compound Binary File signature (D0 CF 11 E0 A1 B1 1A E1)
+    return (
+      buffer.length >= 8 &&
+      buffer[0] === 0xd0 &&
+      buffer[1] === 0xcf &&
+      buffer[2] === 0x11 &&
+      buffer[3] === 0xe0 &&
+      buffer[4] === 0xa1 &&
+      buffer[5] === 0xb1 &&
+      buffer[6] === 0x1a &&
+      buffer[7] === 0xe1
+    );
+  }
+  if (ext === ".jpg" || ext === ".jpeg") {
+    return (
+      buffer.length >= 3 &&
+      buffer[0] === 0xff &&
+      buffer[1] === 0xd8 &&
+      buffer[2] === 0xff
+    );
+  }
+  if (ext === ".png") {
+    return (
+      buffer.length >= 8 &&
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47 &&
+      buffer[4] === 0x0d &&
+      buffer[5] === 0x0a &&
+      buffer[6] === 0x1a &&
+      buffer[7] === 0x0a
+    );
+  }
+  return false;
+}
+
+/**
+ * Memvalidasi unggahan berkas LMS (PDF, Office, JPG, PNG; maksimal 4 MB;
+ * pemeriksaan ekstensi, MIME, dan magic bytes isi berkas).
+ */
+export async function validateLmsUpload(
+  file: File,
+  maxBytes: number = MAX_LMS_UPLOAD_BYTES
+): Promise<{
+  buffer: Buffer;
+  sanitizedName: string;
+  contentType: string;
+  extension: string;
+}> {
+  if (!file || typeof file.arrayBuffer !== "function") {
+    throw new Error("Berkas lampiran tidak ditemukan");
+  }
+  if (file.size <= 0) {
+    throw new Error("Berkas lampiran tidak boleh kosong");
+  }
+  if (file.size > maxBytes) {
+    const maxMb = (maxBytes / (1024 * 1024)).toFixed(0);
+    throw new Error(`Ukuran berkas maksimal ${maxMb} MB`);
+  }
+
+  const sanitizedName = sanitizeFileName(file.name);
+  const ext = path.extname(sanitizedName).toLowerCase();
+  const expectedMime = LMS_ALLOWED_MIME_BY_EXT[ext];
+  if (!expectedMime) {
+    throw new Error(
+      "Format berkas tidak didukung. Gunakan PDF, DOC, DOCX, PPT, PPTX, XLS, XLSX, JPG, atau PNG"
+    );
+  }
+
+  const allowedClientMimes = new Set([
+    "",
+    "application/octet-stream",
+    expectedMime,
+    ...(ext === ".jpg" || ext === ".jpeg" ? ["image/jpg", "image/pjpeg"] : []),
+    ...(ext === ".docx" || ext === ".pptx" || ext === ".xlsx"
+      ? ["application/zip", "application/x-zip-compressed"]
+      : []),
+  ]);
+  const clientMime = String(file.type || "").toLowerCase().trim();
+  if (!allowedClientMimes.has(clientMime)) {
+    throw new Error("Tipe berkas tidak sesuai dengan ekstensi yang dipilih");
+  }
+
+  const arrayBuffer = await file.arrayBuffer();
+  const buffer = Buffer.from(arrayBuffer);
+  if (!hasValidMagicBytesForExt(ext, buffer)) {
+    throw new Error(
+      "Isi berkas tidak valid atau tidak sesuai dengan format dokumen yang diizinkan"
+    );
+  }
+
+  return {
+    buffer,
+    sanitizedName,
+    contentType: expectedMime,
+    extension: ext,
+  };
+}
+
 function hasVercelBlobToken(): boolean {
   return Boolean(
     process.env.BLOB_READ_WRITE_TOKEN &&
@@ -124,11 +272,19 @@ export async function storePrivateFile(params: {
   buffer: Buffer;
   contentType: string;
   apiBasePath?: string;
+  subFolder?: string;
 }): Promise<StoredFileResult> {
   const safeName = sanitizeFileName(params.fileName);
   const uniquePrefix = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+  const cleanSubFolder = params.subFolder
+    ? String(params.subFolder)
+        .replace(/[^a-zA-Z0-9_-]+/g, "")
+        .slice(0, 64)
+    : "";
   const relativePathname = assertSafeRelativePathname(
-    `${params.module}/${uniquePrefix}-${safeName}`
+    cleanSubFolder
+      ? `${params.module}/${cleanSubFolder}/${uniquePrefix}-${safeName}`
+      : `${params.module}/${uniquePrefix}-${safeName}`
   );
   const apiBase = params.apiBasePath || `/api/${params.module}/files`;
 
@@ -227,7 +383,7 @@ export async function readPrivateFile(rawPathname: string): Promise<{
       const webStream = Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>;
       return {
         stream: webStream,
-        contentType: "application/pdf",
+        contentType: getMimeTypeForFileName(fileName),
         fileName,
         contentLength: fileStat.size,
       };

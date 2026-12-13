@@ -26,6 +26,9 @@ import {
   parentAcknowledgements,
   libraryLoans,
   libraryBooks,
+  lmsSubmissions,
+  lmsAssignments,
+  lmsMaterials,
 } from "@/db/schema";
 import {
   user,
@@ -39,6 +42,7 @@ import { logActivity } from "@/lib/audit-server";
 import { ensureExtracurricularTables } from "@/lib/ekskul-db";
 import { ensureParentAcknowledgementsTable } from "@/lib/parent-monitoring-db";
 import { ensureLibraryTables } from "@/lib/library-db";
+import { ensureLmsTables } from "@/lib/lms-db";
 import { removePrivateFileIfExists } from "@/lib/file-storage";
 
 // POST /api/system/reset — Reset (delete) all operational data (khusus SUPERADMIN)
@@ -58,18 +62,46 @@ export async function POST() {
     await ensureExtracurricularTables();
     await ensureParentAcknowledgementsTable();
     await ensureLibraryTables();
+    await ensureLmsTables();
 
-    // Kumpulkan daftar berkas E-Book privat agar bisa dibersihkan setelah transaksi reset berhasil
-    const uploadedEbooks = await db
-      .select({
-        ebookUrl: libraryBooks.ebookUrl,
-        ebookStorageProvider: libraryBooks.ebookStorageProvider,
-      })
-      .from(libraryBooks)
-      .all();
+    // Kumpulkan daftar berkas E-Book & LMS privat agar bisa dibersihkan setelah transaksi reset berhasil
+    const [uploadedEbooks, uploadedLmsMaterials, uploadedLmsAssignments, uploadedLmsSubmissions] =
+      await Promise.all([
+        db
+          .select({
+            ebookUrl: libraryBooks.ebookUrl,
+            ebookStorageProvider: libraryBooks.ebookStorageProvider,
+          })
+          .from(libraryBooks)
+          .all(),
+        db
+          .select({
+            fileUrl: lmsMaterials.fileUrl,
+            storageProvider: lmsMaterials.storageProvider,
+          })
+          .from(lmsMaterials)
+          .all(),
+        db
+          .select({
+            lampiranUrl: lmsAssignments.lampiranUrl,
+            lampiranStorageProvider: lmsAssignments.lampiranStorageProvider,
+          })
+          .from(lmsAssignments)
+          .all(),
+        db
+          .select({
+            fileUrl: lmsSubmissions.fileUrl,
+            storageProvider: lmsSubmissions.storageProvider,
+          })
+          .from(lmsSubmissions)
+          .all(),
+      ]);
 
     await db.transaction(async (tx) => {
       // Delete in order to avoid FK / orphan issues (most dependent first)
+      await tx.delete(lmsSubmissions);
+      await tx.delete(lmsAssignments);
+      await tx.delete(lmsMaterials);
       await tx.delete(libraryLoans);
       await tx.delete(libraryBooks);
       await tx.delete(extracurricularEnrollments);
@@ -124,15 +156,48 @@ export async function POST() {
       }
     });
 
+    const privateFilesToDelete: Array<{
+      url: string | null;
+      provider: "EXTERNAL" | "BLOB_PRIVATE" | "LOCAL" | null;
+    }> = [
+      ...uploadedEbooks.map((b) => ({
+        url: b.ebookUrl,
+        provider: b.ebookStorageProvider as
+          | "EXTERNAL"
+          | "BLOB_PRIVATE"
+          | "LOCAL"
+          | null,
+      })),
+      ...uploadedLmsMaterials.map((m) => ({
+        url: m.fileUrl,
+        provider: m.storageProvider as
+          | "EXTERNAL"
+          | "BLOB_PRIVATE"
+          | "LOCAL"
+          | null,
+      })),
+      ...uploadedLmsAssignments.map((a) => ({
+        url: a.lampiranUrl,
+        provider: a.lampiranStorageProvider as
+          | "EXTERNAL"
+          | "BLOB_PRIVATE"
+          | "LOCAL"
+          | null,
+      })),
+      ...uploadedLmsSubmissions.map((s) => ({
+        url: s.fileUrl,
+        provider: s.storageProvider as
+          | "EXTERNAL"
+          | "BLOB_PRIVATE"
+          | "LOCAL"
+          | null,
+      })),
+    ];
+
     await Promise.all(
-      uploadedEbooks
-        .filter((b) => b.ebookUrl && b.ebookStorageProvider !== "EXTERNAL")
-        .map((b) =>
-          removePrivateFileIfExists(
-            b.ebookUrl,
-            b.ebookStorageProvider as "EXTERNAL" | "BLOB_PRIVATE" | "LOCAL" | null
-          )
-        )
+      privateFilesToDelete
+        .filter((f) => Boolean(f.url) && f.provider !== "EXTERNAL")
+        .map((f) => removePrivateFileIfExists(f.url, f.provider))
     );
 
     await logActivity({
@@ -144,7 +209,7 @@ export async function POST() {
       targetId: "system_reset",
       targetName: "Reset Data Operasional",
       description:
-        "Melakukan reset seluruh data operasional sekolah (Siswa, Guru, Kelas, Mapel, Absensi, Nilai, E-Rapor, SPK, Buku Poin, Konseling BK, Ekstrakurikuler, & Perpustakaan Digital)",
+        "Melakukan reset seluruh data operasional sekolah (Siswa, Guru, Kelas, Mapel, Absensi, Nilai, E-Rapor, SPK, Buku Poin, Konseling BK, Ekstrakurikuler, Perpustakaan Digital, dan LMS)",
       ipAddress: getRequestIp(authCtx.reqHeaders),
     });
 

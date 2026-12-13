@@ -8,11 +8,14 @@ import {
   teachers,
   spkGradingCategories,
   spkResults,
+  lmsMaterials,
+  lmsAssignments,
 } from "@/db/schema";
 import { userRoles } from "@/db/auth-schema";
 import { and, eq, sql } from "drizzle-orm";
 import { parseRoleMetadata } from "@/lib/rbac";
 import { getRequestAuth } from "@/lib/rbac-server";
+import { ensureLmsTables } from "@/lib/lms-db";
 
 // PUT /api/classes/[id] — update class and cascade rename across related tables
 export async function PUT(
@@ -34,6 +37,7 @@ export async function PUT(
   const { namaKelas, tingkat } = body;
 
   try {
+    await ensureLmsTables();
     const updated = await db.transaction(async (tx) => {
       const [oldClass] = await tx
         .select()
@@ -85,6 +89,18 @@ export async function PUT(
           .update(spkResults)
           .set({ kelas: namaKelas })
           .where(eq(spkResults.kelas, oldClass.namaKelas))
+          .run();
+
+        await tx
+          .update(lmsMaterials)
+          .set({ kelas: namaKelas })
+          .where(eq(lmsMaterials.kelas, oldClass.namaKelas))
+          .run();
+
+        await tx
+          .update(lmsAssignments)
+          .set({ kelas: namaKelas })
+          .where(eq(lmsAssignments.kelas, oldClass.namaKelas))
           .run();
 
         const allSubjects = await tx.select().from(subjects).all();
@@ -217,6 +233,7 @@ export async function DELETE(
   const { id } = await params;
 
   try {
+    await ensureLmsTables();
     // Check if class exists and get its name
     const [classToDelete] = await db
       .select()
@@ -241,6 +258,27 @@ export async function DELETE(
         {
           error:
             "Tidak dapat menghapus kelas karena masih ada siswa yang terdaftar di kelas ini.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const [[lmsMatCount], [lmsAsgCount]] = await Promise.all([
+      db
+        .select({ count: sql<number>`count(*)` })
+        .from(lmsMaterials)
+        .where(eq(lmsMaterials.kelas, classToDelete.namaKelas)),
+      db
+        .select({ count: sql<number>`count(*)` })
+        .from(lmsAssignments)
+        .where(eq(lmsAssignments.kelas, classToDelete.namaKelas)),
+    ]);
+
+    if (Number(lmsMatCount?.count || 0) > 0 || Number(lmsAsgCount?.count || 0) > 0) {
+      return NextResponse.json(
+        {
+          error:
+            "Tidak dapat menghapus kelas karena masih memiliki materi atau tugas LMS aktif.",
         },
         { status: 400 }
       );

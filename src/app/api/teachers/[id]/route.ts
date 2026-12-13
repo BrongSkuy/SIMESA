@@ -1,11 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { parseJsonBody, teacherUpdateSchema } from "@/lib/api-validation";
 import { db } from "@/db";
-import { teachers, classes, extracurriculars, libraryLoans } from "@/db/schema";
+import {
+  teachers,
+  classes,
+  extracurriculars,
+  libraryLoans,
+  lmsMaterials,
+  lmsAssignments,
+} from "@/db/schema";
 import { and, eq, inArray, or } from "drizzle-orm";
 import { getRequestAuth } from "@/lib/rbac-server";
 import { ensureExtracurricularTables } from "@/lib/ekskul-db";
 import { ensureLibraryTables } from "@/lib/library-db";
+import { ensureLmsTables } from "@/lib/lms-db";
 
 // PUT /api/teachers/[id] — update teacher
 export async function PUT(
@@ -29,6 +37,7 @@ export async function PUT(
     await Promise.all([
       ensureExtracurricularTables(),
       ensureLibraryTables(),
+      ensureLmsTables(),
     ]);
     const updated = await db.transaction(async (tx) => {
       const [oldTeacher] = await tx
@@ -98,6 +107,16 @@ export async function PUT(
           .update(extracurriculars)
           .set({ pembinaNama: updatedTeacher.namaLengkap, updatedAt: Date.now() })
           .where(eq(extracurriculars.pembinaNama, oldTeacher.namaLengkap))
+          .run();
+        await tx
+          .update(lmsMaterials)
+          .set({ teacherName: updatedTeacher.namaLengkap })
+          .where(eq(lmsMaterials.teacherId, id))
+          .run();
+        await tx
+          .update(lmsAssignments)
+          .set({ teacherName: updatedTeacher.namaLengkap })
+          .where(eq(lmsAssignments.teacherId, id))
           .run();
       }
 
@@ -179,6 +198,7 @@ export async function DELETE(
     await Promise.all([
       ensureExtracurricularTables(),
       ensureLibraryTables(),
+      ensureLmsTables(),
     ]);
     const result = await db.transaction(async (tx) => {
       // Find the teacher first to get their name and userId
@@ -212,9 +232,17 @@ export async function DELETE(
         }
       }
 
-      // Unlink subjects
+      // Unlink subjects & LMS author references (riwayat materi/tugas tetap dipertahankan)
       const { subjects } = await import("@/db/schema");
       await tx.update(subjects).set({ teacherId: null }).where(eq(subjects.teacherId, id));
+      await tx
+        .update(lmsMaterials)
+        .set({ teacherId: null })
+        .where(eq(lmsMaterials.teacherId, id));
+      await tx
+        .update(lmsAssignments)
+        .set({ teacherId: null })
+        .where(eq(lmsAssignments.teacherId, id));
 
       // Cleanup classes.waliKelas & extracurriculars pembina references
       await tx

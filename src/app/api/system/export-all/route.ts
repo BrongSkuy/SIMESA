@@ -23,6 +23,9 @@ import {
   extracurricularEnrollments,
   libraryBooks,
   libraryLoans,
+  lmsMaterials,
+  lmsAssignments,
+  lmsSubmissions,
 } from "@/db/schema";
 import {
   buildStyledWorkbookBuffer,
@@ -40,6 +43,8 @@ import { getRequestAuth, getRequestIp } from "@/lib/rbac-server";
 import { logActivity } from "@/lib/audit-server";
 import { ensureExtracurricularTables } from "@/lib/ekskul-db";
 import { ensureLibraryTables } from "@/lib/library-db";
+import { ensureLmsTables } from "@/lib/lms-db";
+import { formatWibDateTime, sanitizeExcelCell } from "@/lib/lms";
 import { getLibrarySettings } from "@/lib/library-server";
 import {
   calculateLoanFine,
@@ -69,6 +74,7 @@ export async function GET() {
   try {
     await ensureExtracurricularTables();
     await ensureLibraryTables();
+    await ensureLmsTables();
 
     // Fetch all data
     const allStudents = await db.select().from(students);
@@ -92,6 +98,10 @@ export async function GET() {
     const allEkskulEnrollments = await db.select().from(extracurricularEnrollments);
     const allLibraryBooks = await db.select().from(libraryBooks);
     const allLibraryLoans = await db.select().from(libraryLoans);
+    const allLmsMaterials = await db.select().from(lmsMaterials);
+    const allLmsAssignments = await db.select().from(lmsAssignments);
+    const allLmsSubmissions = await db.select().from(lmsSubmissions);
+    const lmsAssignmentById = new Map(allLmsAssignments.map((a) => [a.id, a]));
     const librarySettingsData = await getLibrarySettings();
     const todayWib = getTodayWIB();
     const allAuditLogs = await db.select().from(activityLogs);
@@ -861,6 +871,88 @@ export async function GET() {
         },
       ],
       { theme: "emerald" }
+    );
+
+    pushTableSheet(
+      "Materi LMS",
+      "Cadangan Materi Pembelajaran Daring (LMS)",
+      [
+        { key: "Periode", header: "Periode", width: 18, align: "center" },
+        { key: "Kelas", header: "Kelas", width: 12, align: "center" },
+        { key: "Mapel", header: "Mata Pelajaran", minWidth: 22 },
+        { key: "Judul", header: "Judul Materi", minWidth: 28 },
+        { key: "Tipe", header: "Tipe", width: 13, align: "center" },
+        { key: "Guru", header: "Guru Pengampu", minWidth: 22 },
+        { key: "Status", header: "Status Publikasi", width: 16, align: "center" },
+      ],
+      allLmsMaterials.map((m) => ({
+        Periode: m.periode,
+        Kelas: m.kelas,
+        Mapel: m.mapel,
+        Judul: sanitizeExcelCell(m.judul),
+        Tipe: m.tipeMateri,
+        Guru: sanitizeExcelCell(m.teacherName),
+        Status: m.isPublished ? "Dipublikasikan" : "Draf",
+      })),
+      { theme: "navy" }
+    );
+
+    pushTableSheet(
+      "Tugas LMS",
+      "Cadangan Daftar Penugasan Daring (LMS)",
+      [
+        { key: "Periode", header: "Periode", width: 18, align: "center" },
+        { key: "Kelas", header: "Kelas", width: 12, align: "center" },
+        { key: "Mapel", header: "Mata Pelajaran", minWidth: 22 },
+        { key: "Judul", header: "Judul Tugas", minWidth: 28 },
+        { key: "Guru", header: "Guru Pengampu", minWidth: 22 },
+        { key: "Tenggat", header: "Tenggat WIB", width: 26, align: "center" },
+        { key: "SkorMaks", header: "Skor Maks", width: 12, align: "center" },
+        { key: "Status", header: "Status", width: 13, align: "center" },
+      ],
+      allLmsAssignments.map((a) => ({
+        Periode: a.periode,
+        Kelas: a.kelas,
+        Mapel: a.mapel,
+        Judul: sanitizeExcelCell(a.judul),
+        Guru: sanitizeExcelCell(a.teacherName),
+        Tenggat: formatWibDateTime(a.batasWaktu),
+        SkorMaks: a.skorMaksimal,
+        Status: a.status,
+      })),
+      { theme: "navy" }
+    );
+
+    pushTableSheet(
+      "Pengumpulan Tugas",
+      "Cadangan Pengumpulan dan Nilai Tugas LMS Siswa",
+      [
+        { key: "Tugas", header: "Judul Tugas", minWidth: 26 },
+        { key: "Kelas", header: "Kelas", width: 12, align: "center" },
+        { key: "Mapel", header: "Mata Pelajaran", minWidth: 20 },
+        { key: "NIS", header: "NIS", width: 14, align: "center", numFmt: "@" },
+        { key: "NamaSiswa", header: "Nama Siswa", minWidth: 24 },
+        { key: "WaktuKumpul", header: "Waktu Kumpul", width: 24, align: "center" },
+        { key: "Status", header: "Status", width: 16, align: "center" },
+        { key: "Nilai", header: "Nilai", width: 12, align: "center", semanticStyle: scoreCellStyle },
+        { key: "UmpanBalik", header: "Umpan Balik", minWidth: 24, wrapText: true },
+      ],
+      allLmsSubmissions.map((sub) => {
+        const asg = lmsAssignmentById.get(sub.assignmentId);
+        const st = studentMap.get(sub.studentId);
+        return {
+          Tugas: sanitizeExcelCell(asg?.judul || sub.assignmentId),
+          Kelas: asg?.kelas || st?.kelas || "-",
+          Mapel: asg?.mapel || "-",
+          NIS: st?.nis || "-",
+          NamaSiswa: sanitizeExcelCell(st?.namaLengkap || "-"),
+          WaktuKumpul: formatWibDateTime(sub.submittedAt),
+          Status: sub.status,
+          Nilai: typeof sub.nilai === "number" ? sub.nilai : "-",
+          UmpanBalik: sanitizeExcelCell(sub.umpanBalik),
+        };
+      }),
+      { theme: "navy", landscape: true }
     );
 
     pushTableSheet(

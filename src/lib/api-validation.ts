@@ -24,6 +24,11 @@ import {
   LIBRARY_BOOK_TYPES,
   LIBRARY_CATEGORIES,
 } from "@/lib/library";
+import {
+  LMS_ASSIGNMENT_STATUSES,
+  LMS_MATERIAL_TYPES,
+  LMS_STORAGE_PROVIDERS,
+} from "@/lib/lms";
 
 const nonEmptyTrimmed = (message: string, maxLen = 255) =>
   z
@@ -941,4 +946,159 @@ export const librarySettingsUpdateSchema = z.object({
         .min(0, "Denda buku hilang minimal 0")
         .max(5_000_000, "Denda buku hilang maksimal Rp 5.000.000")
     ),
+});
+
+// ============================================================
+// 11. Learning Management System / Pembelajaran Daring (Fitur 10)
+// ============================================================
+export const lmsMaterialCreateSchema = z.object({
+  judul: nonEmptyTrimmed("Judul materi wajib diisi", 200),
+  deskripsi: optionalTrimmed(2000),
+  mapel: nonEmptyTrimmed("Mata pelajaran wajib dipilih", 120),
+  kelas: nonEmptyTrimmed("Kelas wajib dipilih", 60),
+  periode: optionalTrimmed(40),
+  tipeMateri: z.enum(LMS_MATERIAL_TYPES, {
+    error: "Tipe materi harus Dokumen, Video, Tautan, atau Teks",
+  }),
+  kontenTeks: z
+    .string()
+    .trim()
+    .max(20_000, "Konten teks materi maksimal 20.000 karakter")
+    .nullish()
+    .transform((v) => (v === "" ? null : v)),
+  fileUrl: z
+    .string()
+    .trim()
+    .max(1000, "Tautan berkas maksimal 1000 karakter")
+    .nullish()
+    .transform((v) => (v === "" ? null : v)),
+  fileName: z
+    .string()
+    .trim()
+    .max(200)
+    .nullish()
+    .transform((v) => (v === "" ? null : v)),
+  fileSize: z
+    .union([z.number(), z.string()])
+    .nullish()
+    .transform((v) =>
+      v === null || v === undefined || String(v).trim() === "" ? null : Number(v)
+    )
+    .pipe(
+      z
+        .number()
+        .int()
+        .min(0)
+        .max(5_000_000)
+        .nullable()
+    ),
+  storageProvider: z.enum(LMS_STORAGE_PROVIDERS).nullish(),
+  videoUrl: z
+    .string()
+    .trim()
+    .max(1000, "Tautan video atau sumber belajar maksimal 1000 karakter")
+    .nullish()
+    .transform((v) => (v === "" ? null : v)),
+  isPublished: z.boolean().optional().default(true),
+});
+
+export const lmsMaterialUpdateSchema = lmsMaterialCreateSchema.partial();
+
+export const lmsAssignmentCreateSchema = z.object({
+  judul: nonEmptyTrimmed("Judul tugas wajib diisi", 200),
+  instruksi: nonEmptyTrimmed("Instruksi pengerjaan tugas wajib diisi", 10_000),
+  mapel: nonEmptyTrimmed("Mata pelajaran wajib dipilih", 120),
+  kelas: nonEmptyTrimmed("Kelas wajib dipilih", 60),
+  periode: optionalTrimmed(40),
+  batasWaktu: nonEmptyTrimmed("Batas waktu pengumpulan wajib diisi", 60),
+  izinkanTerlambat: z.boolean().optional().default(false),
+  skorMaksimal: z
+    .union([z.number(), z.string()])
+    .optional()
+    .transform((v) =>
+      v === undefined || v === "" ? 100 : Number(v)
+    )
+    .pipe(
+      z
+        .number({ error: "Skor maksimal harus berupa angka" })
+        .int("Skor maksimal harus bilangan bulat")
+        .min(1, "Skor maksimal minimal 1")
+        .max(1000, "Skor maksimal maksimal 1000")
+    ),
+  lampiranUrl: z
+    .string()
+    .trim()
+    .max(1000, "Tautan berkas lampiran maksimal 1000 karakter")
+    .nullish()
+    .transform((v) => (v === "" ? null : v)),
+  lampiranNama: z
+    .string()
+    .trim()
+    .max(200)
+    .nullish()
+    .transform((v) => (v === "" ? null : v)),
+  lampiranSize: z
+    .union([z.number(), z.string()])
+    .nullish()
+    .transform((v) =>
+      v === null || v === undefined || String(v).trim() === "" ? null : Number(v)
+    )
+    .pipe(z.number().int().min(0).max(5_000_000).nullable()),
+  lampiranStorageProvider: z.enum(LMS_STORAGE_PROVIDERS).nullish(),
+  status: z.enum(LMS_ASSIGNMENT_STATUSES).optional().default("Aktif"),
+});
+
+export const lmsAssignmentUpdateSchema = lmsAssignmentCreateSchema.partial();
+
+export const lmsSubmissionUpsertSchema = z.object({
+  catatanSiswa: z
+    .string()
+    .trim()
+    .max(5000, "Catatan jawaban maksimal 5000 karakter")
+    .nullish()
+    .transform((v) => (v === "" ? null : v)),
+  fileUrl: z
+    .string()
+    .trim()
+    .max(1000, "Tautan berkas jawaban maksimal 1000 karakter")
+    .nullish()
+    .transform((v) => (v === "" ? null : v)),
+  fileName: z
+    .string()
+    .trim()
+    .max(200)
+    .nullish()
+    .transform((v) => (v === "" ? null : v)),
+  fileSize: z
+    .union([z.number(), z.string()])
+    .nullish()
+    .transform((v) =>
+      v === null || v === undefined || String(v).trim() === "" ? null : Number(v)
+    )
+    .pipe(z.number().int().min(0).max(5_000_000).nullable()),
+  storageProvider: z.enum(LMS_STORAGE_PROVIDERS).nullish(),
+  tautanJawaban: z
+    .string()
+    .trim()
+    .max(1000, "Tautan jawaban maksimal 1000 karakter")
+    .nullish()
+    .transform((v) => (v === "" ? null : v)),
+});
+
+export const lmsSubmissionGradeSchema = z.object({
+  nilai: z
+    .union([z.number(), z.string()])
+    .transform((v) => Number(v))
+    .pipe(
+      z
+        .number({ error: "Nilai tugas harus berupa angka" })
+        .min(0, "Nilai tugas minimal 0")
+        .max(1000, "Nilai tugas tidak valid")
+    ),
+  umpanBalik: z
+    .string()
+    .trim()
+    .max(2000, "Umpan balik guru maksimal 2000 karakter")
+    .nullish()
+    .transform((v) => (v === "" ? null : v)),
 });

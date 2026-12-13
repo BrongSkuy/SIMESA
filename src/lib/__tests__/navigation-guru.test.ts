@@ -135,7 +135,7 @@ describe("Validasi Menu Navigasi Siswa (Ringkas Akademik, Kesiswaan, dan Layanan
   });
 
   it("mempertahankan SISWA_NAV_ITEMS untuk kompatibilitas backward", () => {
-    expect(SISWA_NAV_ITEMS).toHaveLength(9);
+    expect(SISWA_NAV_ITEMS).toHaveLength(10);
     const navHrefs = SISWA_NAV_ITEMS.map((item) => item.href);
     expect(navHrefs).toContain("/siswa");
     expect(navHrefs).toContain("/siswa/pelanggaran");
@@ -143,6 +143,7 @@ describe("Validasi Menu Navigasi Siswa (Ringkas Akademik, Kesiswaan, dan Layanan
     expect(navHrefs).toContain("/siswa/ekskul");
     expect(navHrefs).toContain("/siswa/monitoring-ortu");
     expect(navHrefs).toContain("/siswa/perpustakaan");
+    expect(navHrefs).toContain("/siswa/lms");
     expect(navHrefs).toContain("/siswa/leaderboard");
   });
 
@@ -180,6 +181,7 @@ describe("Validasi Menu Navigasi Siswa (Ringkas Akademik, Kesiswaan, dan Layanan
     expect(guruMapelHrefs).not.toContain("/guru/erapor");
     expect(guruMapelHrefs).not.toContain("/guru/pelanggaran");
     expect(guruMapelHrefs).not.toContain("/guru/konseling");
+    expect(guruMapelHrefs).toContain("/guru/lms");
     expect(guruMapelHrefs).toContain("/guru/perpustakaan");
 
     // Guru BK murni melihat grup Kesiswaan dan Layanan (Perpustakaan)
@@ -206,6 +208,7 @@ describe("Validasi Menu Navigasi Siswa (Ringkas Akademik, Kesiswaan, dan Layanan
     expect(kepsekHrefs).toContain("/admin/riwayat-aktivitas");
     expect(kepsekHrefs).toContain("/admin/erapor");
     expect(kepsekHrefs).toContain("/admin/perpustakaan");
+    expect(kepsekHrefs).toContain("/admin/lms");
 
     // Staf Perpus hanya melihat grup Layanan -> Perpustakaan Digital
     const perpusGroups = filterNavGroupsForAccess(ADMIN_DROPDOWN_GROUPS, {

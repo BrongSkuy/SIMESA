@@ -7,9 +7,12 @@ import {
   spkScores,
   spkGradingCategories,
   curriculumTargets,
+  lmsMaterials,
+  lmsAssignments,
 } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getRequestAuth } from "@/lib/rbac-server";
+import { ensureLmsTables } from "@/lib/lms-db";
 
 // PUT /api/subjects/[id] — update subject and cascade rename across attendance & scores
 export async function PUT(
@@ -31,6 +34,7 @@ export async function PUT(
   const namaMapel = body.namaMapel;
 
   try {
+    await ensureLmsTables();
     const updated = await db.transaction(async (tx) => {
       const [oldSubject] = await tx
         .select()
@@ -89,6 +93,18 @@ export async function PUT(
           .set({ mapel: namaMapel })
           .where(eq(curriculumTargets.mapel, oldSubject.namaMapel))
           .run();
+
+        await tx
+          .update(lmsMaterials)
+          .set({ mapel: namaMapel })
+          .where(eq(lmsMaterials.mapel, oldSubject.namaMapel))
+          .run();
+
+        await tx
+          .update(lmsAssignments)
+          .set({ mapel: namaMapel })
+          .where(eq(lmsAssignments.mapel, oldSubject.namaMapel))
+          .run();
       }
 
       return updatedRow;
@@ -130,6 +146,7 @@ export async function DELETE(
   const { id } = await params;
 
   try {
+    await ensureLmsTables();
     const [targetSubject] = await db
       .select()
       .from(subjects)
@@ -164,6 +181,31 @@ export async function DELETE(
         {
           error:
             "Tidak dapat menghapus mata pelajaran karena memiliki data absensi atau nilai aktif.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const [lmsMatRefs, lmsAsgRefs] = await Promise.all([
+      db
+        .select({ id: lmsMaterials.id })
+        .from(lmsMaterials)
+        .where(eq(lmsMaterials.mapel, targetSubject.namaMapel))
+        .limit(1)
+        .all(),
+      db
+        .select({ id: lmsAssignments.id })
+        .from(lmsAssignments)
+        .where(eq(lmsAssignments.mapel, targetSubject.namaMapel))
+        .limit(1)
+        .all(),
+    ]);
+
+    if (lmsMatRefs.length > 0 || lmsAsgRefs.length > 0) {
+      return NextResponse.json(
+        {
+          error:
+            "Tidak dapat menghapus mata pelajaran karena masih memiliki materi atau tugas LMS aktif.",
         },
         { status: 400 }
       );

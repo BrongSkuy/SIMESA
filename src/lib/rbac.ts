@@ -579,6 +579,10 @@ export interface ModuleAccessFlags {
   canManageLibrary: boolean;
   canViewLibrary: boolean;
   canDownloadLibraryEbook: boolean;
+  // Learning Management System (Fitur 10)
+  canViewLms: boolean;
+  canManageLms: boolean;
+  canSubmitLms: boolean;
 }
 
 /**
@@ -608,21 +612,20 @@ export function computeModuleAccess(
     admin || hasPermission(normalized, "manage:extracurricular");
   const canManageLibrary =
     admin || hasPermission(normalized, "manage:library");
-  const isStudentOrAcademic = normalized.some(
-    (r) =>
-      r === "SISWA" ||
-      r === "GURU" ||
-      r === "WALI_KELAS" ||
-      r === "GURU_PIKET" ||
-      r === "GURU_BK" ||
-      r === "PEMBINA_EKSKUL"
+  const isTeacherCategory = normalized.some((r) =>
+    TEACHER_CATEGORY_ROLES.includes(r)
   );
+  const isStudent = normalized.includes("SISWA");
+  const isStudentOrAcademic = isStudent || isTeacherCategory;
   const canViewLibrary =
     canManageLibrary ||
     hasAnalytics ||
     isStudentOrAcademic ||
     normalized.includes("STAF_SARPRAS");
   const canDownloadLibraryEbook = canManageLibrary || executiveReadOnly;
+  const canViewLms = admin || executiveReadOnly || canManageGrades || isStudent;
+  const canManageLms = admin || canManageGrades;
+  const canSubmitLms = isStudent;
 
   return {
     isSuperAdmin: superAdmin,
@@ -677,6 +680,10 @@ export function computeModuleAccess(
     canManageLibrary,
     canViewLibrary,
     canDownloadLibraryEbook,
+    // Learning Management System (Fitur 10)
+    canViewLms,
+    canManageLms,
+    canSubmitLms,
   };
 }
 
@@ -744,6 +751,12 @@ export function canAccessNavHref(
     case "/guru/perpustakaan":
     case "/siswa/perpustakaan":
       return access.canViewLibrary;
+    case "/admin/lms":
+      return access.isAdmin || access.isExecutiveReadOnly;
+    case "/guru/lms":
+      return access.canManageLms;
+    case "/siswa/lms":
+      return access.canSubmitLms;
     default:
       return true;
   }

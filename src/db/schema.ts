@@ -722,6 +722,148 @@ export const librarySettings = sqliteTable("library_settings", {
     .$defaultFn(() => new Date().toISOString()),
 });
 
+// --- Learning Management System: Materi Pembelajaran (Fitur 10) ---
+export const lmsMaterials = sqliteTable(
+  "lms_materials",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    judul: text("judul").notNull(),
+    deskripsi: text("deskripsi"),
+    mapel: text("mapel").notNull(),
+    kelas: text("kelas").notNull(),
+    periode: text("periode").notNull(),
+    teacherId: text("teacher_id"),
+    teacherName: text("teacher_name").notNull(),
+    createdByUserId: text("created_by_user_id").notNull(),
+    tipeMateri: text("tipe_materi", {
+      enum: ["Dokumen", "Video", "Tautan", "Teks"],
+    })
+      .notNull()
+      .default("Dokumen"),
+    kontenTeks: text("konten_teks"),
+    fileUrl: text("file_url"),
+    fileName: text("file_name"),
+    fileSize: integer("file_size"),
+    storageProvider: text("storage_provider", {
+      enum: ["BLOB_PRIVATE", "LOCAL", "EXTERNAL"],
+    }),
+    videoUrl: text("video_url"),
+    isPublished: integer("is_published", { mode: "boolean" })
+      .notNull()
+      .default(true),
+    createdAt: text("created_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+    updatedAt: text("updated_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (table) => [
+    index("lms_materials_scope_idx").on(table.kelas, table.mapel, table.periode),
+    index("lms_materials_teacher_idx").on(table.teacherId),
+    index("lms_materials_published_idx").on(table.isPublished),
+    index("lms_materials_created_idx").on(table.createdAt),
+  ]
+);
+
+// --- Learning Management System: Penugasan Siswa (Fitur 10) ---
+export const lmsAssignments = sqliteTable(
+  "lms_assignments",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    judul: text("judul").notNull(),
+    instruksi: text("instruksi").notNull(),
+    mapel: text("mapel").notNull(),
+    kelas: text("kelas").notNull(),
+    periode: text("periode").notNull(),
+    teacherId: text("teacher_id"),
+    teacherName: text("teacher_name").notNull(),
+    createdByUserId: text("created_by_user_id").notNull(),
+    batasWaktu: text("batas_waktu").notNull(), // ISO-8601 WIB eksplisit (+07:00)
+    izinkanTerlambat: integer("izinkan_terlambat", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    skorMaksimal: integer("skor_maksimal").notNull().default(100),
+    lampiranUrl: text("lampiran_url"),
+    lampiranNama: text("lampiran_nama"),
+    lampiranSize: integer("lampiran_size"),
+    lampiranStorageProvider: text("lampiran_storage_provider", {
+      enum: ["BLOB_PRIVATE", "LOCAL", "EXTERNAL"],
+    }),
+    status: text("status", {
+      enum: ["Aktif", "Ditutup", "Draf"],
+    })
+      .notNull()
+      .default("Aktif"),
+    createdAt: text("created_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+    updatedAt: text("updated_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (table) => [
+    index("lms_assignments_scope_idx").on(
+      table.kelas,
+      table.mapel,
+      table.periode
+    ),
+    index("lms_assignments_teacher_idx").on(table.teacherId),
+    index("lms_assignments_status_idx").on(table.status),
+    index("lms_assignments_deadline_idx").on(table.batasWaktu),
+  ]
+);
+
+// --- Learning Management System: Pengumpulan & Penilaian Tugas (Fitur 10) ---
+export const lmsSubmissions = sqliteTable(
+  "lms_submissions",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    assignmentId: text("assignment_id").notNull(),
+    studentId: text("student_id").notNull(),
+    catatanSiswa: text("catatan_siswa"),
+    fileUrl: text("file_url"),
+    fileName: text("file_name"),
+    fileSize: integer("file_size"),
+    storageProvider: text("storage_provider", {
+      enum: ["BLOB_PRIVATE", "LOCAL", "EXTERNAL"],
+    }),
+    tautanJawaban: text("tautan_jawaban"),
+    submittedAt: text("submitted_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+    isLate: integer("is_late", { mode: "boolean" }).notNull().default(false),
+    nilai: real("nilai"),
+    umpanBalik: text("umpan_balik"),
+    status: text("status", {
+      enum: ["Dikumpulkan", "Terlambat", "Dinilai"],
+    })
+      .notNull()
+      .default("Dikumpulkan"),
+    gradedBy: text("graded_by"),
+    gradedByUserId: text("graded_by_user_id"),
+    gradedAt: text("graded_at"),
+    updatedAt: text("updated_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (table) => [
+    uniqueIndex("lms_submissions_assignment_student_idx").on(
+      table.assignmentId,
+      table.studentId
+    ),
+    index("lms_submissions_assignment_idx").on(table.assignmentId),
+    index("lms_submissions_student_idx").on(table.studentId),
+    index("lms_submissions_status_idx").on(table.status),
+  ]
+);
+
 // ============================================================
 // Type exports
 // ============================================================
@@ -777,3 +919,9 @@ export type NewLibraryBook = typeof libraryBooks.$inferInsert;
 export type LibraryLoan = typeof libraryLoans.$inferSelect;
 export type NewLibraryLoan = typeof libraryLoans.$inferInsert;
 export type LibrarySettingsRow = typeof librarySettings.$inferSelect;
+export type LmsMaterial = typeof lmsMaterials.$inferSelect;
+export type NewLmsMaterial = typeof lmsMaterials.$inferInsert;
+export type LmsAssignment = typeof lmsAssignments.$inferSelect;
+export type NewLmsAssignment = typeof lmsAssignments.$inferInsert;
+export type LmsSubmission = typeof lmsSubmissions.$inferSelect;
+export type NewLmsSubmission = typeof lmsSubmissions.$inferInsert;
