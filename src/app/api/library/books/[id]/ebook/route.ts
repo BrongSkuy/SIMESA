@@ -6,8 +6,6 @@ import {
 } from "@/lib/library-server";
 import { readPrivateFile, sanitizeFileName } from "@/lib/file-storage";
 import { logActivity } from "@/lib/audit-server";
-import { DEFAULT_SAMPLE_LIBRARY_BOOKS } from "@/lib/library";
-import { buildSampleSchoolModulePdf } from "@/lib/sample-ebook-pdf";
 
 export async function GET(
   request: NextRequest,
@@ -81,34 +79,8 @@ export async function GET(
   const relativePath = book.ebookUrl.replace(/^\/api\/library\/files\//, "");
 
   try {
-    let body: BodyInit | null = null;
     const found = await readPrivateFile(relativePath);
-    if (found) {
-      body = found.stream;
-    } else {
-      // Fallback in-memory untuk koleksi modul contoh bawaan pada serverless tanpa Blob token
-      const sampleSpec = DEFAULT_SAMPLE_LIBRARY_BOOKS.find(
-        (s) =>
-          s.kodeBuku.toUpperCase() === book.kodeBuku.toUpperCase() &&
-          s.sampleChapters &&
-          s.sampleChapters.length > 0
-      );
-      if (sampleSpec && sampleSpec.sampleChapters) {
-        const generated = buildSampleSchoolModulePdf({
-          kodeBuku: sampleSpec.kodeBuku,
-          judul: book.judul,
-          penulis: book.penulis,
-          penerbit: book.penerbit || sampleSpec.penerbit,
-          tahunTerbit: book.tahunTerbit || sampleSpec.tahunTerbit,
-          kategori: book.kategori,
-          deskripsi: book.deskripsi || sampleSpec.deskripsi,
-          chapters: sampleSpec.sampleChapters,
-        });
-        body = new Uint8Array(generated);
-      }
-    }
-
-    if (!body) {
+    if (!found) {
       return NextResponse.json(
         { error: "Berkas E-Book tidak ditemukan di penyimpanan sekolah" },
         { status: 404 }
@@ -137,17 +109,22 @@ export async function GET(
       });
     }
 
-    return new NextResponse(body, {
+    const headers: Record<string, string> = {
+      "Content-Type": found.contentType || "application/pdf",
+      "Content-Disposition": isDownload
+        ? `attachment; filename="${safePdfName}"`
+        : "inline",
+      "Cache-Control": "private, no-store, no-cache, must-revalidate, max-age=0",
+      Pragma: "no-cache",
+      "X-Content-Type-Options": "nosniff",
+    };
+    if (found.contentLength && found.contentLength > 0) {
+      headers["Content-Length"] = String(found.contentLength);
+    }
+
+    return new NextResponse(found.stream, {
       status: 200,
-      headers: {
-        "Content-Type": "application/pdf",
-        "Content-Disposition": isDownload
-          ? `attachment; filename="${safePdfName}"`
-          : "inline",
-        "Cache-Control": "private, no-store, no-cache, must-revalidate, max-age=0",
-        Pragma: "no-cache",
-        "X-Content-Type-Options": "nosniff",
-      },
+      headers,
     });
   } catch (error: unknown) {
     const message =

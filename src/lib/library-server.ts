@@ -34,8 +34,6 @@ import {
 import { getTodayWIB } from "@/lib/utils";
 import type { RequestAuthContext } from "@/lib/rbac-server";
 import { isValidCode128B } from "@/lib/barcode";
-import { storePrivateFile } from "@/lib/file-storage";
-import { buildSampleSchoolModulePdf } from "@/lib/sample-ebook-pdf";
 
 let sampleEbookMigrationPromise: Promise<void> | null = null;
 
@@ -84,16 +82,33 @@ function mapBookToDto(
   };
 }
 
+const LEGACY_SAMPLE_BOOK_TITLES = new Set([
+  "Dasar-Dasar Aerodinamika Pesawat Udara",
+  "Prosedur Keselamatan Hangar dan Pemeliharaan Rangka",
+  "Matematika Terapan Teknik SMK",
+  "Fisika Mekanika dan Termodinamika",
+  "Kamus Istilah Teknik Penerbangan Inggris Indonesia",
+  "Etika Profesi dan Budaya Kerja Industri Dirgantara",
+]);
+
+const LEGACY_DUMMY_EBOOK_FILENAMES = new Set([
+  "Dasar-Aerodinamika-Pesawat-Udara.pdf",
+  "Prosedur-Keselamatan-Hangar-SMKPD.pdf",
+  "Fisika-Mekanika-dan-Termodinamika.pdf",
+  "Etika-Profesi-Industri-Dirgantara.pdf",
+]);
+
 /**
- * Memastikan koleksi contoh bawaan yang sebelumnya memakai tautan eksternal (`faa.gov` / `openstax.org`)
- * otomatis dimigrasikan ke berkas PDF internal privat sekolah sehingga langsung terbaca di In-App Reader.
+ * Memastikan koleksi contoh bawaan yang sebelumnya memakai berkas dummy generator
+ * (`sample-bk-*.pdf`) atau tautan eksternal otomatis dimigrasikan ke berkas PDF asli resmi
+ * di `src/data/library-ebooks/` beserta metadata buku yang sinkron.
  */
 export async function ensureSampleInternalEbooksMigrated(): Promise<void> {
   if (!sampleEbookMigrationPromise) {
     sampleEbookMigrationPromise = (async () => {
       await ensureLibraryTables();
       const sampleWithEbook = DEFAULT_SAMPLE_LIBRARY_BOOKS.filter(
-        (s) => s.jenisBuku !== "Fisik" && s.sampleChapters && s.ebookFileName
+        (s) => s.jenisBuku !== "Fisik" && Boolean(s.ebookFileName)
       );
       if (sampleWithEbook.length === 0) return;
 
@@ -106,58 +121,39 @@ export async function ensureSampleInternalEbooksMigrated(): Promise<void> {
 
       const nowIso = new Date().toISOString();
       for (const row of existingRows) {
-        const needsMigration =
+        const spec = sampleWithEbook.find((s) => s.kodeBuku === row.kodeBuku);
+        if (!spec || !spec.ebookFileName) continue;
+
+        const targetUrl = `/api/library/files/library/${spec.ebookFileName}`;
+        if (row.ebookUrl === targetUrl && row.ebookFileName === spec.ebookFileName) {
+          continue;
+        }
+
+        const isLegacyUrl =
           !row.ebookUrl ||
           !row.ebookUrl.startsWith("/api/library/files/library/") ||
-          row.ebookStorageProvider === "EXTERNAL";
-        if (!needsMigration) continue;
+          row.ebookStorageProvider === "EXTERNAL" ||
+          /\/library\/sample-bk-[a-z0-9-]+\.pdf$/i.test(row.ebookUrl) ||
+          Boolean(row.ebookFileName && LEGACY_DUMMY_EBOOK_FILENAMES.has(row.ebookFileName));
 
-        const spec = sampleWithEbook.find((s) => s.kodeBuku === row.kodeBuku);
-        if (!spec || !spec.sampleChapters || !spec.ebookFileName) continue;
+        const isLegacyTitle = LEGACY_SAMPLE_BOOK_TITLES.has(row.judul);
 
-        const hasBlobToken = Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
-        const isServerless = Boolean(
-          process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME
-        );
-
-        let nextUrl = `/api/library/files/library/sample-${spec.kodeBuku.toLowerCase()}.pdf`;
-        let nextProvider: "BLOB_PRIVATE" | "LOCAL" = "LOCAL";
-        let nextFileName = spec.ebookFileName;
-
-        // Di lingkungan lokal atau saat Vercel Blob tersedia, simpan berkas fisiknya juga
-        if (hasBlobToken || !isServerless) {
-          try {
-            const pdfBuffer = buildSampleSchoolModulePdf({
-              kodeBuku: spec.kodeBuku,
-              judul: spec.judul,
-              penulis: spec.penulis,
-              penerbit: spec.penerbit,
-              tahunTerbit: spec.tahunTerbit,
-              kategori: spec.kategori,
-              deskripsi: spec.deskripsi,
-              chapters: spec.sampleChapters,
-            });
-            const stored = await storePrivateFile({
-              module: "library",
-              fileName: spec.ebookFileName,
-              buffer: pdfBuffer,
-              contentType: "application/pdf",
-              apiBasePath: "/api/library/files",
-            });
-            nextUrl = stored.url;
-            nextProvider = stored.storageProvider;
-            nextFileName = stored.fileName;
-          } catch {
-            // Fallback deterministik: endpoint ebook akan merender modul contoh langsung dari memori
-          }
-        }
+        // Jangan menimpa buku yang sudah diganti berkas PDF unggahan khusus oleh staf/admin
+        if (!isLegacyUrl && !isLegacyTitle) continue;
 
         await db
           .update(libraryBooks)
           .set({
-            ebookUrl: nextUrl,
-            ebookStorageProvider: nextProvider,
-            ebookFileName: nextFileName,
+            isbn: spec.isbn,
+            judul: spec.judul,
+            penulis: spec.penulis,
+            penerbit: spec.penerbit,
+            tahunTerbit: spec.tahunTerbit,
+            jenisBuku: spec.jenisBuku,
+            deskripsi: spec.deskripsi,
+            ebookUrl: targetUrl,
+            ebookStorageProvider: "LOCAL",
+            ebookFileName: spec.ebookFileName,
             updatedAt: nowIso,
           })
           .where(eq(libraryBooks.id, row.id));
@@ -1509,6 +1505,7 @@ export async function getLibraryStats(
   authCtx: RequestAuthContext
 ): Promise<LibraryStatsDTO> {
   await ensureLibraryTables();
+  await ensureSampleInternalEbooksMigrated();
   const isSchoolScope =
     authCtx.access.canManageLibrary || authCtx.access.isExecutiveReadOnly;
 
@@ -1635,7 +1632,7 @@ export async function seedDefaultLibraryCatalog(): Promise<{
     .all();
   const existingCodeSet = new Set(existingSampleRows.map((r) => r.kodeBuku));
 
-  // Siapkan berkas PDF contoh internal hanya untuk koleksi contoh yang belum ada di DB
+  // Tautkan koleksi contoh ke berkas PDF asli bawaan yang tersimpan privat di src/data/library-ebooks/
   const preparedSamples: Array<{
     sample: (typeof DEFAULT_SAMPLE_LIBRARY_BOOKS)[number];
     ebookUrl: string | null;
@@ -1643,50 +1640,14 @@ export async function seedDefaultLibraryCatalog(): Promise<{
     ebookFileName: string | null;
   }> = [];
 
-  const hasBlobToken = Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
-  const isServerless = Boolean(
-    process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME
-  );
-
   for (const sample of DEFAULT_SAMPLE_LIBRARY_BOOKS) {
     if (existingCodeSet.has(sample.kodeBuku)) continue;
-    if (sample.jenisBuku !== "Fisik" && sample.sampleChapters && sample.ebookFileName) {
-      let ebookUrl = `/api/library/files/library/sample-${sample.kodeBuku.toLowerCase()}.pdf`;
-      let ebookStorageProvider: "BLOB_PRIVATE" | "LOCAL" = "LOCAL";
-      let ebookFileName = sample.ebookFileName;
-
-      if (hasBlobToken || !isServerless) {
-        try {
-          const pdfBuffer = buildSampleSchoolModulePdf({
-            kodeBuku: sample.kodeBuku,
-            judul: sample.judul,
-            penulis: sample.penulis,
-            penerbit: sample.penerbit,
-            tahunTerbit: sample.tahunTerbit,
-            kategori: sample.kategori,
-            deskripsi: sample.deskripsi,
-            chapters: sample.sampleChapters,
-          });
-          const stored = await storePrivateFile({
-            module: "library",
-            fileName: sample.ebookFileName,
-            buffer: pdfBuffer,
-            contentType: "application/pdf",
-            apiBasePath: "/api/library/files",
-          });
-          ebookUrl = stored.url;
-          ebookStorageProvider = stored.storageProvider;
-          ebookFileName = stored.fileName;
-        } catch {
-          // Fallback: endpoint ebook akan merender modul contoh langsung dari memori
-        }
-      }
-
+    if (sample.jenisBuku !== "Fisik" && sample.ebookFileName) {
       preparedSamples.push({
         sample,
-        ebookUrl,
-        ebookStorageProvider,
-        ebookFileName,
+        ebookUrl: `/api/library/files/library/${sample.ebookFileName}`,
+        ebookStorageProvider: "LOCAL",
+        ebookFileName: sample.ebookFileName,
       });
     } else {
       preparedSamples.push({

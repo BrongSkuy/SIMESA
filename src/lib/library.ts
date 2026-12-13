@@ -64,42 +64,23 @@ export interface DefaultSampleLibraryBook {
   stokTotal: number;
   deskripsi: string;
   ebookFileName?: string;
-  sampleChapters?: Array<{ heading: string; paragraphs: string[] }>;
 }
 
 export const DEFAULT_SAMPLE_LIBRARY_BOOKS: readonly DefaultSampleLibraryBook[] = [
   {
     kodeBuku: "BK-PNB-001",
-    isbn: "978-602-1234-01-1",
-    judul: "Dasar-Dasar Aerodinamika Pesawat Udara",
-    penulis: "Ir. Bambang Dirgantara, M.T.",
-    penerbit: "Pustaka Penerbangan Nusantara",
-    tahunTerbit: 2024,
+    isbn: "FAA-H-8083-25C-CH04",
+    judul: "Principles of Flight — Pilot's Handbook of Aeronautical Knowledge (FAA-H-8083-25C Ch. 4)",
+    penulis: "Federal Aviation Administration",
+    penerbit: "U.S. Department of Transportation (FAA)",
+    tahunTerbit: 2023,
     kategori: "Penerbangan",
     jenisBuku: "Keduanya",
     lokasiRak: "Rak A-01",
     stokTotal: 6,
     deskripsi:
-      "Pengantar prinsip gaya angkat, hambatan udara, profil sayap, serta stabilitas terbang untuk siswa jurusan teknologi pesawat udara.",
-    ebookFileName: "Dasar-Aerodinamika-Pesawat-Udara.pdf",
-    sampleChapters: [
-      {
-        heading: "Empat Gaya Utama Penerbangan",
-        paragraphs: [
-          "Pesawat udara dapat melayang stabil di atmosfer karena keseimbangan antara empat gaya aerodinamika utama, yaitu Gaya Angkat (Lift), Gaya Berat (Weight), Gaya Dorong (Thrust), dan Gaya Hambat (Drag).",
-          "Pada penerbangan jelajah datar (straight and level flight), besar Lift setara dengan Weight, sedangkan Thrust menandingi Drag. Perubahan sudut serang (angle of attack) dan kecepatan aliran udara akan langsung memengaruhi besarnya gaya angkat yang dihasilkan profil sayap (airfoil).",
-          "Hukum Bernoulli dan Hukum Ketiga Newton bekerja saling melengkapi untuk menjelaskan perbedaan tekanan udara di permukaan atas dan bawah sayap serta pembelokan aliran udara ke arah bawah (downwash).",
-        ],
-      },
-      {
-        heading: "Profil Airfoil, Stall, dan Stabilitas Terbang",
-        paragraphs: [
-          "Bentuk geometri airfoil mencakup leading edge, trailing edge, chord line, dan camber. Semakin besar kelengkungan camber, semakin tinggi koefisien gaya angkat pada kecepatan rendah, sehingga sangat berguna saat fase lepas landas dan pendaratan.",
-          "Kondisi stall terjadi apabila sudut serang melampaui batas kritis (critical angle of attack), menyebabkan pemisahan aliran udara di permukaan atas sayap dan penurunan gaya angkat secara drastis. Pemulihan stall dilakukan dengan menurunkan hidung pesawat untuk mengurangi sudut serang serta menambah daya dorong secara terkendali.",
-          "Stabilitas pesawat terbagi menjadi tiga sumbu: sumbu longitudinal (roll dikendalikan aileron), sumbu lateral (pitch dikendalikan elevator), dan sumbu vertikal (yaw dikendalikan rudder).",
-        ],
-      },
-    ],
+      "Buku panduan resmi FAA tentang prinsip aerodinamika pesawat udara, hukum Bernoulli dan Newton, desain airfoil, gaya angkat, hambatan, serta stabilitas terbang.",
+    ebookFileName: "faa-phak-ch4-principles-of-flight.pdf",
   },
   {
     kodeBuku: "BK-PNB-002",
@@ -117,97 +98,63 @@ export const DEFAULT_SAMPLE_LIBRARY_BOOKS: readonly DefaultSampleLibraryBook[] =
   },
   {
     kodeBuku: "BK-PNB-003",
-    isbn: "978-602-1234-03-5",
-    judul: "Prosedur Keselamatan Hangar dan Pemeliharaan Rangka",
-    penulis: "Capt. Rahmat Hidayat",
-    penerbit: "Dirgantara Press",
-    tahunTerbit: 2024,
+    isbn: "FAA-H-8083-25C-CH10",
+    judul: "Weight and Balance — Pilot's Handbook of Aeronautical Knowledge (FAA-H-8083-25C Ch. 10)",
+    penulis: "Federal Aviation Administration",
+    penerbit: "U.S. Department of Transportation (FAA)",
+    tahunTerbit: 2023,
     kategori: "Penerbangan",
     jenisBuku: "E-Book",
     lokasiRak: "Digital-01",
     stokTotal: 1,
     deskripsi:
-      "Modul keselamatan kerja di area apron dan hangar pemeliharaan pesawat sesuai standar kelaikudaraan.",
-    ebookFileName: "Prosedur-Keselamatan-Hangar-SMKPD.pdf",
-    sampleChapters: [
-      {
-        heading: "Standar Alat Pelindung Diri dan Pencegahan FOD",
-        paragraphs: [
-          "Setiap teknisi dan peserta didik yang memasuki area hangar maupun apron wajib mengenakan Alat Pelindung Diri (APD) lengkap, meliputi sepatu keselamatan anti-statis, pelindung pendengaran (ear muff), kacamata pelindung, serta rompi visibilitas tinggi.",
-          "Foreign Object Debris (FOD) seperti baut terlepas, potongan kawat pengaman, atau alat kerja yang tertinggal di dekat mesin pesawat dapat menyebabkan kerusakan fatal pada bilah kompresor dan sistem kendali terbang.",
-          "Penerapan prinsip tool control wajib dilakukan sebelum dan sesudah praktik dengan mencocokkan jumlah peralatan pada shadow board serta melakukan inspeksi visual menyeluruh di sekitar area kerja.",
-        ],
-      },
-      {
-        heading: "Prosedur Grounding, Pemadaman Kebakaran, dan Inspeksi Rangka",
-        paragraphs: [
-          "Sebelum melakukan pengisian bahan bakar, pencucian komponen, atau perawatan kelistrikan, rangka pesawat wajib dihubungkan ke titik grounding elektrostatis hangar untuk mencegah percikan listrik statis.",
-          "Seluruh petugas harus memahami lokasi titik kumpul darurat, jalur evakuasi, serta pemilihan alat pemadam api ringan (APAR) kelas B dan C untuk kebakaran bahan bakar avtur maupun panel kelistrikan avionika.",
-          "Pemeriksaan struktur rangka pesawat mencakup deteksi dini korosi, keretakan mikro di sekitar paku keling (rivet), serta pencatatan teliti pada lembar logbook perawatan sesuai standar kelaikudaraan.",
-        ],
-      },
-    ],
+      "Panduan resmi keselamatan perhitungan berat muatan, titik pusat gravitasi (Center of Gravity), dan batas keseimbangan pesawat udara sebelum penerbangan.",
+    ebookFileName: "faa-phak-ch10-weight-and-balance.pdf",
   },
   {
     kodeBuku: "BK-PLJ-001",
-    isbn: "978-602-244-101-2",
-    judul: "Matematika Terapan Teknik SMK",
-    penulis: "Dra. Sri Wahyuni, M.Pd.",
-    penerbit: "Erlangga Pendidikan",
-    tahunTerbit: 2024,
+    isbn: "978-602-427-115-2",
+    judul: "Matematika untuk SMA/MA/SMK/MAK Kelas X",
+    penulis: "Bornok Sinaga, Pardomuan N.J.M. Sinambela, dkk.",
+    penerbit: "Kementerian Pendidikan dan Kebudayaan RI",
+    tahunTerbit: 2017,
     kategori: "Pelajaran",
-    jenisBuku: "Fisik",
+    jenisBuku: "Keduanya",
     lokasiRak: "Rak B-01",
     stokTotal: 10,
     deskripsi:
-      "Materi aljabar vektor, trigonometri terapan, dan kalkulus dasar untuk kebutuhan teknik penerbangan.",
+      "Buku teks resmi Kemendikbud RI membahas persamaan nilai mutlak, sistem persamaan linear, fungsi, dan trigonometri untuk kelas X SMA dan SMK.",
+    ebookFileName: "kemdikbud-matematika-kelas-x.pdf",
   },
   {
     kodeBuku: "BK-PLJ-002",
-    isbn: "978-602-244-102-9",
-    judul: "Fisika Mekanika dan Termodinamika",
-    penulis: "Prof. Agus Santoso",
-    penerbit: "Graha Ilmu",
-    tahunTerbit: 2023,
+    isbn: "978-602-427-946-2",
+    judul: "Fisika untuk SMA/MA/SMK Kelas XI (Kurikulum Merdeka)",
+    penulis: "Marianna Magdalena Radjawane, Alvius Tinambunan, Suntar Jono",
+    penerbit: "Pusat Perbukuan Kemendikbudristek",
+    tahunTerbit: 2022,
     kategori: "Pelajaran",
     jenisBuku: "Keduanya",
     lokasiRak: "Rak B-02",
     stokTotal: 8,
     deskripsi:
-      "Pembahasan hukum gerak, fluida dinamika, dan prinsip mesin turbin gas untuk kelas X dan XI.",
-    ebookFileName: "Fisika-Mekanika-dan-Termodinamika.pdf",
-    sampleChapters: [
-      {
-        heading: "Dinamika Fluida dan Persamaan Kontinuitas",
-        paragraphs: [
-          "Fluida ideal yang mengalir tunak melalui saluran berpenampang variabel memenuhi persamaan kontinuitas A1 x v1 = A2 x v2. Ketika luas penampang menyempit, kelajuan aliran fluida meningkat sebanding dengan rasio luas penampang.",
-          "Penerapan prinsip venturi digunakan secara luas pada karburator mesin piston pesawat ringan, sistem pitot-static pengukur kecepatan udara (Airspeed Indicator), serta profil sayap pesawat.",
-          "Memahami pengaruh kerapatan udara (density altitude) terhadap performa mesin dan gaya angkat membantu taruna memperhitungkan jarak lepas landas pada suhu dan ketinggian bandara yang berbeda.",
-        ],
-      },
-      {
-        heading: "Siklus Brayton pada Mesin Turbin Gas",
-        paragraphs: [
-          "Mesin jet dan turboprop bekerja berdasarkan siklus termodinamika Brayton yang terdiri atas empat tahapan berkesinambungan: hisap dan kompresi adiabatik, pembakaran isobarik, ekspansi adiabatik pada turbin, serta pembuangan gas panas melalui nosel.",
-          "Efisiensi termal mesin turbin gas meningkat seiring kenaikan rasio tekanan kompresor dan ketahanan material sudu turbin terhadap temperatur pembakaran tinggi.",
-          "Latihan perhitungan kalor, kerja mekanis, dan efisiensi daya dorong menjadi fondasi penting sebelum siswa mempelajari pemeliharaan powerplant pesawat udara.",
-        ],
-      },
-    ],
+      "Buku siswa resmi Kurikulum Merdeka membahas vektor, kinematika, dinamika gerak, fluida statis dan dinamis, gelombang, kalor, serta termodinamika.",
+    ebookFileName: "kemdikbud-fisika-kelas-xi.pdf",
   },
   {
     kodeBuku: "BK-REF-001",
-    isbn: "978-602-500-011-4",
-    judul: "Kamus Istilah Teknik Penerbangan Inggris Indonesia",
-    penulis: "Tim Kurikulum SMKPD",
-    penerbit: "Balai Pustaka Teknik",
-    tahunTerbit: 2025,
+    isbn: "FAA-H-8083-25C-GLOS",
+    judul: "Aviation Glossary — Kamus Istilah Penerbangan Resmi (FAA-H-8083-25C)",
+    penulis: "Federal Aviation Administration",
+    penerbit: "U.S. Department of Transportation (FAA)",
+    tahunTerbit: 2023,
     kategori: "Referensi",
-    jenisBuku: "Fisik",
+    jenisBuku: "Keduanya",
     lokasiRak: "Rak R-01",
     stokTotal: 5,
     deskripsi:
-      "Referensi ribuan istilah teknis mesin pesawat, kelistrikan udara, dan komunikasi menara pengawas.",
+      "Glosarium resmi istilah teknis penerbangan, navigasi udara, meteorologi aviasi, struktur pesawat, serta operasional bandar udara.",
+    ebookFileName: "faa-phak-glossary-aviation-terms.pdf",
   },
   {
     kodeBuku: "BK-FKS-001",
@@ -225,36 +172,18 @@ export const DEFAULT_SAMPLE_LIBRARY_BOOKS: readonly DefaultSampleLibraryBook[] =
   },
   {
     kodeBuku: "BK-UMM-001",
-    isbn: "978-602-990-012-7",
-    judul: "Etika Profesi dan Budaya Kerja Industri Dirgantara",
-    penulis: "Drs. M. Cholil, S.Pd.",
-    penerbit: "Dirgantara Press",
-    tahunTerbit: 2025,
+    isbn: "978-602-427-091-9",
+    judul: "Pendidikan Pancasila dan Kewarganegaraan SMA/MA/SMK/MAK Kelas X",
+    penulis: "Nuryadi, Tolib",
+    penerbit: "Kementerian Pendidikan dan Kebudayaan RI",
+    tahunTerbit: 2017,
     kategori: "Umum",
     jenisBuku: "Keduanya",
     lokasiRak: "Rak U-01",
     stokTotal: 6,
     deskripsi:
-      "Panduan sikap kerja presisi, kedisiplinan, dan standar keselamatan kerja sebelum praktik kerja lapangan.",
-    ebookFileName: "Etika-Profesi-Industri-Dirgantara.pdf",
-    sampleChapters: [
-      {
-        heading: "Integritas, Presisi, dan Budaya Keselamatan",
-        paragraphs: [
-          "Industri penerbangan menuntut ketepatan kerja tanpa toleransi terhadap kelalaian. Setiap langkah pemeriksaan dan pencatatan teknis harus didasarkan pada manual resmi (Aircraft Maintenance Manual), bukan hafalan semata.",
-          "Budaya keselamatan (safety culture) mendorong setiap personel untuk berani melaporkan potensi ketidaksesuaian prosedur sedini mungkin demi keselamatan penumpang dan awak penerbangan.",
-          "Kedisiplinan waktu, kerapian seragam, serta ketertiban administrasi di lingkungan SMK Penerbangan Dirgantara merupakan latihan langsung menuju standar kerja profesional.",
-        ],
-      },
-      {
-        heading: "Komunikasi Tim dan Persiapan Praktik Kerja Lapangan",
-        paragraphs: [
-          "Kerja sama tim lintas divisi di hangar membutuhkan komunikasi yang jelas, singkat, dan terverifikasi (read-back), terutama saat serah terima shift perawatan atau pemindahan peralatan berat.",
-          "Menjaga kerahasiaan dokumen teknis perusahaan dan mematuhi tata tertib area terbatas bandara adalah bagian tak terpisahkan dari etika profesi insan dirgantara.",
-          "Peserta didik diharapkan menyiapkan portofolio kompetensi, kesehatan fisik, serta mental tangguh sebelum memasuki dunia usaha dan dunia industri penerbangan.",
-        ],
-      },
-    ],
+      "Buku siswa resmi Kemendikbud RI membahas nilai Pancasila, ketatanegaraan, wawasan nusantara, dan integrasi nasional bagi peserta didik SMA dan SMK.",
+    ebookFileName: "kemdikbud-ppkn-kelas-x.pdf",
   },
 ];
 

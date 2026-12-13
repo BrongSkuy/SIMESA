@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import { describe, expect, it } from "vitest";
 import {
   CODE128_PATTERNS,
@@ -18,7 +20,6 @@ import {
   type LibraryLoanDTO,
 } from "../library";
 import { canAccessNavHref, computeModuleAccess } from "../rbac";
-import { buildSampleSchoolModulePdf } from "../sample-ebook-pdf";
 
 describe("Encoder Barcode Code-128B (Fitur 8 Perpustakaan Digital)", () => {
   it("memastikan seluruh 106 pola simbol Code-128 memiliki lebar total 11 modul dengan paritas genap-ganjil yang sah", () => {
@@ -141,33 +142,35 @@ describe("Aturan Bisnis Peminjaman, Denda & Keamanan Tautan Perpustakaan", () =>
     expect(formatRupiah(12500)).toMatch(/^Rp 12[.,]500$/);
   });
 
-  it("memastikan seluruh 8 buku katalog contoh memiliki kode Code-128B unik dan modul PDF internal valid", () => {
+  it("memastikan seluruh 8 buku katalog contoh memiliki kode Code-128B unik dan berkas PDF asli valid", () => {
     expect(DEFAULT_SAMPLE_LIBRARY_BOOKS).toHaveLength(8);
+    const ebooksDir = path.resolve(process.cwd(), "src", "data", "library-ebooks");
     const codes = new Set<string>();
+    let ebookCount = 0;
     for (const book of DEFAULT_SAMPLE_LIBRARY_BOOKS) {
       expect(isValidCode128B(book.kodeBuku)).toBe(true);
       expect(codes.has(book.kodeBuku)).toBe(false);
       codes.add(book.kodeBuku);
       if (book.jenisBuku !== "Fisik") {
+        ebookCount++;
         expect(book.ebookFileName).toMatch(/\.pdf$/i);
-        expect(book.sampleChapters?.length).toBeGreaterThan(0);
+        const fullPath = path.join(ebooksDir, book.ebookFileName!);
+        expect(fs.existsSync(fullPath)).toBe(true);
 
-        const pdfBuf = buildSampleSchoolModulePdf({
-          kodeBuku: book.kodeBuku,
-          judul: book.judul,
-          penulis: book.penulis,
-          penerbit: book.penerbit,
-          tahunTerbit: book.tahunTerbit,
-          kategori: book.kategori,
-          deskripsi: book.deskripsi,
-          chapters: book.sampleChapters!,
-        });
-        const pdfText = pdfBuf.toString("latin1");
-        expect(pdfText.startsWith("%PDF-1.4")).toBe(true);
-        expect(pdfText.trimEnd().endsWith("%%EOF")).toBe(true);
-        expect(pdfText).toContain(`/Count ${book.sampleChapters!.length + 1}`);
+        const stat = fs.statSync(fullPath);
+        expect(stat.size).toBeGreaterThan(100_000);
+
+        const fd = fs.openSync(fullPath, "r");
+        try {
+          const headerBuf = Buffer.alloc(5);
+          fs.readSync(fd, headerBuf, 0, 5, 0);
+          expect(headerBuf.toString("ascii")).toBe("%PDF-");
+        } finally {
+          fs.closeSync(fd);
+        }
       }
     }
+    expect(ebookCount).toBe(6);
   });
 
   it("menampilkan estimasi denda berjalan pada laporan PDF untuk pinjaman aktif terlambat", () => {

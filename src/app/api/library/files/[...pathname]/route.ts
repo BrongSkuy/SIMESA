@@ -39,15 +39,19 @@ export async function GET(
     }
 
     const body: BodyInit = found.stream;
+    const headers: Record<string, string> = {
+      "Content-Type": found.contentType || "application/pdf",
+      "Content-Disposition": `inline; filename="${found.fileName}"`,
+      "Cache-Control": "private, no-store, max-age=0",
+      "X-Content-Type-Options": "nosniff",
+    };
+    if (found.contentLength && found.contentLength > 0) {
+      headers["Content-Length"] = String(found.contentLength);
+    }
 
     return new NextResponse(body, {
       status: 200,
-      headers: {
-        "Content-Type": found.contentType || "application/pdf",
-        "Content-Disposition": `inline; filename="${found.fileName}"`,
-        "Cache-Control": "private, no-store, max-age=0",
-        "X-Content-Type-Options": "nosniff",
-      },
+      headers,
     });
   } catch (error: unknown) {
     const message =

@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     "scratch-clear-db.ts",
     "test-auth.ts",
     "workers/**",
+    "public/pdf.worker.min.mjs",
+    "public/pdfjs-wasm/**",
   ]),
 ]);
 

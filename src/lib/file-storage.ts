@@ -1,6 +1,8 @@
 import os from "os";
 import path from "path";
-import { mkdir, readFile, writeFile, unlink } from "fs/promises";
+import { createReadStream } from "fs";
+import { mkdir, stat, writeFile, unlink } from "fs/promises";
+import { Readable } from "stream";
 import { put, get, del } from "@vercel/blob";
 
 export const MAX_PRIVATE_UPLOAD_BYTES = Math.floor(4.5 * 1024 * 1024); // 4,5 MB
@@ -27,6 +29,13 @@ const LEGACY_PUBLIC_UPLOAD_ROOT = path.resolve(
   /*turbopackIgnore: true*/ process.cwd(),
   "public",
   "uploads"
+);
+
+const BUNDLED_LIBRARY_EBOOKS_ROOT = path.resolve(
+  /*turbopackIgnore: true*/ process.cwd(),
+  "src",
+  "data",
+  "library-ebooks"
 );
 
 /**
@@ -156,12 +165,14 @@ export async function storePrivateFile(params: {
 }
 
 /**
- * Membaca stream atau buffer berkas privat dari Vercel Blob atau fallback lokal.
+ * Membaca stream berkas privat dari Vercel Blob, direktori unggahan lokal,
+ * atau koleksi PDF resmi bawaan sekolah (`src/data/library-ebooks/`) secara streaming.
  */
 export async function readPrivateFile(rawPathname: string): Promise<{
   stream: ReadableStream<Uint8Array> | Uint8Array<ArrayBuffer>;
   contentType: string;
   fileName: string;
+  contentLength?: number;
 } | null> {
   const safePathname = assertSafeRelativePathname(rawPathname);
   const fileName = path.basename(safePathname);
@@ -174,27 +185,51 @@ export async function readPrivateFile(rawPathname: string): Promise<{
           stream: blobRes.stream,
           contentType: blobRes.blob.contentType || "application/pdf",
           fileName,
+          contentLength:
+            typeof blobRes.blob.size === "number" && blobRes.blob.size > 0
+              ? blobRes.blob.size
+              : undefined,
         };
       }
     } catch {
-      // Lanjutkan ke pengecekan fallback lokal apabila berkas disimpan lokal
+      // Lanjutkan ke pengecekan fallback lokal & koleksi bawaan apabila berkas tidak ada di Blob
     }
   }
 
-  const candidateRoots = IS_SERVERLESS_RO_FS
+  const candidatePaths: Array<{ root: string; fullPath: string }> = [];
+  const writableRoots = IS_SERVERLESS_RO_FS
     ? [LOCAL_UPLOAD_ROOT]
     : [LOCAL_UPLOAD_ROOT, LEGACY_PUBLIC_UPLOAD_ROOT];
-  for (const root of candidateRoots) {
-    const targetPath = path.resolve(/*turbopackIgnore: true*/ root, safePathname);
-    if (!targetPath.startsWith(root + path.sep)) {
+
+  for (const root of writableRoots) {
+    candidatePaths.push({
+      root,
+      fullPath: path.resolve(/*turbopackIgnore: true*/ root, safePathname),
+    });
+  }
+
+  // Fallback read-only koleksi PDF asli bawaan sekolah di src/data/library-ebooks/
+  if (safePathname.startsWith("library/") && !safePathname.slice("library/".length).includes("/")) {
+    candidatePaths.push({
+      root: BUNDLED_LIBRARY_EBOOKS_ROOT,
+      fullPath: path.resolve(/*turbopackIgnore: true*/ BUNDLED_LIBRARY_EBOOKS_ROOT, fileName),
+    });
+  }
+
+  for (const { root, fullPath } of candidatePaths) {
+    if (!fullPath.startsWith(root + path.sep)) {
       throw new Error("Jalur berkas lokal tidak diizinkan");
     }
     try {
-      const buffer = await readFile(targetPath);
+      const fileStat = await stat(fullPath);
+      if (!fileStat.isFile()) continue;
+      const nodeStream = createReadStream(fullPath);
+      const webStream = Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>;
       return {
-        stream: new Uint8Array(buffer),
+        stream: webStream,
         contentType: "application/pdf",
         fileName,
+        contentLength: fileStat.size,
       };
     } catch {
       // Coba direktori berikutnya
