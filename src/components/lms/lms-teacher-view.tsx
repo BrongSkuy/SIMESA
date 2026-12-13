@@ -268,8 +268,12 @@ export function LmsTeacherView({
     }
     setExportingSummary(true);
     try {
+      const periodeLabel =
+        selectedPeriode === "all"
+          ? "Semua Periode"
+          : selectedPeriode || "Semua Periode";
       await downloadStyledExcel(
-        `Rekap_Tugas_LMS_${selectedPeriode || "Semua"}.xlsx`,
+        `Rekap_Tugas_LMS_${selectedPeriode === "all" || !selectedPeriode ? "Semua" : selectedPeriode}.xlsx`,
         [
           {
             name: "Rekap Tugas LMS",
@@ -277,7 +281,7 @@ export function LmsTeacherView({
             theme: "navy",
             landscape: true,
             metadata: [
-              { label: "Periode", value: selectedPeriode || "Semua Periode" },
+              { label: "Periode", value: periodeLabel },
               {
                 label: "Kelas",
                 value: selectedKelas === "all" ? "Semua Kelas" : selectedKelas,
@@ -460,7 +464,10 @@ export function LmsTeacherView({
               {stats?.tingkatPengumpulanPersen ?? 0}%
             </span>
           ),
-          sublabel: selectedPeriode || "Periode aktif",
+          sublabel:
+            selectedPeriode === "all"
+              ? "Semua Periode"
+              : selectedPeriode || "Periode aktif",
           tone: "emerald",
         },
       ]}
@@ -1109,7 +1116,11 @@ export function LmsTeacherView({
         open={materialDialogOpen}
         onOpenChange={setMaterialDialogOpen}
         editingMaterial={editingMaterial}
-        activePeriode={selectedPeriode || context?.activePeriode || ""}
+        activePeriode={
+          selectedPeriode && selectedPeriode !== "all"
+            ? selectedPeriode
+            : context?.activePeriode || ""
+        }
         teachingScope={context?.teachingScope || []}
         onSaved={() => void fetchAll(selectedPeriode, true)}
       />
@@ -1125,7 +1136,11 @@ export function LmsTeacherView({
         open={assignmentDialogOpen}
         onOpenChange={setAssignmentDialogOpen}
         editingAssignment={editingAssignment}
-        activePeriode={selectedPeriode || context?.activePeriode || ""}
+        activePeriode={
+          selectedPeriode && selectedPeriode !== "all"
+            ? selectedPeriode
+            : context?.activePeriode || ""
+        }
         teachingScope={context?.teachingScope || []}
         onSaved={() => void fetchAll(selectedPeriode, true)}
       />

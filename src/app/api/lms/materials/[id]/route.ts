@@ -14,6 +14,8 @@ import {
   authorizeLmsSubjectScope,
   cleanupLmsFileIfUnreferenced,
   getStudentProfileForLms,
+  resolvePrivateStorageProviderServer,
+  resolveValidLmsPeriode,
 } from "@/lib/lms-server";
 import {
   parseYouTubeEmbedUrl,
@@ -187,7 +189,11 @@ export async function PATCH(
         finalFileUrl = safeExt;
         finalStorageProvider = "EXTERNAL";
       } else {
-        finalStorageProvider = finalStorageProvider || "LOCAL";
+        finalStorageProvider = resolvePrivateStorageProviderServer(
+          finalFileUrl === existing.fileUrl
+            ? (existing.storageProvider as LmsStorageProvider | null)
+            : null
+        );
       }
       finalKontenTeks = null;
       finalVideoUrl = null;
@@ -257,7 +263,7 @@ export async function PATCH(
           body.deskripsi !== undefined ? body.deskripsi || null : existing.deskripsi,
         mapel: nextMapel,
         kelas: nextKelas,
-        periode: body.periode ?? existing.periode,
+        periode: resolveValidLmsPeriode(body.periode, existing.periode),
         teacherId:
           nextKelas !== existing.kelas || nextMapel !== existing.mapel
             ? newScope.teacherId

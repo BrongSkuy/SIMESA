@@ -13,6 +13,7 @@ import {
   AlertTriangle,
   Award,
   Link2,
+  Eye,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -39,6 +40,7 @@ import {
 
 interface LmsSubmitDialogProps {
   assignment: LmsAssignmentDto | null;
+  studentKelas?: string;
   readOnlyStudent?: boolean;
   onOpenChange: (open: boolean) => void;
   onSubmitted: () => void;
@@ -46,6 +48,7 @@ interface LmsSubmitDialogProps {
 
 export function LmsSubmitDialog({
   assignment,
+  studentKelas,
   readOnlyStudent = false,
   onOpenChange,
   onSubmitted,
@@ -82,13 +85,26 @@ export function LmsSubmitDialog({
 
   const sub = assignment.mySubmission || null;
   const isGraded = sub?.status === "Dinilai";
+  const isDifferentClass = Boolean(
+    studentKelas && assignment.kelas !== studentKelas
+  );
   const deadlineEval = evaluateSubmissionDeadline({
     batasWaktu: assignment.batasWaktu,
     izinkanTerlambat: assignment.izinkanTerlambat,
     status: assignment.status,
   });
   const canEditSubmission =
-    !readOnlyStudent && !isGraded && deadlineEval.canSubmit;
+    !readOnlyStudent &&
+    !isDifferentClass &&
+    !isGraded &&
+    deadlineEval.canSubmit;
+  const isAttachmentPreviewable = Boolean(
+    assignment.lampiranNama &&
+      /\.(pdf|jpg|jpeg|png)$/i.test(assignment.lampiranNama)
+  );
+  const isSubmissionFilePreviewable = Boolean(
+    fileName && /\.(pdf|jpg|jpeg|png)$/i.test(fileName)
+  );
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -243,13 +259,26 @@ export function LmsSubmitDialog({
                     </p>
                   </div>
                 </div>
-                <a
-                  href={assignment.lampiranUrl}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#1e3a8a] hover:bg-[#172554] px-2.5 py-1.5 text-[11px] font-semibold text-white shrink-0 transition-colors"
-                >
-                  <Download className="h-3 w-3" />
-                  Unduh Soal
-                </a>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {isAttachmentPreviewable && (
+                    <a
+                      href={`${assignment.lampiranUrl}?inline=1`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition-colors"
+                    >
+                      <Eye className="h-3 w-3" />
+                      Pratinjau
+                    </a>
+                  )}
+                  <a
+                    href={assignment.lampiranUrl}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#1e3a8a] hover:bg-[#172554] px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors"
+                  >
+                    <Download className="h-3 w-3" />
+                    Unduh Soal
+                  </a>
+                </div>
               </div>
             )}
           </div>
@@ -352,6 +381,17 @@ export function LmsSubmitDialog({
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
+                    {isSubmissionFilePreviewable && (
+                      <a
+                        href={`${fileUrl}?inline=1`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        <Eye className="h-3 w-3" />
+                        Pratinjau
+                      </a>
+                    )}
                     <a
                       href={fileUrl}
                       className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
@@ -441,7 +481,9 @@ export function LmsSubmitDialog({
                 <span>
                   {readOnlyStudent
                     ? "Akun siswa sedang berstatus nonaktif sehingga pengumpulan tugas tidak tersedia."
-                    : "Pengumpulan tugas sudah tidak dapat dilakukan karena batas waktu berakhir atau tugas telah ditutup."}
+                    : isDifferentClass
+                      ? "Tugas ini berasal dari kelas Anda sebelumnya sehingga hanya dapat dilihat sebagai riwayat."
+                      : "Pengumpulan tugas sudah tidak dapat dilakukan karena batas waktu berakhir atau tugas telah ditutup."}
                 </span>
               </div>
             )}

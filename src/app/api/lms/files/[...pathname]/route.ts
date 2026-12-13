@@ -67,6 +67,7 @@ export async function GET(
       "Content-Disposition": `${disposition}; filename="${found.fileName}"`,
       "Cache-Control": "private, no-store, max-age=0",
       "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
     };
     if (found.contentLength && found.contentLength > 0) {
       headers["Content-Length"] = String(found.contentLength);

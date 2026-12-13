@@ -15,6 +15,8 @@ import {
   getActivePeriodeServer,
   getStudentProfileForLms,
   getTeacherLmsScope,
+  resolvePrivateStorageProviderServer,
+  resolveValidLmsPeriode,
 } from "@/lib/lms-server";
 import {
   normalizeWibDeadline,
@@ -52,37 +54,57 @@ export async function GET(request: NextRequest) {
       if (!stu.ok) {
         return NextResponse.json({ error: stu.error }, { status: stu.status });
       }
-      conditions.push(eq(lmsAssignments.kelas, stu.student.kelas));
-      conditions.push(inArray(lmsAssignments.status, ["Aktif", "Ditutup"]));
+      const studentFilterConds = [...conditions];
+      studentFilterConds.push(inArray(lmsAssignments.status, ["Aktif", "Ditutup"]));
       if (mapelParam && mapelParam !== "all") {
-        conditions.push(eq(lmsAssignments.mapel, mapelParam));
+        studentFilterConds.push(eq(lmsAssignments.mapel, mapelParam));
       }
       if (statusParam && (statusParam === "Aktif" || statusParam === "Ditutup")) {
-        conditions.push(eq(lmsAssignments.status, statusParam));
+        studentFilterConds.push(eq(lmsAssignments.status, statusParam));
       }
 
-      const rows = await db
-        .select()
-        .from(lmsAssignments)
-        .where(and(...conditions))
-        .orderBy(desc(lmsAssignments.batasWaktu))
-        .all();
+      const [classRows, allMySubs] = await Promise.all([
+        db
+          .select()
+          .from(lmsAssignments)
+          .where(
+            and(
+              eq(lmsAssignments.kelas, stu.student.kelas),
+              ...studentFilterConds
+            )
+          )
+          .orderBy(desc(lmsAssignments.batasWaktu))
+          .all(),
+        db
+          .select()
+          .from(lmsSubmissions)
+          .where(eq(lmsSubmissions.studentId, stu.student.id))
+          .all(),
+      ]);
 
-      const asgIds = rows.map((r) => r.id);
-      const mySubs =
-        asgIds.length > 0
+      // Sertakan tugas dari kelas lama yang sudah memiliki riwayat pengumpulan siswa ini
+      const classRowIdSet = new Set(classRows.map((r) => r.id));
+      const extraSubmittedAsgIds = allMySubs
+        .map((s) => s.assignmentId)
+        .filter((aid) => !classRowIdSet.has(aid));
+      const extraRows =
+        extraSubmittedAsgIds.length > 0
           ? await db
               .select()
-              .from(lmsSubmissions)
+              .from(lmsAssignments)
               .where(
                 and(
-                  eq(lmsSubmissions.studentId, stu.student.id),
-                  inArray(lmsSubmissions.assignmentId, asgIds)
+                  inArray(lmsAssignments.id, extraSubmittedAsgIds),
+                  ...studentFilterConds
                 )
               )
               .all()
           : [];
-      const subMap = new Map(mySubs.map((s) => [s.assignmentId, s]));
+
+      const rows = [...classRows, ...extraRows].sort((a, b) =>
+        b.batasWaktu.localeCompare(a.batasWaktu)
+      );
+      const subMap = new Map(allMySubs.map((s) => [s.assignmentId, s]));
 
       const result: LmsAssignmentDto[] = rows
         .filter((r) =>
@@ -310,14 +332,14 @@ export async function POST(request: NextRequest) {
         finalLampiranProvider = "EXTERNAL";
       } else {
         finalLampiranUrl = body.lampiranUrl;
-        finalLampiranProvider = body.lampiranStorageProvider || "LOCAL";
+        finalLampiranProvider = resolvePrivateStorageProviderServer();
       }
       finalLampiranNama = body.lampiranNama || "lampiran-tugas";
       finalLampiranSize = body.lampiranSize ?? null;
     }
 
     const { activePeriode } = await getActivePeriodeServer();
-    const resolvedPeriode = body.periode || activePeriode;
+    const resolvedPeriode = resolveValidLmsPeriode(body.periode, activePeriode);
     const nowIso = new Date().toISOString();
 
     const [created] = await db

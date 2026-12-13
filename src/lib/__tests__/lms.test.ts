@@ -19,7 +19,11 @@ import {
   sanitizeFileName,
   validateLmsUpload,
 } from "@/lib/file-storage";
-import { assertLmsFileOwnership } from "@/lib/lms-server";
+import {
+  assertLmsFileOwnership,
+  resolvePrivateStorageProviderServer,
+  resolveValidLmsPeriode,
+} from "@/lib/lms-server";
 import { canAccessNavHref, computeModuleAccess } from "@/lib/rbac";
 
 function makeMockFile(
@@ -161,6 +165,27 @@ describe("Fitur 10 LMS — Validasi Unggahan Multi-Format & Keamanan Berkas", ()
       existingAllowedUrl: urlMilikA,
     });
     expect(unchanged.ok).toBe(true);
+  });
+
+  it("menentukan storageProvider secara otoritatif dan menolak nilai periode filter 'all'", () => {
+    expect(resolvePrivateStorageProviderServer("EXTERNAL")).toBe("LOCAL");
+    expect(resolvePrivateStorageProviderServer("BLOB_PRIVATE")).toBe(
+      "BLOB_PRIVATE"
+    );
+    expect(resolvePrivateStorageProviderServer("LOCAL")).toBe("LOCAL");
+
+    expect(resolveValidLmsPeriode("all", "2025/2026-Genap")).toBe(
+      "2025/2026-Genap"
+    );
+    expect(resolveValidLmsPeriode("ALL", "2025/2026-Genap")).toBe(
+      "2025/2026-Genap"
+    );
+    expect(resolveValidLmsPeriode("", "2025/2026-Genap")).toBe(
+      "2025/2026-Genap"
+    );
+    expect(resolveValidLmsPeriode("2025/2026-Ganjil", "2025/2026-Genap")).toBe(
+      "2025/2026-Ganjil"
+    );
   });
 });
 

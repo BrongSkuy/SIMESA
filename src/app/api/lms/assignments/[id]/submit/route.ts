@@ -13,6 +13,7 @@ import {
   assertLmsFileOwnership,
   cleanupLmsFileIfUnreferenced,
   getStudentProfileForLms,
+  resolvePrivateStorageProviderServer,
 } from "@/lib/lms-server";
 import {
   evaluateSubmissionDeadline,
@@ -175,10 +176,11 @@ export async function POST(
         finalFileName =
           body.fileName || existingSub?.fileName || "jawaban-tugas";
         finalFileSize = body.fileSize ?? existingSub?.fileSize ?? null;
-        finalStorageProvider =
-          body.storageProvider ||
-          (existingSub?.storageProvider as LmsStorageProvider | null) ||
-          "LOCAL";
+        finalStorageProvider = resolvePrivateStorageProviderServer(
+          body.fileUrl === existingSub?.fileUrl
+            ? (existingSub?.storageProvider as LmsStorageProvider | null)
+            : null
+        );
       }
 
       const nowIso = new Date().toISOString();
@@ -285,6 +287,15 @@ export async function POST(
   } catch (error: unknown) {
     const message =
       error instanceof Error ? error.message : "Gagal mengumpulkan tugas LMS";
+    if (message.toLowerCase().includes("unique constraint")) {
+      return NextResponse.json(
+        {
+          error:
+            "Pengumpulan sedang diproses. Muat ulang halaman lalu coba kembali bila diperlukan.",
+        },
+        { status: 409 }
+      );
+    }
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

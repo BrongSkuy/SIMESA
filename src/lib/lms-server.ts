@@ -27,6 +27,39 @@ import {
 export const LMS_FILES_API_PREFIX = "/api/lms/files/";
 
 /**
+ * Menentukan storageProvider secara otoritatif di sisi server untuk berkas privat
+ * (`/api/lms/files/lms/...`) agar klien tidak dapat memalsukan `"EXTERNAL"` yang
+ * mencegah pembersihan berkas yatim.
+ */
+export function resolvePrivateStorageProviderServer(
+  existingProvider?: LmsStorageProvider | null
+): "BLOB_PRIVATE" | "LOCAL" {
+  if (existingProvider === "BLOB_PRIVATE" || existingProvider === "LOCAL") {
+    return existingProvider;
+  }
+  const hasBlobToken = Boolean(
+    process.env.BLOB_READ_WRITE_TOKEN &&
+      process.env.BLOB_READ_WRITE_TOKEN.trim() !== ""
+  );
+  return hasBlobToken ? "BLOB_PRIVATE" : "LOCAL";
+}
+
+/**
+ * Menormalkan periode input agar nilai filter UI seperti `"all"` tidak pernah
+ * tersimpan ke database sebagai periode akademik.
+ */
+export function resolveValidLmsPeriode(
+  requestedPeriode: string | null | undefined,
+  fallbackActivePeriode: string
+): string {
+  const cleaned = String(requestedPeriode || "").trim();
+  if (!cleaned || cleaned.toLowerCase() === "all") {
+    return fallbackActivePeriode;
+  }
+  return cleaned;
+}
+
+/**
  * Mengambil periode akademik aktif saat ini dengan fallback DEFAULT_PERIODE.
  */
 export async function getActivePeriodeServer(): Promise<{
@@ -265,6 +298,43 @@ export async function authorizeLmsSubjectScope(
   }
 
   if (authCtx.access.isAdmin) {
+    if (mode === "write") {
+      if (trimmedMapel === "Umum") {
+        return {
+          ok: false,
+          status: 400,
+          error:
+            "Kategori Umum tidak berlaku untuk LMS. Pilih mata pelajaran kurikulum yang terdaftar.",
+        };
+      }
+      const [[matchedClass], [matchedSubject]] = await Promise.all([
+        db
+          .select({ id: classes.id })
+          .from(classes)
+          .where(eq(classes.namaKelas, trimmedKelas))
+          .limit(1),
+        db
+          .select({ id: subjects.id })
+          .from(subjects)
+          .where(eq(subjects.namaMapel, trimmedMapel))
+          .limit(1),
+      ]);
+      if (!matchedClass) {
+        return {
+          ok: false,
+          status: 400,
+          error: `Kelas "${trimmedKelas}" tidak ditemukan di Data Kelas.`,
+        };
+      }
+      if (!matchedSubject) {
+        return {
+          ok: false,
+          status: 400,
+          error: `Mata pelajaran "${trimmedMapel}" tidak ditemukan di Data Mata Pelajaran.`,
+        };
+      }
+    }
+
     const resolved = await resolveSubjectTeacher(
       trimmedKelas,
       trimmedMapel,
@@ -441,6 +511,12 @@ export async function authorizeLmsPrivateFileAccess(
   // Pemilik unggahan sendiri (berguna saat pratinjau segera setelah upload sebelum simpan form)
   const ownerPrefix = `lms/${sanitizeUserStorageSegment(authCtx.userId)}/`;
   if (safePathname.startsWith(ownerPrefix)) {
+    if (authCtx.access.canSubmitLms) {
+      const stu = await getStudentProfileForLms(authCtx.userId, true);
+      if (!stu.ok) {
+        return { allowed: false, error: stu.error };
+      }
+    }
     return { allowed: true };
   }
 
@@ -455,7 +531,7 @@ export async function authorizeLmsPrivateFileAccess(
 
   if (material) {
     if (authCtx.access.canSubmitLms) {
-      const stu = await getStudentProfileForLms(authCtx.userId, false);
+      const stu = await getStudentProfileForLms(authCtx.userId, true);
       if (
         stu.ok &&
         material.isPublished &&
@@ -489,13 +565,29 @@ export async function authorizeLmsPrivateFileAccess(
 
   if (assignment) {
     if (authCtx.access.canSubmitLms) {
-      const stu = await getStudentProfileForLms(authCtx.userId, false);
+      const stu = await getStudentProfileForLms(authCtx.userId, true);
       if (
         stu.ok &&
         assignment.status !== "Draf" &&
         stu.student.kelas === assignment.kelas
       ) {
         return { allowed: true };
+      }
+      // Izinkan siswa yang sudah pernah mengumpulkan tugas kelas lama tetap mengunduh soalnya
+      if (stu.ok && assignment.status !== "Draf") {
+        const [pastSub] = await db
+          .select({ id: lmsSubmissions.id })
+          .from(lmsSubmissions)
+          .where(
+            and(
+              eq(lmsSubmissions.assignmentId, assignment.id),
+              eq(lmsSubmissions.studentId, stu.student.id)
+            )
+          )
+          .limit(1);
+        if (pastSub) {
+          return { allowed: true };
+        }
       }
       return {
         allowed: false,
@@ -626,7 +718,7 @@ export async function computeLmsKpiStats(params: {
       };
     }
 
-    const [mats, asgs, subs] = await Promise.all([
+    const [mats, classAsgs, subs] = await Promise.all([
       db
         .select()
         .from(lmsMaterials)
@@ -656,12 +748,33 @@ export async function computeLmsKpiStats(params: {
         .all(),
     ]);
 
+    // Sertakan juga tugas dari kelas lama yang sudah memiliki riwayat pengumpulan siswa ini
+    const classAsgIdSet = new Set(classAsgs.map((a) => a.id));
+    const extraSubAsgIds = subs
+      .map((s) => s.assignmentId)
+      .filter((aid) => !classAsgIdSet.has(aid));
+    const extraAsgs =
+      extraSubAsgIds.length > 0
+        ? await db
+            .select()
+            .from(lmsAssignments)
+            .where(
+              and(
+                inArray(lmsAssignments.id, extraSubAsgIds),
+                inArray(lmsAssignments.status, ["Aktif", "Ditutup"]),
+                ...assignmentConds
+              )
+            )
+            .all()
+        : [];
+    const asgs = [...classAsgs, ...extraAsgs];
+
     const asgIdSet = new Set(asgs.map((a) => a.id));
     const relevantSubs = subs.filter((s) => asgIdSet.has(s.assignmentId));
     const subByAsgId = new Map(relevantSubs.map((s) => [s.assignmentId, s]));
 
-    const tugasAktif = asgs.filter((a) => a.status === "Aktif").length;
-    const tugasBelumDikumpulkan = asgs.filter(
+    const tugasAktif = classAsgs.filter((a) => a.status === "Aktif").length;
+    const tugasBelumDikumpulkan = classAsgs.filter(
       (a) => a.status === "Aktif" && !subByAsgId.has(a.id)
     ).length;
     const gradedScores = relevantSubs

@@ -2,7 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { parseJsonBody, authAccountEditSchema } from "@/lib/api-validation";
 import { db } from "@/db";
 import { user, userRoles } from "@/db/auth-schema";
-import { students, teachers, classes, extracurriculars } from "@/db/schema";
+import {
+  students,
+  teachers,
+  classes,
+  extracurriculars,
+  lmsMaterials,
+  lmsAssignments,
+} from "@/db/schema";
 import { and, eq, ne } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
@@ -20,6 +27,7 @@ import {
 } from "@/lib/rbac-server";
 import { logActivity } from "@/lib/audit-server";
 import { ensureExtracurricularTables } from "@/lib/ekskul-db";
+import { ensureLmsTables } from "@/lib/lms-db";
 
 // PUT /api/auth-accounts/[id]/edit — edit profil, peran utama, dan peran tambahan akun
 export async function PUT(
@@ -79,7 +87,7 @@ export async function PUT(
   }
 
   try {
-    await ensureExtracurricularTables();
+    await Promise.all([ensureExtracurricularTables(), ensureLmsTables()]);
     // Cek duplikasi username
     if (cleanUsername) {
       const existingUsers = await db
@@ -249,6 +257,16 @@ export async function PUT(
               .update(extracurriculars)
               .set({ pembinaNama: cleanName, updatedAt: Date.now() })
               .where(eq(extracurriculars.pembinaUserId, id))
+              .run();
+            await tx
+              .update(lmsMaterials)
+              .set({ teacherName: cleanName })
+              .where(eq(lmsMaterials.teacherId, oldTeacher.id))
+              .run();
+            await tx
+              .update(lmsAssignments)
+              .set({ teacherName: cleanName })
+              .where(eq(lmsAssignments.teacherId, oldTeacher.id))
               .run();
           }
         } else {

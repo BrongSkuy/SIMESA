@@ -12,6 +12,7 @@ import {
   Search,
   Save,
   AlertCircle,
+  Eye,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -430,19 +431,34 @@ export function LmsGradingDialog({
                         ) : (
                           <div className="space-y-1.5 text-xs">
                             {sub.fileUrl && (
-                              <a
-                                href={sub.fileUrl}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100/70 px-2.5 py-1 text-[11px] font-semibold text-[#1e3a8a] max-w-[230px]"
-                              >
-                                <FileText className="h-3.5 w-3.5 shrink-0" />
-                                <span className="truncate">
-                                  {sub.fileName || "Unduh Berkas"}
-                                </span>
-                                <span className="text-[10px] font-mono text-blue-700/80 shrink-0">
-                                  ({formatFileSize(sub.fileSize)})
-                                </span>
-                                <Download className="h-3 w-3 shrink-0" />
-                              </a>
+                              <div className="flex flex-wrap items-center gap-1">
+                                <a
+                                  href={sub.fileUrl}
+                                  className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100/70 px-2.5 py-1 text-[11px] font-semibold text-[#1e3a8a] max-w-[220px]"
+                                >
+                                  <FileText className="h-3.5 w-3.5 shrink-0" />
+                                  <span className="truncate">
+                                    {sub.fileName || "Unduh Berkas"}
+                                  </span>
+                                  <span className="text-[10px] font-mono text-blue-700/80 shrink-0">
+                                    ({formatFileSize(sub.fileSize)})
+                                  </span>
+                                  <Download className="h-3 w-3 shrink-0" />
+                                </a>
+                                {sub.fileName &&
+                                  /\.(pdf|jpg|jpeg|png)$/i.test(sub.fileName) && (
+                                    <a
+                                      href={`${sub.fileUrl}?inline=1`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      title="Pratinjau berkas di tab baru"
+                                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700"
+                                    >
+                                      <Eye className="h-3 w-3" />
+                                      Lihat
+                                    </a>
+                                  )}
+                              </div>
                             )}
                             {sub.tautanJawaban && (
                               <div>

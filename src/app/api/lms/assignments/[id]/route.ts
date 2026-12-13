@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { lmsAssignments, lmsSubmissions } from "@/db/schema";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getRequestAuth, getRequestIp } from "@/lib/rbac-server";
 import {
   lmsAssignmentUpdateSchema,
@@ -14,6 +14,8 @@ import {
   authorizeLmsSubjectScope,
   cleanupLmsFileIfUnreferenced,
   getStudentProfileForLms,
+  resolvePrivateStorageProviderServer,
+  resolveValidLmsPeriode,
 } from "@/lib/lms-server";
 import {
   normalizeWibDeadline,
@@ -53,19 +55,23 @@ export async function GET(
 
     if (authCtx.access.canSubmitLms) {
       const stu = await getStudentProfileForLms(authCtx.userId, false);
-      if (
-        !stu.ok ||
-        assignment.status === "Draf" ||
-        stu.student.kelas !== assignment.kelas
-      ) {
+      if (!stu.ok || assignment.status === "Draf") {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
       const [mySub] = await db
         .select()
         .from(lmsSubmissions)
-        .where(eq(lmsSubmissions.assignmentId, id))
-        .all()
-        .then((rows) => rows.filter((r) => r.studentId === stu.student.id));
+        .where(
+          and(
+            eq(lmsSubmissions.assignmentId, id),
+            eq(lmsSubmissions.studentId, stu.student.id)
+          )
+        )
+        .limit(1);
+
+      if (stu.student.kelas !== assignment.kelas && !mySub) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
 
       return NextResponse.json({
         ...assignment,
@@ -242,7 +248,11 @@ export async function PATCH(
         finalLampiranUrl = safeExt;
         finalLampiranProvider = "EXTERNAL";
       } else {
-        finalLampiranProvider = finalLampiranProvider || "LOCAL";
+        finalLampiranProvider = resolvePrivateStorageProviderServer(
+          finalLampiranUrl === existing.lampiranUrl
+            ? (existing.lampiranStorageProvider as LmsStorageProvider | null)
+            : null
+        );
       }
     } else {
       finalLampiranNama = null;
@@ -261,7 +271,7 @@ export async function PATCH(
         instruksi: body.instruksi ?? existing.instruksi,
         mapel: nextMapel,
         kelas: nextKelas,
-        periode: body.periode ?? existing.periode,
+        periode: resolveValidLmsPeriode(body.periode, existing.periode),
         teacherId: isScopeChanging ? newScope.teacherId : existing.teacherId,
         teacherName: isScopeChanging
           ? newScope.teacherName

@@ -15,6 +15,8 @@ import {
   getActivePeriodeServer,
   getStudentProfileForLms,
   getTeacherLmsScope,
+  resolvePrivateStorageProviderServer,
+  resolveValidLmsPeriode,
 } from "@/lib/lms-server";
 import {
   parseYouTubeEmbedUrl,
@@ -154,7 +156,7 @@ export async function POST(request: NextRequest) {
     }
 
     const { activePeriode } = await getActivePeriodeServer();
-    const resolvedPeriode = body.periode || activePeriode;
+    const resolvedPeriode = resolveValidLmsPeriode(body.periode, activePeriode);
 
     // Validasi spesifik sesuai tipeMateri & bersihkan kolom tidak relevan
     let finalKontenTeks: string | null = null;
@@ -191,7 +193,7 @@ export async function POST(request: NextRequest) {
         finalStorageProvider = "EXTERNAL";
       } else {
         finalFileUrl = body.fileUrl;
-        finalStorageProvider = body.storageProvider || "LOCAL";
+        finalStorageProvider = resolvePrivateStorageProviderServer();
       }
       finalFileName = body.fileName || "dokumen-materi";
       finalFileSize = body.fileSize ?? null;

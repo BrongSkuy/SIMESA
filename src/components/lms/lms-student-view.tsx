@@ -148,12 +148,17 @@ export function LmsStudentView() {
     });
   }, [assignments, selectedMapel, searchQuery]);
 
+  const studentProfile = context?.studentProfile;
+
   const activeAssignments = useMemo(
     () =>
       filteredAssignments.filter(
-        (a) => a.status === "Aktif" && a.mySubmission?.status !== "Dinilai"
+        (a) =>
+          a.status === "Aktif" &&
+          a.mySubmission?.status !== "Dinilai" &&
+          (!studentProfile || a.kelas === studentProfile.kelas)
       ),
-    [filteredAssignments]
+    [filteredAssignments, studentProfile]
   );
 
   const historyAssignments = useMemo(
@@ -165,7 +170,6 @@ export function LmsStudentView() {
   );
 
   const stats = context?.stats;
-  const studentProfile = context?.studentProfile;
 
   const renderMaterialIcon = (tipe: LmsMaterialDto["tipeMateri"]) => {
     if (tipe === "Dokumen") return FileText;
@@ -225,7 +229,10 @@ export function LmsStudentView() {
                 : "-"}
             </span>
           ),
-          sublabel: selectedPeriode || "Periode berjalan",
+          sublabel:
+            selectedPeriode === "all"
+              ? "Semua Periode"
+              : selectedPeriode || "Periode berjalan",
           tone: "emerald",
         },
       ]}
@@ -519,6 +526,12 @@ export function LmsStudentView() {
                             <span className="inline-flex items-center rounded-md bg-blue-50 border border-blue-200 px-2 py-0.5 text-[11px] font-semibold text-[#1e3a8a]">
                               {asg.mapel}
                             </span>
+                            {studentProfile &&
+                              asg.kelas !== studentProfile.kelas && (
+                                <span className="inline-flex items-center rounded-md bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                                  Kelas {asg.kelas}
+                                </span>
+                              )}
                             {sub?.status === "Dinilai" ? (
                               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
                                 <Award className="h-3 w-3" />
@@ -598,6 +611,7 @@ export function LmsStudentView() {
 
       <LmsSubmitDialog
         assignment={selectedAssignment}
+        studentKelas={studentProfile?.kelas}
         readOnlyStudent={Boolean(context?.readOnly)}
         onOpenChange={(open) => {
           if (!open) setSelectedAssignment(null);
