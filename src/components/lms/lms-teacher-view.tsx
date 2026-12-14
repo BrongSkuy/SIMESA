@@ -327,12 +327,25 @@ export function LmsTeacherView({
         selectedPeriode === "all"
           ? "Semua Periode"
           : selectedPeriode || "Semua Periode";
+      const mapelLabel =
+        effectiveMapel === "all" ? "Semua Mapel" : effectiveMapel;
+      const safeMapelSegment =
+        effectiveMapel === "all"
+          ? ""
+          : `${effectiveMapel.replace(/[^a-zA-Z0-9_-]+/g, "_")}_`;
+      const safePeriodeSegment =
+        selectedPeriode === "all" || !selectedPeriode
+          ? "Semua"
+          : selectedPeriode.replace(/[^a-zA-Z0-9_-]+/g, "_");
       await downloadStyledExcel(
-        `Rekap_Tugas_LMS_${selectedPeriode === "all" || !selectedPeriode ? "Semua" : selectedPeriode}.xlsx`,
+        `Rekap_Tugas_LMS_${safeMapelSegment}${safePeriodeSegment}.xlsx`,
         [
           {
             name: "Rekap Tugas LMS",
-            title: "REKAP PENUGASAN PEMBELAJARAN DARING (LMS)",
+            title:
+              effectiveMapel === "all"
+                ? "REKAP PENUGASAN PEMBELAJARAN DARING (LMS)"
+                : `REKAP PENUGASAN LMS - ${effectiveMapel.toUpperCase()}`,
             theme: "navy",
             landscape: true,
             metadata: [
@@ -343,7 +356,7 @@ export function LmsTeacherView({
               },
               {
                 label: "Mata Pelajaran",
-                value: selectedMapel === "all" ? "Semua Mapel" : selectedMapel,
+                value: mapelLabel,
               },
             ],
             columns: [
