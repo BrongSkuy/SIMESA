@@ -26,7 +26,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -77,7 +76,6 @@ export function LmsMaterialFormDialog({
   const [fileSize, setFileSize] = useState<number | null>(null);
   const [storageProvider, setStorageProvider] =
     useState<LmsStorageProvider | null>(null);
-  const [isPublished, setIsPublished] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -107,7 +105,6 @@ export function LmsMaterialFormDialog({
       setFileName(editingMaterial.fileName);
       setFileSize(editingMaterial.fileSize);
       setStorageProvider(editingMaterial.storageProvider);
-      setIsPublished(editingMaterial.isPublished);
     } else {
       const defaultPair = teachingScope[0];
       setJudul("");
@@ -121,7 +118,6 @@ export function LmsMaterialFormDialog({
       setFileName(null);
       setFileSize(null);
       setStorageProvider(null);
-      setIsPublished(true);
     }
   }, [open, editingMaterial, teachingScope]);
 
@@ -222,7 +218,7 @@ export function LmsMaterialFormDialog({
           tipeMateri === "Video" || tipeMateri === "Tautan"
             ? videoUrl.trim()
             : null,
-        isPublished,
+        isPublished: true,
       };
 
       const url = editingMaterial
@@ -536,22 +532,6 @@ export function LmsMaterialFormDialog({
               />
             </div>
           )}
-
-          <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5">
-            <Checkbox
-              id={`${idPrefix}-pub`}
-              checked={isPublished}
-              onCheckedChange={(checked) => setIsPublished(Boolean(checked))}
-              className="cursor-pointer"
-            />
-            <Label
-              htmlFor={`${idPrefix}-pub`}
-              className="text-xs font-medium text-slate-700 cursor-pointer"
-            >
-              Publikasikan langsung agar segera tampil pada portal siswa kelas{" "}
-              {kelas || "terpilih"}
-            </Label>
-          </div>
 
           <DialogFooter className="pt-2">
             <Button

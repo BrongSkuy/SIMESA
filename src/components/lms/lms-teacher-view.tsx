@@ -13,8 +13,6 @@ import {
   Pencil,
   Trash2,
   Eye,
-  EyeOff,
-  CheckCircle2,
   Clock,
   FileSpreadsheet,
   Loader2,
@@ -208,30 +206,6 @@ export function LmsTeacherView({
       return true;
     });
   }, [assignments, searchQuery, selectedKelas, selectedMapel, selectedStatus]);
-
-  const handleToggleMaterialPublish = async (mat: LmsMaterialDto) => {
-    if (readOnly) return;
-    try {
-      const res = await fetch(`/api/lms/materials/${mat.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isPublished: !mat.isPublished }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        toast.error(json.error || "Gagal mengubah status publikasi materi");
-        return;
-      }
-      toast.success(
-        !mat.isPublished
-          ? "Materi dipublikasikan ke portal siswa"
-          : "Materi disimpan kembali sebagai draf"
-      );
-      void fetchAll(selectedPeriode, true);
-    } catch {
-      toast.error("Gagal menghubungi server");
-    }
-  };
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
@@ -434,7 +408,7 @@ export function LmsTeacherView({
               {stats?.totalMateri ?? 0}
             </span>
           ),
-          sublabel: `${stats?.materiTerpublikasi ?? 0} dipublikasikan`,
+          sublabel: "Tampil langsung di portal siswa",
           tone: "blue",
         },
         {
@@ -674,13 +648,10 @@ export function LmsTeacherView({
                         <TableHead className="text-xs font-semibold text-slate-600 w-[120px]">
                           Format
                         </TableHead>
-                        <TableHead className="text-xs font-semibold text-slate-600 w-[130px]">
-                          Status
-                        </TableHead>
                         <TableHead className="text-xs font-semibold text-slate-600 min-w-[160px]">
                           Diperbarui
                         </TableHead>
-                        <TableHead className="text-xs font-semibold text-slate-600 text-right w-[170px]">
+                        <TableHead className="text-xs font-semibold text-slate-600 text-right w-[130px]">
                           Aksi
                         </TableHead>
                       </TableRow>
@@ -728,19 +699,6 @@ export function LmsTeacherView({
                           <TableCell>
                             {renderMaterialTypeBadge(mat.tipeMateri)}
                           </TableCell>
-                          <TableCell>
-                            {mat.isPublished ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                                <CheckCircle2 className="h-3 w-3" />
-                                Publik
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
-                                <EyeOff className="h-3 w-3" />
-                                Draf
-                              </span>
-                            )}
-                          </TableCell>
                           <TableCell className="text-xs font-mono tabular-nums text-slate-500">
                             {formatWibDateTime(mat.updatedAt)}
                           </TableCell>
@@ -758,26 +716,6 @@ export function LmsTeacherView({
                               </Button>
                               {!readOnly && (
                                 <>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    title={
-                                      mat.isPublished
-                                        ? "Sembunyikan ke Draf"
-                                        : "Publikasikan ke Siswa"
-                                    }
-                                    onClick={() =>
-                                      handleToggleMaterialPublish(mat)
-                                    }
-                                    className="text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 cursor-pointer"
-                                  >
-                                    {mat.isPublished ? (
-                                      <EyeOff className="h-4 w-4" />
-                                    ) : (
-                                      <CheckCircle2 className="h-4 w-4" />
-                                    )}
-                                  </Button>
                                   <Button
                                     type="button"
                                     variant="ghost"

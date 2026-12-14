@@ -62,7 +62,6 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: stu.error }, { status: stu.status });
       }
       conditions.push(eq(lmsMaterials.kelas, stu.student.kelas));
-      conditions.push(eq(lmsMaterials.isPublished, true));
       if (mapelParam && mapelParam !== "all") {
         conditions.push(eq(lmsMaterials.mapel, mapelParam));
       }
@@ -262,7 +261,7 @@ export async function POST(request: NextRequest) {
         fileSize: finalFileSize,
         storageProvider: finalStorageProvider,
         videoUrl: finalVideoUrl,
-        isPublished: body.isPublished ?? true,
+        isPublished: true,
         createdAt: nowIso,
         updatedAt: nowIso,
       })

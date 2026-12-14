@@ -551,9 +551,7 @@ export async function authorizeLmsPrivateFileAccess(
       const stu = await getStudentProfileForLms(authCtx.userId, false);
       if (
         stu.ok &&
-        matchingMaterials.some(
-          (m) => m.isPublished && stu.student.kelas === m.kelas
-        )
+        matchingMaterials.some((m) => stu.student.kelas === m.kelas)
       ) {
         return { allowed: true };
       }
@@ -750,7 +748,6 @@ export async function computeLmsKpiStats(params: {
         .where(
           and(
             eq(lmsMaterials.kelas, student.kelas),
-            eq(lmsMaterials.isPublished, true),
             ...materialConds
           )
         )
@@ -937,7 +934,7 @@ export async function computeLmsKpiStats(params: {
 
   return {
     totalMateri: mats.length,
-    materiTerpublikasi: mats.filter((m) => m.isPublished).length,
+    materiTerpublikasi: mats.length,
     totalTugas: asgs.length,
     tugasAktif: asgs.filter((a) => a.status === "Aktif").length,
     menungguDinilai: subs.filter((s) => s.status !== "Dinilai").length,

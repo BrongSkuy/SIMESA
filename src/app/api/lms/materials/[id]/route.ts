@@ -55,11 +55,7 @@ export async function GET(
 
     if (authCtx.access.canSubmitLms) {
       const stu = await getStudentProfileForLms(authCtx.userId, false);
-      if (
-        !stu.ok ||
-        !material.isPublished ||
-        stu.student.kelas !== material.kelas
-      ) {
+      if (!stu.ok || stu.student.kelas !== material.kelas) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
       return NextResponse.json(material);
@@ -279,8 +275,7 @@ export async function PATCH(
         fileSize: finalFileSize,
         storageProvider: finalStorageProvider,
         videoUrl: finalVideoUrl,
-        isPublished:
-          body.isPublished !== undefined ? body.isPublished : existing.isPublished,
+        isPublished: true,
         updatedAt: new Date().toISOString(),
       })
       .where(eq(lmsMaterials.id, id))
