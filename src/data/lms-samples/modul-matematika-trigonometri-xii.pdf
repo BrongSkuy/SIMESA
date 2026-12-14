@@ -1,0 +1,67 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+6 0 obj
+<< /Length 1814 >>
+stream
+0.118 0.227 0.541 rg
+0 742 595 100 re f
+1 1 1 rg
+BT /F2 18 Tf 48 802 Td (SIMESA - SMK PENERBANGAN DIRGANTARA) Tj ET
+BT /F1 11 Tf 48 780 Td (Modul Pembelajaran: Trigonometri dan Vektor Navigasi Penerbangan) Tj ET
+BT /F1 9 Tf 48 762 Td (Mata Pelajaran: Matematika | Guru Pengampu: Budi Santoso, S.Pd. | Kelas XII) Tj ET
+0.12 0.16 0.23 rg
+0.118 0.227 0.541 rg
+BT /F2 12 Tf 48 702 Td (1. Tujuan Pembelajaran) Tj ET
+0.12 0.16 0.23 rg
+BT /F1 10.5 Tf 48 682 Td (Siswa mampu menghitung sudut elevasi, sudut luncur \(glide slope\), serta resultan) Tj ET
+BT /F1 10.5 Tf 48 666 Td (vektor kecepatan pesawat terhadap arah angin lintang \(crosswind\).) Tj ET
+0.118 0.227 0.541 rg
+BT /F2 12 Tf 48 632 Td (2. Rumus Dasar Navigasi) Tj ET
+0.12 0.16 0.23 rg
+BT /F1 10.5 Tf 48 612 Td (- Jarak pandang mendatar: d = h / tan\(theta\)) Tj ET
+BT /F1 10.5 Tf 48 596 Td (- Komponen kecepatan angin samping: V_cross = V_wind * sin\(alpha\)) Tj ET
+BT /F1 10.5 Tf 48 580 Td (- Komponen angin haluan \(headwind\): V_head = V_wind * cos\(alpha\)) Tj ET
+0.118 0.227 0.541 rg
+BT /F2 12 Tf 48 546 Td (3. Contoh Soal Terapan) Tj ET
+0.12 0.16 0.23 rg
+BT /F1 10.5 Tf 48 526 Td (Sebuah pesawat melakukan pendekatan akhir pada ketinggian 450 meter dengan) Tj ET
+BT /F1 10.5 Tf 48 510 Td (sudut luncur 3 derajat. Hitung jarak horizontal pesawat menuju titik sentuh landasan.) Tj ET
+BT /F1 10.5 Tf 48 494 Td (Penyelesaian: d = 450 / tan\(3 deg\) = 450 / 0.05241 = 8.586 meter \(8,59 km\).) Tj ET
+0.118 0.227 0.541 rg
+BT /F2 12 Tf 48 460 Td (4. Latihan Mandiri) Tj ET
+0.12 0.16 0.23 rg
+BT /F1 10.5 Tf 48 440 Td (Kerjakan soal latihan pada tab Tugas Aktif sebelum tenggat waktu WIB berakhir.) Tj ET
+0.45 0.50 0.58 rg
+48 64 499 0.5 re f
+BT /F1 8.5 Tf 48 48 Td (Dokumen resmi Modul LMS SIMESA SMK Penerbangan Dirgantara - Tahun Ajaran 2025/2026 Genap) Tj ET
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000257 00000 n 
+0000000327 00000 n 
+0000000402 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+2267
+%%EOF

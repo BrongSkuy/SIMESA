@@ -69,6 +69,13 @@ const BUNDLED_LIBRARY_EBOOKS_ROOT = path.resolve(
   "library-ebooks"
 );
 
+const BUNDLED_LMS_SAMPLES_ROOT = path.resolve(
+  /*turbopackIgnore: true*/ process.cwd(),
+  "src",
+  "data",
+  "lms-samples"
+);
+
 /**
  * Membersihkan nama berkas agar aman dari karakter ilegal dan path traversal.
  */
@@ -369,6 +376,17 @@ export async function readPrivateFile(rawPathname: string): Promise<{
     candidatePaths.push({
       root: BUNDLED_LIBRARY_EBOOKS_ROOT,
       fullPath: path.resolve(/*turbopackIgnore: true*/ BUNDLED_LIBRARY_EBOOKS_ROOT, fileName),
+    });
+  }
+
+  // Fallback read-only berkas sampel LMS bawaan di src/data/lms-samples/
+  if (
+    safePathname.startsWith("lms/samples/") &&
+    !safePathname.slice("lms/samples/".length).includes("/")
+  ) {
+    candidatePaths.push({
+      root: BUNDLED_LMS_SAMPLES_ROOT,
+      fullPath: path.resolve(/*turbopackIgnore: true*/ BUNDLED_LMS_SAMPLES_ROOT, fileName),
     });
   }
 

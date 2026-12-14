@@ -16,6 +16,7 @@ import {
   getMimeTypeForFileName,
   isInlinePreviewableMime,
   MAX_LMS_UPLOAD_BYTES,
+  readPrivateFile,
   sanitizeFileName,
   validateLmsUpload,
 } from "@/lib/file-storage";
@@ -130,6 +131,26 @@ describe("Fitur 10 LMS — Validasi Unggahan Multi-Format & Keamanan Berkas", ()
     expect(isInlinePreviewableMime(getMimeTypeForFileName("foto.png"))).toBe(
       true
     );
+  });
+
+  it("membaca berkas sampel LMS read-only dari src/data/lms-samples/ secara aman", async () => {
+    const pdf = await readPrivateFile(
+      "lms/samples/modul-matematika-trigonometri-xii.pdf"
+    );
+    expect(pdf).not.toBeNull();
+    expect(pdf?.contentType).toBe("application/pdf");
+    expect((pdf?.contentLength || 0) > 100).toBe(true);
+
+    const png = await readPrivateFile(
+      "lms/samples/foto-catatan-jawaban-siswa.png"
+    );
+    expect(png).not.toBeNull();
+    expect(png?.contentType).toBe("image/png");
+    expect((png?.contentLength || 0) > 100).toBe(true);
+
+    await expect(
+      readPrivateFile("lms/samples/../package.json")
+    ).rejects.toThrow(/Jalur berkas tidak valid/);
   });
 
   it("mencegah File Reference Hijacking (IDOR) saat mengikat fileUrl ke record", () => {

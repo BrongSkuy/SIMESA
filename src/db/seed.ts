@@ -22,6 +22,7 @@ import {
 } from "../lib/whatsapp";
 import { getTodayWIB } from "../lib/utils";
 import { DEFAULT_SAMPLE_LIBRARY_BOOKS, addDaysWib } from "../lib/library";
+import { seedLmsScenarios } from "./seed-lms-scenarios";
 import * as dotenv from "dotenv";
 
 // Load environment variables
@@ -1152,159 +1153,8 @@ async function seed() {
   // ==========================================
   const existingLmsMats = await db.select().from(schema.lmsMaterials);
   if (existingLmsMats.length === 0) {
-    console.log("📘 Seeding sample LMS Materials, Assignments, and Submissions...");
-    const budiTeacher = allTeachers.find((t) => t.nip === "197601012005");
-    const sitiTeacher = allTeachers.find((t) => t.nip === "198203152008");
-    const allStudsForLms = await db.select().from(schema.students);
-    const andiLms = allStudsForLms.find((s) => s.nis === "2024001");
-    const dewiLms = allStudsForLms.find((s) => s.nis === "2024002");
-    const nowIsoLms = new Date().toISOString();
-    const todayWibLms = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Jakarta",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(new Date());
-    const shiftDateWib = (baseYmd: string, deltaDays: number) => {
-      const [y, m, d] = baseYmd.split("-").map(Number);
-      const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
-      return dt.toISOString().slice(0, 10);
-    };
-
-    await db.insert(schema.lmsMaterials).values([
-      {
-        judul: "Ringkasan Modul Dasar Aljabar dan Trigonometri Penerbangan",
-        deskripsi:
-          "Bahan bacaan inti penerapan sudut elevasi, sinus, dan kosinus dalam navigasi pesawat udara.",
-        mapel: "Matematika",
-        kelas: "X-A",
-        periode: "2025/2026-Genap",
-        teacherId: budiTeacher?.id || null,
-        teacherName: budiTeacher?.namaLengkap || "Budi Santoso, S.Pd.",
-        createdByUserId: budiTeacher?.userId || "seed-guru",
-        tipeMateri: "Teks",
-        kontenTeks:
-          "1. Konsep Sudut Elevasi dan Depresi\nDalam penerbangan dasar, perhitungan jarak pandang landasan pacu memanfaatkan perbandingan trigonometri siku-siku (sin, cos, tan).\n\n2. Contoh Penerapan\nApabila pesawat mendekati landasan pada sudut luncur 3 derajat dari ketinggian 300 meter, jarak horizontal dapat dihitung melalui rumus d = h / tan(3 derajat).\n\n3. Latihan Mandiri\nCatat seluruh langkah perhitungan pada buku catatan dan siapkan pertanyaan untuk diskusi tatap muka berikutnya.",
-        isPublished: true,
-        createdAt: nowIsoLms,
-        updatedAt: nowIsoLms,
-      },
-      {
-        judul: "Video Penjelasan Prinsip Aerodinamika dan Gaya Angkat Sayap",
-        deskripsi:
-          "Simak video konsep hukum Bernoulli serta pengaruh sudut serang (angle of attack) terhadap lift.",
-        mapel: "Matematika",
-        kelas: "X-A",
-        periode: "2025/2026-Genap",
-        teacherId: budiTeacher?.id || null,
-        teacherName: budiTeacher?.namaLengkap || "Budi Santoso, S.Pd.",
-        createdByUserId: budiTeacher?.userId || "seed-guru",
-        tipeMateri: "Video",
-        videoUrl: "https://www.youtube.com/watch?v=Gg0TXNXgz-w",
-        storageProvider: "EXTERNAL",
-        isPublished: true,
-        createdAt: nowIsoLms,
-        updatedAt: nowIsoLms,
-      },
-      {
-        judul: "Referensi Tata Bahasa Baku dan Surat Dinas Sekolah",
-        deskripsi:
-          "Tautan pedoman resmi EYD V untuk penyusunan laporan praktik kerja industri siswa.",
-        mapel: "Bahasa Indonesia",
-        kelas: "X-A",
-        periode: "2025/2026-Genap",
-        teacherId: sitiTeacher?.id || null,
-        teacherName: sitiTeacher?.namaLengkap || "Siti Rahayu, M.Pd.",
-        createdByUserId: sitiTeacher?.userId || "seed-guru",
-        tipeMateri: "Tautan",
-        videoUrl: "https://ejaan.kemdikbud.go.id/",
-        storageProvider: "EXTERNAL",
-        isPublished: true,
-        createdAt: nowIsoLms,
-        updatedAt: nowIsoLms,
-      },
-    ]);
-
-    const [asgAktif, asgTerlambat] = await db
-      .insert(schema.lmsAssignments)
-      .values([
-        {
-          judul: "Tugas 1: Perhitungan Trigonometri Navigasi Dasar",
-          instruksi:
-            "Selesaikan 5 soal perhitungan sudut elevasi dan jarak tempuh pendaratan pesawat. Unggah hasil pekerjaan dalam format PDF atau foto tulisan tangan yang jelas, atau tuliskan ringkasan jawaban pada kolom catatan.",
-          mapel: "Matematika",
-          kelas: "X-A",
-          periode: "2025/2026-Genap",
-          teacherId: budiTeacher?.id || null,
-          teacherName: budiTeacher?.namaLengkap || "Budi Santoso, S.Pd.",
-          createdByUserId: budiTeacher?.userId || "seed-guru",
-          batasWaktu: `${shiftDateWib(todayWibLms, 5)}T23:59:00+07:00`,
-          izinkanTerlambat: true,
-          skorMaksimal: 100,
-          status: "Aktif",
-          createdAt: nowIsoLms,
-          updatedAt: nowIsoLms,
-        },
-        {
-          judul: "Tugas Ringkasan Struktur Teks Laporan Hasil Observasi",
-          instruksi:
-            "Susun ringkasan struktur teks laporan observasi hangar praktik sebanyak 2 paragraf sesuai pedoman EYD V.",
-          mapel: "Bahasa Indonesia",
-          kelas: "X-A",
-          periode: "2025/2026-Genap",
-          teacherId: sitiTeacher?.id || null,
-          teacherName: sitiTeacher?.namaLengkap || "Siti Rahayu, M.Pd.",
-          createdByUserId: sitiTeacher?.userId || "seed-guru",
-          batasWaktu: `${shiftDateWib(todayWibLms, 7)}T21:00:00+07:00`,
-          izinkanTerlambat: false,
-          skorMaksimal: 100,
-          status: "Aktif",
-          createdAt: nowIsoLms,
-          updatedAt: nowIsoLms,
-        },
-      ])
-      .returning();
-
-    if (asgAktif && andiLms && dewiLms) {
-      await db
-        .insert(schema.lmsSubmissions)
-        .values([
-          {
-            assignmentId: asgAktif.id,
-            studentId: andiLms.id,
-            catatanSiswa:
-              "Seluruh 5 soal telah diselesaikan dengan metode perbandingan trigonometri siku-siku dan dicek ulang.",
-            submittedAt: nowIsoLms,
-            isLate: false,
-            nilai: 92,
-            umpanBalik:
-              "Langkah perhitungan sangat rapi dan satuan sudah konsisten. Pertahankan ketelitian pada soal nomor 4.",
-            status: "Dinilai",
-            gradedBy: budiTeacher?.namaLengkap || "Budi Santoso, S.Pd.",
-            gradedByUserId: budiTeacher?.userId || "seed-guru",
-            gradedAt: nowIsoLms,
-            updatedAt: nowIsoLms,
-          },
-          {
-            assignmentId: asgAktif.id,
-            studentId: dewiLms.id,
-            catatanSiswa:
-              "Sudah menyelesaikan seluruh latihan sudut elevasi dan melampirkan tautan catatan digital.",
-            tautanJawaban: "https://docs.google.com/document/d/contoh-jawaban-dewi",
-            submittedAt: nowIsoLms,
-            isLate: false,
-            status: "Dikumpulkan",
-            updatedAt: nowIsoLms,
-          },
-        ])
-        .onConflictDoNothing()
-        .catch(() => {});
-    }
-    if (asgTerlambat && andiLms) {
-      // Biarkan Andi belum mengumpulkan tugas kedua agar terlihat di tab Tugas Aktif
-    }
-
-    console.log(`   ✅ Seeded 3 LMS materials, 2 assignments, and 2 sample submissions`);
+    console.log("📘 Seeding comprehensive LMS Materials, Assignments, and Submissions...");
+    await seedLmsScenarios({ reset: false });
   }
 
   // ==========================================

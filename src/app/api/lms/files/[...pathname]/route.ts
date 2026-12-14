@@ -67,7 +67,13 @@ export async function GET(
       "Content-Disposition": `${disposition}; filename="${found.fileName}"`,
       "Cache-Control": "private, no-store, max-age=0",
       "X-Content-Type-Options": "nosniff",
-      "Content-Security-Policy": "default-src 'none'; sandbox",
+      // Catatan: CSP `sandbox` memblokir Chrome/Edge PDF viewer saat pratinjau inline (?inline=1).
+      // Karena MIME inline dibatasi ketat hanya untuk PDF/JPG/PNG tervalidasi, gunakan
+      // `frame-ancestors 'self'` saat inline dan pertahankan `default-src 'none'; sandbox` saat unduh.
+      "Content-Security-Policy":
+        disposition === "inline"
+          ? "frame-ancestors 'self'"
+          : "default-src 'none'; sandbox",
     };
     if (found.contentLength && found.contentLength > 0) {
       headers["Content-Length"] = String(found.contentLength);

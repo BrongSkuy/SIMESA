@@ -522,129 +522,152 @@ export async function authorizeLmsPrivateFileAccess(
 
   const targetUrl = `${LMS_FILES_API_PREFIX}${safePathname}`;
 
-  // 1. Cek di lmsMaterials
-  const [material] = await db
-    .select()
-    .from(lmsMaterials)
-    .where(eq(lmsMaterials.fileUrl, targetUrl))
-    .limit(1);
+  const [matchingMaterials, matchingAssignments, matchingSubmissions] =
+    await Promise.all([
+      db
+        .select()
+        .from(lmsMaterials)
+        .where(eq(lmsMaterials.fileUrl, targetUrl))
+        .all(),
+      db
+        .select()
+        .from(lmsAssignments)
+        .where(eq(lmsAssignments.lampiranUrl, targetUrl))
+        .all(),
+      db
+        .select()
+        .from(lmsSubmissions)
+        .where(eq(lmsSubmissions.fileUrl, targetUrl))
+        .all(),
+    ]);
 
-  if (material) {
-    if (authCtx.access.canSubmitLms) {
-      const stu = await getStudentProfileForLms(authCtx.userId, true);
-      if (
-        stu.ok &&
-        material.isPublished &&
-        stu.student.kelas === material.kelas
-      ) {
-        return { allowed: true };
-      }
-      return {
-        allowed: false,
-        error: "Anda tidak memiliki izin mengakses berkas materi ini.",
-      };
-    }
+  let sawAnyRecord = false;
+  let lastDeniedError: string | undefined;
 
-    const teacherAuth = await authorizeLmsSubjectScope(
-      authCtx,
-      material.kelas,
-      material.mapel,
-      "read"
-    );
-    return teacherAuth.ok
-      ? { allowed: true }
-      : { allowed: false, error: teacherAuth.error };
-  }
-
-  // 2. Cek di lmsAssignments
-  const [assignment] = await db
-    .select()
-    .from(lmsAssignments)
-    .where(eq(lmsAssignments.lampiranUrl, targetUrl))
-    .limit(1);
-
-  if (assignment) {
-    if (authCtx.access.canSubmitLms) {
-      const stu = await getStudentProfileForLms(authCtx.userId, true);
-      if (
-        stu.ok &&
-        assignment.status !== "Draf" &&
-        stu.student.kelas === assignment.kelas
-      ) {
-        return { allowed: true };
-      }
-      // Izinkan siswa yang sudah pernah mengumpulkan tugas kelas lama tetap mengunduh soalnya
-      if (stu.ok && assignment.status !== "Draf") {
-        const [pastSub] = await db
-          .select({ id: lmsSubmissions.id })
-          .from(lmsSubmissions)
-          .where(
-            and(
-              eq(lmsSubmissions.assignmentId, assignment.id),
-              eq(lmsSubmissions.studentId, stu.student.id)
-            )
-          )
-          .limit(1);
-        if (pastSub) {
-          return { allowed: true };
-        }
-      }
-      return {
-        allowed: false,
-        error: "Anda tidak memiliki izin mengakses berkas lampiran tugas ini.",
-      };
-    }
-
-    const teacherAuth = await authorizeLmsSubjectScope(
-      authCtx,
-      assignment.kelas,
-      assignment.mapel,
-      "read"
-    );
-    return teacherAuth.ok
-      ? { allowed: true }
-      : { allowed: false, error: teacherAuth.error };
-  }
-
-  // 3. Cek di lmsSubmissions (anti-IDOR: siswa lain DILARANG mengunduh)
-  const [submission] = await db
-    .select()
-    .from(lmsSubmissions)
-    .where(eq(lmsSubmissions.fileUrl, targetUrl))
-    .limit(1);
-
-  if (submission) {
+  // 1. Cek seluruh baris yang cocok di lmsMaterials
+  if (matchingMaterials.length > 0) {
+    sawAnyRecord = true;
     if (authCtx.access.canSubmitLms) {
       const stu = await getStudentProfileForLms(authCtx.userId, false);
-      if (stu.ok && stu.student.id === submission.studentId) {
+      if (
+        stu.ok &&
+        matchingMaterials.some(
+          (m) => m.isPublished && stu.student.kelas === m.kelas
+        )
+      ) {
         return { allowed: true };
       }
-      return {
-        allowed: false,
-        error:
-          "Akses ditolak: Anda hanya diperbolehkan mengunduh berkas jawaban milik Anda sendiri.",
-      };
+      lastDeniedError = "Anda tidak memiliki izin mengakses berkas materi ini.";
+    } else {
+      for (const material of matchingMaterials) {
+        const teacherAuth = await authorizeLmsSubjectScope(
+          authCtx,
+          material.kelas,
+          material.mapel,
+          "read"
+        );
+        if (teacherAuth.ok) {
+          return { allowed: true };
+        }
+        lastDeniedError = teacherAuth.error;
+      }
     }
+  }
 
-    const [parentAssignment] = await db
-      .select()
-      .from(lmsAssignments)
-      .where(eq(lmsAssignments.id, submission.assignmentId))
-      .limit(1);
-
-    if (!parentAssignment) {
-      return { allowed: false, error: "Tugas terkait tidak ditemukan." };
+  // 2. Cek seluruh baris yang cocok di lmsAssignments
+  if (matchingAssignments.length > 0) {
+    sawAnyRecord = true;
+    if (authCtx.access.canSubmitLms) {
+      const stu = await getStudentProfileForLms(authCtx.userId, false);
+      if (stu.ok) {
+        const nonDraft = matchingAssignments.filter((a) => a.status !== "Draf");
+        if (nonDraft.some((a) => stu.student.kelas === a.kelas)) {
+          return { allowed: true };
+        }
+        // Izinkan siswa yang sudah pernah mengumpulkan tugas kelas lama tetap mengunduh soalnya
+        const nonDraftIds = nonDraft.map((a) => a.id);
+        if (nonDraftIds.length > 0) {
+          const [pastSub] = await db
+            .select({ id: lmsSubmissions.id })
+            .from(lmsSubmissions)
+            .where(
+              and(
+                inArray(lmsSubmissions.assignmentId, nonDraftIds),
+                eq(lmsSubmissions.studentId, stu.student.id)
+              )
+            )
+            .limit(1);
+          if (pastSub) {
+            return { allowed: true };
+          }
+        }
+      }
+      lastDeniedError =
+        "Anda tidak memiliki izin mengakses berkas lampiran tugas ini.";
+    } else {
+      for (const assignment of matchingAssignments) {
+        const teacherAuth = await authorizeLmsSubjectScope(
+          authCtx,
+          assignment.kelas,
+          assignment.mapel,
+          "read"
+        );
+        if (teacherAuth.ok) {
+          return { allowed: true };
+        }
+        lastDeniedError = teacherAuth.error;
+      }
     }
+  }
 
-    const teacherAuth = await authorizeLmsSubjectScope(
-      authCtx,
-      parentAssignment.kelas,
-      parentAssignment.mapel,
-      "read"
-    );
-    return teacherAuth.ok
-      ? { allowed: true }
-      : { allowed: false, error: teacherAuth.error };
+  // 3. Cek seluruh baris yang cocok di lmsSubmissions (anti-IDOR: siswa lain DILARANG mengunduh)
+  if (matchingSubmissions.length > 0) {
+    sawAnyRecord = true;
+    if (authCtx.access.canSubmitLms) {
+      const stu = await getStudentProfileForLms(authCtx.userId, false);
+      if (
+        stu.ok &&
+        matchingSubmissions.some((s) => stu.student.id === s.studentId)
+      ) {
+        return { allowed: true };
+      }
+      lastDeniedError =
+        "Akses ditolak: Anda hanya diperbolehkan mengunduh berkas jawaban milik Anda sendiri.";
+    } else {
+      const parentAsgIds = Array.from(
+        new Set(matchingSubmissions.map((s) => s.assignmentId))
+      );
+      const parentAssignments =
+        parentAsgIds.length > 0
+          ? await db
+              .select()
+              .from(lmsAssignments)
+              .where(inArray(lmsAssignments.id, parentAsgIds))
+              .all()
+          : [];
+      for (const parentAssignment of parentAssignments) {
+        const teacherAuth = await authorizeLmsSubjectScope(
+          authCtx,
+          parentAssignment.kelas,
+          parentAssignment.mapel,
+          "read"
+        );
+        if (teacherAuth.ok) {
+          return { allowed: true };
+        }
+        lastDeniedError = teacherAuth.error;
+      }
+      if (parentAssignments.length === 0) {
+        lastDeniedError = "Tugas terkait tidak ditemukan.";
+      }
+    }
+  }
+
+  if (sawAnyRecord) {
+    return {
+      allowed: false,
+      error: lastDeniedError || "Anda tidak memiliki izin mengakses berkas ini.",
+    };
   }
 
   return {
@@ -663,6 +686,8 @@ export async function cleanupLmsFileIfUnreferenced(
 ): Promise<void> {
   if (!fileUrl || storageProvider === "EXTERNAL") return;
   if (!fileUrl.startsWith(LMS_FILES_API_PREFIX)) return;
+  // Jangan pernah hapus berkas sampel bawaan read-only
+  if (fileUrl.startsWith(`${LMS_FILES_API_PREFIX}lms/samples/`)) return;
 
   const [[matRef], [asgRef], [subRef]] = await Promise.all([
     db
