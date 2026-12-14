@@ -8,6 +8,7 @@
  */
 
 import type { ModuleAccessFlags } from "@/lib/rbac";
+import { SCHOOL_IDENTITY } from "@/lib/school-letterhead";
 
 export const MADING_CATEGORIES = [
   "Pengumuman Resmi",
@@ -304,7 +305,7 @@ export function buildMadingWhatsappMessage(post: {
 
   const lines: string[] = [
     `*PENGUMUMAN RESMI SEKOLAH*`,
-    `SMK Penerbangan Dirgantara`,
+    SCHOOL_IDENTITY.namaSekolahTitle,
     ``,
     `Yth. Bapak dan Ibu {{nama_ortu}},`,
     `Orang Tua atau Wali dari siswa {{nama_siswa}} ({{kelas}}).`,

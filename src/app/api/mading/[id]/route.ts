@@ -87,7 +87,7 @@ export async function PATCH(
       .where(eq(madingPosts.id, id))
       .limit(1);
 
-    if (!existing) {
+    if (!existing || !canUserViewMadingPost(authCtx, existing)) {
       return NextResponse.json(
         { error: "Informasi mading tidak ditemukan." },
         { status: 404 }
@@ -228,6 +228,10 @@ export async function PATCH(
 
     let nextStatus: MadingStatus = existing.status as MadingStatus;
     let nextCatatanModerasi = existing.catatanModerasi;
+    let nextModeratedBy = existing.moderatedBy;
+    let nextModeratedByUserId = existing.moderatedByUserId;
+    let nextModeratedAt = existing.moderatedAt;
+
     if (isStudentRevising) {
       nextStatus = "Menunggu Moderasi";
       nextCatatanModerasi = null;
@@ -235,7 +239,29 @@ export async function PATCH(
       payload.status === "Draf" ||
       payload.status === "Dipublikasikan"
     ) {
+      if (existing.authorRole === "SISWA" && payload.status === "Draf") {
+        return NextResponse.json(
+          {
+            error:
+              "Karya literasi milik siswa tidak dapat dipindahkan ke status Draf. Gunakan aksi Setujui atau Minta Revisi.",
+          },
+          { status: 400 }
+        );
+      }
       nextStatus = payload.status;
+      // Jika Admin langsung memublikasikan karya siswa yang menunggu moderasi / ditolak,
+      // bersihkan catatan penolakan lama dan catat metadata moderasi.
+      if (
+        existing.kategori === "Karya Literasi Siswa" &&
+        (existing.status === "Menunggu Moderasi" ||
+          existing.status === "Ditolak") &&
+        nextStatus === "Dipublikasikan"
+      ) {
+        nextCatatanModerasi = null;
+        nextModeratedBy = authCtx.session.user.name || "Administrator";
+        nextModeratedByUserId = authCtx.userId;
+        nextModeratedAt = nowIso;
+      }
     }
 
     const nextIsPinned =
@@ -283,6 +309,9 @@ export async function PATCH(
           | null
           | undefined,
         existingCoverUrl: existing.gambarSampul,
+        existingStorageProvider: existing.gambarStorageProvider as
+          | MadingStorageProvider
+          | null,
       });
       if (!coverCheck.ok) {
         return NextResponse.json({ error: coverCheck.error }, { status: 400 });
@@ -291,36 +320,62 @@ export async function PATCH(
       nextCoverProvider = coverCheck.gambarStorageProvider;
     }
 
-    const nextSlug =
-      nextJudul !== existing.judul
-        ? await ensureUniqueMadingSlug(nextJudul, existing.id)
-        : existing.slug;
-
     const nextPublishedAt =
       nextStatus === "Dipublikasikan"
         ? existing.publishedAt || nowIso
         : existing.publishedAt;
 
-    const [updated] = await db
-      .update(madingPosts)
-      .set({
-        judul: nextJudul,
-        slug: nextSlug,
-        kategori: nextKategori,
-        ringkasan: payload.ringkasan ?? existing.ringkasan,
-        konten: payload.konten ?? existing.konten,
-        gambarSampul: nextCoverUrl,
-        gambarStorageProvider: nextCoverProvider,
-        tanggalAgenda: nextTanggalAgenda,
-        lokasiAgenda: nextLokasiAgenda,
-        isPinned: nextIsPinned,
-        status: nextStatus,
-        catatanModerasi: nextCatatanModerasi,
-        publishedAt: nextPublishedAt,
-        updatedAt: nowIso,
-      })
-      .where(eq(madingPosts.id, id))
-      .returning();
+    let updated: typeof madingPosts.$inferSelect | null = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const nextSlug =
+        nextJudul !== existing.judul
+          ? await ensureUniqueMadingSlug(nextJudul, existing.id)
+          : existing.slug;
+      try {
+        const [saved] = await db
+          .update(madingPosts)
+          .set({
+            judul: nextJudul,
+            slug: nextSlug,
+            kategori: nextKategori,
+            ringkasan: payload.ringkasan ?? existing.ringkasan,
+            konten: payload.konten ?? existing.konten,
+            gambarSampul: nextCoverUrl,
+            gambarStorageProvider: nextCoverProvider,
+            tanggalAgenda: nextTanggalAgenda,
+            lokasiAgenda: nextLokasiAgenda,
+            isPinned: nextIsPinned,
+            status: nextStatus,
+            catatanModerasi: nextCatatanModerasi,
+            moderatedBy: nextModeratedBy,
+            moderatedByUserId: nextModeratedByUserId,
+            moderatedAt: nextModeratedAt,
+            publishedAt: nextPublishedAt,
+            updatedAt: nowIso,
+          })
+          .where(eq(madingPosts.id, id))
+          .returning();
+        updated = saved;
+        break;
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : "";
+        if (
+          attempt < 2 &&
+          nextJudul !== existing.judul &&
+          msg.toLowerCase().includes("unique")
+        ) {
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    if (!updated) {
+      return NextResponse.json(
+        { error: "Gagal memperbarui informasi mading." },
+        { status: 500 }
+      );
+    }
 
     // Bersihkan berkas sampul lama bila diganti atau dihapus
     if (existing.gambarSampul && existing.gambarSampul !== updated.gambarSampul) {
@@ -382,7 +437,7 @@ export async function DELETE(
       .where(eq(madingPosts.id, id))
       .limit(1);
 
-    if (!existing) {
+    if (!existing || !canUserViewMadingPost(authCtx, existing)) {
       return NextResponse.json(
         { error: "Informasi mading tidak ditemukan." },
         { status: 404 }
@@ -395,6 +450,20 @@ export async function DELETE(
         { error: "Akses ditolak. Anda tidak memiliki izin menghapus kiriman ini." },
         { status: 403 }
       );
+    }
+
+    // Pastikan siswa yang menghapus masih berstatus aktif (konsisten dengan POST & PATCH)
+    if (
+      !authCtx.access.canPublishMading &&
+      authCtx.access.canSubmitMadingLiterasi
+    ) {
+      const stuCheck = await verifyActiveStudentForMading(authCtx.userId);
+      if (!stuCheck.ok) {
+        return NextResponse.json(
+          { error: stuCheck.error },
+          { status: stuCheck.status }
+        );
+      }
     }
 
     await db.delete(madingPosts).where(eq(madingPosts.id, id));

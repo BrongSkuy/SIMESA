@@ -111,6 +111,8 @@ export async function PUT(
       return NextResponse.json({ error: "Siswa tidak ditemukan" }, { status: 404 });
     }
 
+    await ensureMadingTables();
+
     const updated = await db.transaction(async (tx) => {
       const [row] = await tx
         .update(students)
@@ -150,6 +152,18 @@ export async function PUT(
           await tx
             .delete(sessionTable)
             .where(eq(sessionTable.userId, row.userId))
+            .run();
+        }
+
+        // Sinkronkan nama penulis mading siswa jika nama lengkap atau kelas berubah
+        if (
+          oldStudent.namaLengkap !== row.namaLengkap ||
+          oldStudent.kelas !== row.kelas
+        ) {
+          await tx
+            .update(madingPosts)
+            .set({ authorName: `${row.namaLengkap} (${row.kelas})` })
+            .where(eq(madingPosts.authorUserId, row.userId))
             .run();
         }
       }

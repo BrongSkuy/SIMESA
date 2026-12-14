@@ -89,9 +89,35 @@ export function MadingEditorDialog({
   const [uploadingCover, setUploadingCover] = useState(false);
   const [saving, setSaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const uncommittedCoversRef = useRef<
+    Array<{ url: string; provider: MadingStorageProvider | null }>
+  >([]);
+
+  const cleanupUncommittedCovers = (keepUrl?: string | null) => {
+    const toRemove = uncommittedCoversRef.current.filter(
+      (item) => item.url !== keepUrl
+    );
+    uncommittedCoversRef.current = keepUrl
+      ? uncommittedCoversRef.current.filter((item) => item.url === keepUrl)
+      : [];
+    for (const item of toRemove) {
+      void fetch("/api/mading/upload", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          gambarSampul: item.url,
+          gambarStorageProvider: item.provider,
+        }),
+      }).catch(() => {});
+    }
+  };
+
+  const canSaveAsDraft =
+    !isStudentMode && editingPost?.authorRole !== "SISWA";
 
   useEffect(() => {
     if (!open) return;
+    uncommittedCoversRef.current = [];
     if (editingPost) {
       setJudul(editingPost.judul);
       setKategori(
@@ -136,8 +162,20 @@ export function MadingEditorDialog({
         throw new Error(data.error || "Gagal mengunggah gambar sampul");
       }
 
-      setGambarSampul(data.gambarSampul);
-      setGambarStorageProvider(data.gambarStorageProvider || "LOCAL");
+      const nextUrl = String(data.gambarSampul);
+      const nextProvider: MadingStorageProvider =
+        data.gambarStorageProvider === "BLOB_PRIVATE"
+          ? "BLOB_PRIVATE"
+          : "LOCAL";
+      // Bersihkan sampul pratinjau lama yang belum pernah disimpan jika pengguna mengganti gambar
+      cleanupUncommittedCovers(nextUrl);
+      uncommittedCoversRef.current.push({
+        url: nextUrl,
+        provider: nextProvider,
+      });
+
+      setGambarSampul(nextUrl);
+      setGambarStorageProvider(nextProvider);
       toast.success("Gambar sampul berhasil diunggah");
     } catch (error: unknown) {
       toast.error(
@@ -226,6 +264,10 @@ export function MadingEditorDialog({
         );
       }
 
+      // Hapus berkas sampul lain yang sempat diunggah tetapi tidak jadi dipakai saat simpan
+      cleanupUncommittedCovers(data.post?.gambarSampul || gambarSampul);
+      uncommittedCoversRef.current = [];
+
       onSaved(data.post);
       onOpenChange(false);
     } catch (error: unknown) {
@@ -237,13 +279,16 @@ export function MadingEditorDialog({
     }
   };
 
+  const handleDialogOpenChange = (next: boolean) => {
+    if (saving || uploadingCover) return;
+    if (!next) {
+      cleanupUncommittedCovers(null);
+    }
+    onOpenChange(next);
+  };
+
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!saving && !uploadingCover) onOpenChange(next);
-      }}
-    >
+    <Dialog open={open} onOpenChange={handleDialogOpenChange}>
       <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl">
         <DialogHeader>
           <DialogTitle className="text-base sm:text-lg font-bold text-slate-900">
@@ -443,6 +488,7 @@ export function MadingEditorDialog({
                     variant="destructive"
                     disabled={uploadingCover}
                     onClick={() => {
+                      cleanupUncommittedCovers(null);
                       setGambarSampul(null);
                       setGambarStorageProvider(null);
                     }}
@@ -521,13 +567,13 @@ export function MadingEditorDialog({
             variant="outline"
             size="sm"
             disabled={saving || uploadingCover}
-            onClick={() => onOpenChange(false)}
+            onClick={() => handleDialogOpenChange(false)}
             className="rounded-xl cursor-pointer"
           >
             Batal
           </Button>
 
-          {!isStudentMode && (
+          {canSaveAsDraft && (
             <Button
               type="button"
               variant="outline"

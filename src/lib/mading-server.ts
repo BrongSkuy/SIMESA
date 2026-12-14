@@ -202,6 +202,7 @@ export function validateMadingCoverOwnership(params: {
   rawCoverUrl?: string | null;
   rawStorageProvider?: MadingStorageProvider | null;
   existingCoverUrl?: string | null;
+  existingStorageProvider?: MadingStorageProvider | null;
 }):
   | {
       ok: true;
@@ -219,7 +220,10 @@ export function validateMadingCoverOwnership(params: {
     return {
       ok: true,
       gambarSampul: trimmed,
-      gambarStorageProvider: params.rawStorageProvider || "LOCAL",
+      gambarStorageProvider:
+        params.existingStorageProvider ||
+        params.rawStorageProvider ||
+        "LOCAL",
     };
   }
 
@@ -247,13 +251,22 @@ export function validateMadingCoverOwnership(params: {
     };
   }
 
-  const expectedPrefix = `mading/${sanitizeMadingUserSegment(params.authCtx.userId)}/`;
-  if (!params.authCtx.access.isAdmin && !safePathname.startsWith(expectedPrefix)) {
-    return {
-      ok: false,
-      error:
-        "Akses ditolak: Gambar sampul yang dipilih bukan milik akun Anda.",
-    };
+  const ownerSegment = sanitizeMadingUserSegment(params.authCtx.userId);
+  if (!params.authCtx.access.isAdmin) {
+    if (!ownerSegment || ownerSegment === "anon") {
+      return {
+        ok: false,
+        error: "Akses ditolak: Identitas pengguna tidak valid.",
+      };
+    }
+    const expectedPrefix = `mading/${ownerSegment}/`;
+    if (!safePathname.startsWith(expectedPrefix)) {
+      return {
+        ok: false,
+        error:
+          "Akses ditolak: Gambar sampul yang dipilih bukan milik akun Anda.",
+      };
+    }
   }
 
   const resolvedProvider: MadingStorageProvider =
@@ -290,9 +303,12 @@ export async function authorizeMadingFileAccess(
   }
 
   // Pemilik unggahan sendiri (mendukung pratinjau langsung sebelum form disimpan)
-  const ownerPrefix = `mading/${sanitizeMadingUserSegment(authCtx.userId)}/`;
-  if (safePathname.startsWith(ownerPrefix)) {
-    return { allowed: true };
+  const ownerSegment = sanitizeMadingUserSegment(authCtx.userId);
+  if (ownerSegment && ownerSegment !== "anon") {
+    const ownerPrefix = `mading/${ownerSegment}/`;
+    if (safePathname.startsWith(ownerPrefix)) {
+      return { allowed: true };
+    }
   }
 
   await ensureMadingTables();

@@ -51,6 +51,15 @@ export function isInlinePreviewableMime(contentType: string): boolean {
   );
 }
 
+export function isMadingImageMime(contentType: string): boolean {
+  const clean = String(contentType || "").toLowerCase().split(";")[0].trim();
+  return (
+    clean === "image/jpeg" ||
+    clean === "image/png" ||
+    clean === "image/webp"
+  );
+}
+
 export type StorageModuleName = "library" | "lms" | "mading";
 
 export interface StoredFileResult {
@@ -422,7 +431,8 @@ export async function readPrivateFile(rawPathname: string): Promise<{
       if (blobRes && blobRes.statusCode === 200 && blobRes.stream) {
         return {
           stream: blobRes.stream,
-          contentType: blobRes.blob.contentType || "application/pdf",
+          contentType:
+            blobRes.blob.contentType || getMimeTypeForFileName(fileName),
           fileName,
           contentLength:
             typeof blobRes.blob.size === "number" && blobRes.blob.size > 0

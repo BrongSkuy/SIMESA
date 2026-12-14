@@ -832,7 +832,9 @@ export default function AdminDashboard() {
                         Mading Sekolah
                       </span>
                       <p className="text-xs text-slate-500 mt-0.5 transition-colors">
-                        Pengumuman resmi, agenda kegiatan, dan moderasi karya siswa
+                        {access.canModerateMading
+                          ? "Pengumuman resmi, agenda kegiatan, dan moderasi karya siswa"
+                          : "Pengumuman resmi, agenda kegiatan, dan kabar prestasi sekolah"}
                       </p>
                     </div>
                   </div>

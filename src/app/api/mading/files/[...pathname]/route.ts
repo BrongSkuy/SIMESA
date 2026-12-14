@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getRequestAuth } from "@/lib/rbac-server";
 import {
   assertSafeRelativePathname,
-  isInlinePreviewableMime,
+  isMadingImageMime,
   readPrivateFile,
 } from "@/lib/file-storage";
 import { ensureMadingTables } from "@/lib/mading-db";
@@ -56,14 +56,14 @@ export async function GET(
       );
     }
 
-    const isInlineImg = isInlinePreviewableMime(found.contentType);
+    const isInlineImg = isMadingImageMime(found.contentType);
     const headers: Record<string, string> = {
       "Content-Type": found.contentType || "application/octet-stream",
       "Content-Disposition": `${isInlineImg ? "inline" : "attachment"}; filename="${found.fileName}"`,
       "Cache-Control": "private, no-store, max-age=0",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": isInlineImg
-        ? "default-src 'none'; img-src 'self'"
+        ? "default-src 'none'; img-src 'self'; script-src 'none'; style-src 'none'; frame-ancestors 'self'"
         : "default-src 'none'; sandbox",
     };
     if (found.contentLength && found.contentLength > 0) {
@@ -75,10 +75,10 @@ export async function GET(
       headers,
     });
   } catch (error: unknown) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Gagal memuat gambar sampul mading";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[GET /api/mading/files] Error:", error);
+    return NextResponse.json(
+      { error: "Gagal memuat gambar sampul mading." },
+      { status: 500 }
+    );
   }
 }

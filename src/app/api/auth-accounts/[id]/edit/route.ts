@@ -9,6 +9,7 @@ import {
   extracurriculars,
   lmsMaterials,
   lmsAssignments,
+  madingPosts,
 } from "@/db/schema";
 import { and, eq, ne } from "drizzle-orm";
 import { auth } from "@/lib/auth";
@@ -28,6 +29,7 @@ import {
 import { logActivity } from "@/lib/audit-server";
 import { ensureExtracurricularTables } from "@/lib/ekskul-db";
 import { ensureLmsTables } from "@/lib/lms-db";
+import { ensureMadingTables } from "@/lib/mading-db";
 
 // PUT /api/auth-accounts/[id]/edit — edit profil, peran utama, dan peran tambahan akun
 export async function PUT(
@@ -87,7 +89,11 @@ export async function PUT(
   }
 
   try {
-    await Promise.all([ensureExtracurricularTables(), ensureLmsTables()]);
+    await Promise.all([
+      ensureExtracurricularTables(),
+      ensureLmsTables(),
+      ensureMadingTables(),
+    ]);
     // Cek duplikasi username
     if (cleanUsername) {
       const existingUsers = await db
@@ -205,11 +211,26 @@ export async function PUT(
         if (cleanUsername) {
           syncPayload.nis = cleanUsername;
         }
+        const [studentRow] = await tx
+          .select({ kelas: students.kelas })
+          .from(students)
+          .where(eq(students.userId, id))
+          .limit(1);
         await tx
           .update(students)
           .set(syncPayload)
           .where(eq(students.userId, id))
           .run();
+        if (existingUser.name !== cleanName) {
+          const syncedAuthorName = studentRow?.kelas
+            ? `${cleanName} (${studentRow.kelas})`
+            : cleanName;
+          await tx
+            .update(madingPosts)
+            .set({ authorName: syncedAuthorName })
+            .where(eq(madingPosts.authorUserId, id))
+            .run();
+        }
       } else if (isTeacherCategoryRole(nextAppRole)) {
         const [oldTeacher] = await tx
           .select()
@@ -296,6 +317,20 @@ export async function PUT(
             .where(eq(teachers.userId, id))
             .run();
         }
+      }
+
+      // Sinkronisasi nama penulis & moderator mading untuk akun non-siswa jika nama akun berubah
+      if (nextAppRole !== "SISWA" && existingUser.name !== cleanName) {
+        await tx
+          .update(madingPosts)
+          .set({ authorName: cleanName })
+          .where(eq(madingPosts.authorUserId, id))
+          .run();
+        await tx
+          .update(madingPosts)
+          .set({ moderatedBy: cleanName })
+          .where(eq(madingPosts.moderatedByUserId, id))
+          .run();
       }
 
       // Sinkronisasi tabel user_roles dan wali kelas bila Superadmin mengubah peran

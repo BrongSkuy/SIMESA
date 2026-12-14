@@ -17,7 +17,32 @@ import {
 import {
   getMimeTypeForFileName,
   isInlinePreviewableMime,
+  isMadingImageMime,
 } from "../file-storage";
+import {
+  canUserViewMadingPost,
+  computeMadingPostPermissions,
+  validateMadingCoverOwnership,
+} from "../mading-server";
+import type { RequestAuthContext } from "../rbac-server";
+import { SCHOOL_IDENTITY } from "../school-letterhead";
+
+function makeAuthCtx(
+  userId: string,
+  roles: Parameters<typeof computeModuleAccess>[0],
+  canAccessErapor = false
+): RequestAuthContext {
+  return {
+    userId,
+    primaryRole: roles[0],
+    allRoles: roles,
+    access: computeModuleAccess(roles, canAccessErapor),
+    reqHeaders: new Headers(),
+    session: {
+      user: { id: userId, name: `User ${userId}` },
+    } as RequestAuthContext["session"],
+  };
+}
 
 describe("Mading dan Informasi Sekolah Helpers (Fitur 7)", () => {
   describe("generateMadingSlug", () => {
@@ -188,6 +213,7 @@ describe("Mading dan Informasi Sekolah Helpers (Fitur 7)", () => {
       });
 
       expect(msg).toContain("PENGUMUMAN RESMI SEKOLAH");
+      expect(msg).toContain(SCHOOL_IDENTITY.namaSekolahTitle);
       expect(msg).toContain("{{nama_ortu}}");
       expect(msg).toContain("{{nama_siswa}}");
       expect(msg).toContain("20 Desember 2026");
@@ -214,11 +240,129 @@ describe("Mading dan Informasi Sekolah Helpers (Fitur 7)", () => {
   });
 
   describe("Dukungan MIME Gambar WebP pada File Storage Privat", () => {
-    it("mengenali ekstensi .webp sebagai image/webp yang dapat dipratinjau inline", () => {
+    it("mengenali ekstensi .webp sebagai image/webp dan membatasi inline Mading hanya untuk gambar aman", () => {
       expect(getMimeTypeForFileName("sampul-mading.webp")).toBe("image/webp");
       expect(getMimeTypeForFileName("foto.JPG")).toBe("image/jpeg");
       expect(isInlinePreviewableMime("image/webp")).toBe(true);
       expect(isInlinePreviewableMime("image/png")).toBe(true);
+
+      // F7-01: Mading file endpoint hanya mengizinkan gambar aman (bukan PDF/SVG/HTML)
+      expect(isMadingImageMime("image/jpeg")).toBe(true);
+      expect(isMadingImageMime("image/png")).toBe(true);
+      expect(isMadingImageMime("image/webp")).toBe(true);
+      expect(isMadingImageMime("application/pdf")).toBe(false);
+      expect(isMadingImageMime("image/svg+xml")).toBe(false);
+      expect(isMadingImageMime("text/html")).toBe(false);
+    });
+  });
+
+  describe("Audit Hardening: Kepemilikan Sampul Privat (F7-02)", () => {
+    it("mempertahankan existingStorageProvider BLOB_PRIVATE saat PATCH tidak mengubah sampul meski payload provider kosong", () => {
+      const guruCtx = makeAuthCtx("guru-1", ["GURU"]);
+      const existingUrl = "/api/mading/files/mading/guru-1/12345-sampul.jpg";
+      const res = validateMadingCoverOwnership({
+        authCtx: guruCtx,
+        rawCoverUrl: existingUrl,
+        rawStorageProvider: null,
+        existingCoverUrl: existingUrl,
+        existingStorageProvider: "BLOB_PRIVATE",
+      });
+
+      expect(res).toEqual({
+        ok: true,
+        gambarSampul: existingUrl,
+        gambarStorageProvider: "BLOB_PRIVATE",
+      });
+    });
+
+    it("menolak tautan eksternal, traversal, modul lain, atau berkas milik pengguna lain untuk non-admin", () => {
+      const siswaCtx = makeAuthCtx("siswa-1", ["SISWA"]);
+
+      expect(
+        validateMadingCoverOwnership({
+          authCtx: siswaCtx,
+          rawCoverUrl: "https://evil.example/image.jpg",
+        }).ok
+      ).toBe(false);
+
+      expect(
+        validateMadingCoverOwnership({
+          authCtx: siswaCtx,
+          rawCoverUrl: "/api/mading/files/lms/materials/rahasia.pdf",
+        }).ok
+      ).toBe(false);
+
+      expect(
+        validateMadingCoverOwnership({
+          authCtx: siswaCtx,
+          rawCoverUrl: "/api/mading/files/mading/siswa-2/sampul-orang.jpg",
+        }).ok
+      ).toBe(false);
+
+      expect(
+        validateMadingCoverOwnership({
+          authCtx: makeAuthCtx("!!!", ["SISWA"]),
+          rawCoverUrl: "/api/mading/files/mading/anon/sampul.jpg",
+        }).ok
+      ).toBe(false);
+    });
+  });
+
+  describe("Audit Hardening: Matriks Visibilitas & Izin Peran (F7-03 & F7-05)", () => {
+    it("melindungi draf guru lain dan antrean siswa lain dari akses baca tidak sah", () => {
+      const guruA = makeAuthCtx("guru-a", ["GURU"]);
+      const guruB = makeAuthCtx("guru-b", ["GURU"]);
+      const siswaA = makeAuthCtx("siswa-a", ["SISWA"]);
+      const siswaB = makeAuthCtx("siswa-b", ["SISWA"]);
+      const perpus = makeAuthCtx("perpus-1", ["STAF_PERPUS"]);
+      const admin = makeAuthCtx("admin-1", ["ADMIN"], true);
+
+      const draftGuruA = {
+        authorUserId: "guru-a",
+        kategori: "Pengumuman Resmi" as const,
+        status: "Draf" as const,
+      };
+      expect(canUserViewMadingPost(guruA, draftGuruA)).toBe(true);
+      expect(canUserViewMadingPost(admin, draftGuruA)).toBe(true);
+      expect(canUserViewMadingPost(guruB, draftGuruA)).toBe(false);
+      expect(canUserViewMadingPost(siswaA, draftGuruA)).toBe(false);
+      expect(canUserViewMadingPost(perpus, draftGuruA)).toBe(false);
+
+      const karyaPendingSiswaA = {
+        authorUserId: "siswa-a",
+        kategori: "Karya Literasi Siswa" as const,
+        status: "Menunggu Moderasi" as const,
+      };
+      expect(canUserViewMadingPost(siswaA, karyaPendingSiswaA)).toBe(true);
+      expect(canUserViewMadingPost(guruB, karyaPendingSiswaA)).toBe(true);
+      expect(canUserViewMadingPost(admin, karyaPendingSiswaA)).toBe(true);
+      expect(canUserViewMadingPost(siswaB, karyaPendingSiswaA)).toBe(false);
+      expect(canUserViewMadingPost(perpus, karyaPendingSiswaA)).toBe(false);
+
+      // Verifikasi izin aksi pada Pengumuman Resmi terbit
+      const publishedAnnouncement = {
+        authorUserId: "admin-1",
+        kategori: "Pengumuman Resmi" as const,
+        status: "Dipublikasikan" as const,
+      };
+      expect(
+        computeMadingPostPermissions(admin, publishedAnnouncement).permissions
+      ).toEqual({
+        canEdit: true,
+        canDelete: true,
+        canModerate: false,
+        canPin: true,
+        canBroadcast: true,
+      });
+      expect(
+        computeMadingPostPermissions(perpus, publishedAnnouncement).permissions
+      ).toEqual({
+        canEdit: false,
+        canDelete: false,
+        canModerate: false,
+        canPin: false,
+        canBroadcast: false,
+      });
     });
   });
 });

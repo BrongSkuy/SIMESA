@@ -8,12 +8,16 @@ import {
   libraryLoans,
   lmsMaterials,
   lmsAssignments,
+  madingPosts,
 } from "@/db/schema";
 import { and, eq, inArray, or } from "drizzle-orm";
 import { getRequestAuth } from "@/lib/rbac-server";
 import { ensureExtracurricularTables } from "@/lib/ekskul-db";
 import { ensureLibraryTables } from "@/lib/library-db";
 import { ensureLmsTables } from "@/lib/lms-db";
+import { ensureMadingTables } from "@/lib/mading-db";
+import { cleanupMadingCoverIfUnreferenced } from "@/lib/mading-server";
+import type { MadingStorageProvider } from "@/lib/mading";
 
 // PUT /api/teachers/[id] — update teacher
 export async function PUT(
@@ -38,6 +42,7 @@ export async function PUT(
       ensureExtracurricularTables(),
       ensureLibraryTables(),
       ensureLmsTables(),
+      ensureMadingTables(),
     ]);
     const updated = await db.transaction(async (tx) => {
       const [oldTeacher] = await tx
@@ -118,6 +123,18 @@ export async function PUT(
           .set({ teacherName: updatedTeacher.namaLengkap })
           .where(eq(lmsAssignments.teacherId, id))
           .run();
+        if (updatedTeacher.userId) {
+          await tx
+            .update(madingPosts)
+            .set({ authorName: updatedTeacher.namaLengkap })
+            .where(eq(madingPosts.authorUserId, updatedTeacher.userId))
+            .run();
+          await tx
+            .update(madingPosts)
+            .set({ moderatedBy: updatedTeacher.namaLengkap })
+            .where(eq(madingPosts.moderatedByUserId, updatedTeacher.userId))
+            .run();
+        }
       }
 
       // Sync auth user table: name, username (NIP), email, image (foto), and banned status
@@ -199,7 +216,13 @@ export async function DELETE(
       ensureExtracurricularTables(),
       ensureLibraryTables(),
       ensureLmsTables(),
+      ensureMadingTables(),
     ]);
+    let draftMadingCovers: Array<{
+      gambarSampul: string | null;
+      gambarStorageProvider: string | null;
+    }> = [];
+
     const result = await db.transaction(async (tx) => {
       // Find the teacher first to get their name and userId
       const teacherList = await tx.select().from(teachers).where(eq(teachers.id, id));
@@ -265,6 +288,31 @@ export async function DELETE(
 
       // Delete auth user if it exists (hanya riwayat selesai yang dibersihkan tanpa mengubah stok buku)
       if (teacher.userId) {
+        // Bersihkan draf mading milik guru agar tidak menjadi orphan;
+        // informasi yang sudah Dipublikasikan dipertahankan sebagai arsip sekolah.
+        draftMadingCovers = await tx
+          .select({
+            gambarSampul: madingPosts.gambarSampul,
+            gambarStorageProvider: madingPosts.gambarStorageProvider,
+          })
+          .from(madingPosts)
+          .where(
+            and(
+              eq(madingPosts.authorUserId, teacher.userId),
+              eq(madingPosts.status, "Draf")
+            )
+          )
+          .all();
+
+        await tx
+          .delete(madingPosts)
+          .where(
+            and(
+              eq(madingPosts.authorUserId, teacher.userId),
+              eq(madingPosts.status, "Draf")
+            )
+          );
+
         await tx
           .delete(libraryLoans)
           .where(eq(libraryLoans.borrowerUserId, teacher.userId));
@@ -283,6 +331,19 @@ export async function DELETE(
 
       return deleted;
     });
+
+    if (draftMadingCovers.length > 0) {
+      await Promise.all(
+        draftMadingCovers
+          .filter((m) => Boolean(m.gambarSampul))
+          .map((m) =>
+            cleanupMadingCoverIfUnreferenced(
+              m.gambarSampul,
+              m.gambarStorageProvider as MadingStorageProvider | null
+            )
+          )
+      );
+    }
 
     return NextResponse.json({ success: true, deleted: result });
   } catch (error: unknown) {

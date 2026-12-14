@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Calendar,
   CheckCircle2,
@@ -58,6 +58,11 @@ export function MadingDetailDialog({
   const [actionLoading, setActionLoading] = useState(false);
   const [showRejectBox, setShowRejectBox] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
+
+  useEffect(() => {
+    setShowRejectBox(false);
+    setRejectReason("");
+  }, [post?.id, open]);
 
   if (!post) return null;
 

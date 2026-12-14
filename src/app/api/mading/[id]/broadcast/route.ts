@@ -208,13 +208,18 @@ export async function POST(
     });
 
     const nowIso = new Date().toISOString();
-    await db
-      .update(madingPosts)
-      .set({
-        broadcastedAt: nowIso,
-        updatedAt: nowIso,
-      })
-      .where(eq(madingPosts.id, post.id));
+    const shouldMarkBroadcasted =
+      result.createdCount > 0 && (!scheduleAt || result.scheduledToVercel);
+
+    if (shouldMarkBroadcasted) {
+      await db
+        .update(madingPosts)
+        .set({
+          broadcastedAt: nowIso,
+          updatedAt: nowIso,
+        })
+        .where(eq(madingPosts.id, post.id));
+    }
 
     await logActivity({
       userId: authCtx.userId,
@@ -225,7 +230,9 @@ export async function POST(
       targetId: post.id,
       targetName: post.judul,
       description: scheduleAt
-        ? `Menjadwalkan siaran WhatsApp pengumuman mading "${post.judul}" kepada ${result.createdCount} orang tua pada ${scheduleAt} WIB`
+        ? result.scheduledToVercel
+          ? `Menjadwalkan siaran WhatsApp pengumuman mading "${post.judul}" kepada ${result.createdCount} orang tua pada ${scheduleAt} WIB`
+          : `Mencatat antrean siaran terjadwal pengumuman mading "${post.judul}" kepada ${result.createdCount} orang tua pada ${scheduleAt} WIB (menunggu layanan jadwal server)`
         : `Menyiarkan pengumuman mading "${post.judul}" melalui WhatsApp kepada ${result.createdCount} orang tua`,
       details: {
         targetScope,
@@ -240,7 +247,7 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
-      broadcastedAt: nowIso,
+      broadcastedAt: shouldMarkBroadcasted ? nowIso : post.broadcastedAt,
       createdCount: result.createdCount,
       simulatedCount: result.simulatedCount,
       queuedCount: result.queuedCount,

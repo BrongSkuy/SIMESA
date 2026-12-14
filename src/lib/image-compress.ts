@@ -49,6 +49,9 @@ export function compressImage(
           reject(new Error("Peramban tidak mendukung pemrosesan gambar"));
           return;
         }
+        // Isi latar putih agar gambar PNG/WebP transparan tidak berubah menjadi latar hitam saat dikonversi ke JPEG
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, width, height);
         ctx.drawImage(img, 0, 0, width, height);
         resolve(canvas.toDataURL("image/jpeg", quality));
       };

@@ -971,7 +971,11 @@ export async function GET() {
         { key: "TanggalAgenda", header: "Tanggal Agenda", width: 16, align: "center" },
         { key: "LokasiAgenda", header: "Lokasi Agenda", minWidth: 20 },
         { key: "WaktuTerbit", header: "Waktu Terbit", width: 24, align: "center" },
+        { key: "DimoderasiOleh", header: "Dimoderasi Oleh", minWidth: 20 },
+        { key: "CatatanModerasi", header: "Catatan Moderasi", minWidth: 26, wrapText: true },
+        { key: "TerakhirDisiarkan", header: "Terakhir Disiarkan WA", width: 24, align: "center" },
         { key: "Ringkasan", header: "Ringkasan", minWidth: 34, wrapText: true },
+        { key: "IsiLengkap", header: "Isi Lengkap", minWidth: 46, wrapText: true },
       ],
       allMadingPosts.map((m) => ({
         Judul: sanitizeExcelCell(m.judul),
@@ -982,7 +986,11 @@ export async function GET() {
         TanggalAgenda: m.tanggalAgenda || "-",
         LokasiAgenda: sanitizeExcelCell(m.lokasiAgenda || "-"),
         WaktuTerbit: m.publishedAt ? formatWibDateTime(m.publishedAt) : "-",
+        DimoderasiOleh: sanitizeExcelCell(m.moderatedBy || "-"),
+        CatatanModerasi: sanitizeExcelCell(m.catatanModerasi || "-"),
+        TerakhirDisiarkan: m.broadcastedAt ? formatWibDateTime(m.broadcastedAt) : "-",
         Ringkasan: sanitizeExcelCell(m.ringkasan),
+        IsiLengkap: sanitizeExcelCell(m.konten),
       })),
       { theme: "navy", landscape: true }
     );

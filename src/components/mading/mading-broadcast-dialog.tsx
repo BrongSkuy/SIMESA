@@ -130,9 +130,15 @@ export function MadingBroadcastDialog({
       }
 
       if (useSchedule) {
-        toast.success(
-          `Siaran dijadwalkan untuk ${data.createdCount} orang tua siswa.`
-        );
+        if (data.scheduledToVercel) {
+          toast.success(
+            `Siaran dijadwalkan otomatis untuk ${data.createdCount} orang tua siswa.`
+          );
+        } else {
+          toast.warning(
+            `Antrean siaran dicatat untuk ${data.createdCount} orang tua, namun penjadwalan otomatis server belum aktif pada lingkungan ini.`
+          );
+        }
       } else if (data.simulatedCount > 0 && data.queuedCount === 0) {
         toast.success(
           `Berhasil dicatat dalam Mode Simulasi untuk ${data.simulatedCount} orang tua siswa.`
@@ -143,7 +149,9 @@ export function MadingBroadcastDialog({
         );
       }
 
-      onBroadcasted(post.id, data.broadcastedAt || new Date().toISOString());
+      if (data.broadcastedAt) {
+        onBroadcasted(post.id, data.broadcastedAt);
+      }
       onOpenChange(false);
     } catch (error: unknown) {
       toast.error(

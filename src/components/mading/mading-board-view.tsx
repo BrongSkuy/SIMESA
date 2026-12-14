@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import {
   Calendar,
   CheckCircle2,
@@ -19,6 +26,7 @@ import {
   Trash2,
   User,
   AlertCircle,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn, getTodayWIB } from "@/lib/utils";
@@ -68,12 +76,26 @@ const DEFAULT_STATS: MadingSummaryStats = {
   prestasiCount: 0,
 };
 
+function handleInteractiveKeyDown(
+  e: KeyboardEvent<HTMLElement>,
+  action: () => void
+) {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    action();
+  }
+}
+
 export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
   const { access, loading: accessLoading } = useModuleAccess();
   const [activeTab, setActiveTab] = useState<MadingTabKey>("papan");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [kategoriFilter, setKategoriFilter] = useState<string>("semua");
+  const [pinnedOnly, setPinnedOnly] = useState(false);
+  const [moderationStatusFilter, setModerationStatusFilter] = useState<
+    "semua" | "Menunggu Moderasi" | "Ditolak"
+  >("semua");
 
   const [posts, setPosts] = useState<MadingPostItem[]>([]);
   const [stats, setStats] = useState<MadingSummaryStats>(DEFAULT_STATS);
@@ -89,11 +111,18 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
   const [deleteTarget, setDeleteTarget] = useState<MadingPostItem | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [quickApprovingId, setQuickApprovingId] = useState<string | null>(null);
+  const fetchAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search.trim()), 250);
     return () => clearTimeout(timer);
   }, [search]);
+
+  useEffect(() => {
+    return () => {
+      fetchAbortRef.current?.abort();
+    };
+  }, []);
 
   const scopeForTab = (tab: MadingTabKey): string => {
     if (tab === "agenda") return "agenda";
@@ -104,6 +133,10 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
 
   const fetchPosts = useCallback(
     async (silent = false) => {
+      fetchAbortRef.current?.abort();
+      const controller = new AbortController();
+      fetchAbortRef.current = controller;
+
       if (silent) {
         setRefreshing(true);
       } else {
@@ -119,22 +152,33 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
           params.set("search", debouncedSearch);
         }
 
-        const res = await fetch(`/api/mading?${params.toString()}`);
+        const res = await fetch(`/api/mading?${params.toString()}`, {
+          signal: controller.signal,
+        });
         const data = await res.json();
         if (!res.ok) {
           throw new Error(data.error || "Gagal memuat papan mading sekolah.");
         }
+        if (controller.signal.aborted) return;
         setPosts(Array.isArray(data.posts) ? data.posts : []);
         if (data.stats) setStats(data.stats);
       } catch (error: unknown) {
+        if (
+          controller.signal.aborted ||
+          (error instanceof DOMException && error.name === "AbortError")
+        ) {
+          return;
+        }
         toast.error(
           error instanceof Error
             ? error.message
             : "Gagal memuat papan mading sekolah."
         );
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        if (fetchAbortRef.current === controller) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
     [activeTab, kategoriFilter, debouncedSearch]
@@ -210,7 +254,12 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
               ? "Perlu tinjauan guru atau admin"
               : "Semua karya telah ditinjau",
           tone: stats.pendingModerationCount > 0 ? "rose" : "emerald",
-          onClick: () => setActiveTab("moderasi"),
+          onClick: () => {
+            setPinnedOnly(false);
+            setSearch("");
+            setModerationStatusFilter("Menunggu Moderasi");
+            setActiveTab("moderasi");
+          },
           active: activeTab === "moderasi",
         }
       : isStudentMode
@@ -223,7 +272,11 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
             ),
             sublabel: "Total karya yang Anda kirimkan",
             tone: "emerald",
-            onClick: () => setActiveTab("saya"),
+            onClick: () => {
+              setPinnedOnly(false);
+              setSearch("");
+              setActiveTab("saya");
+            },
             active: activeTab === "saya",
           }
         : {
@@ -236,9 +289,15 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
             sublabel: "Kabar capaian siswa dan sekolah",
             tone: "emerald",
             onClick: () => {
+              setPinnedOnly(false);
+              setSearch("");
               setActiveTab("papan");
               setKategoriFilter("Prestasi Sekolah");
             },
+            active:
+              activeTab === "papan" &&
+              kategoriFilter === "Prestasi Sekolah" &&
+              !pinnedOnly,
           };
 
     return [
@@ -250,10 +309,15 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
         sublabel: "Aktif di papan mading sekolah",
         tone: "default",
         onClick: () => {
+          setPinnedOnly(false);
+          setSearch("");
           setActiveTab("papan");
           setKategoriFilter("semua");
         },
-        active: activeTab === "papan" && kategoriFilter === "semua",
+        active:
+          activeTab === "papan" &&
+          kategoriFilter === "semua" &&
+          !pinnedOnly,
       },
       {
         label: "Disematkan",
@@ -263,9 +327,12 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
         sublabel: "Sorotan utama bagian atas",
         tone: "amber",
         onClick: () => {
+          setSearch("");
           setActiveTab("papan");
           setKategoriFilter("semua");
+          setPinnedOnly((prev) => (activeTab === "papan" ? !prev : true));
         },
+        active: activeTab === "papan" && pinnedOnly,
       },
       {
         label: "Agenda Mendatang",
@@ -276,7 +343,11 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
         ),
         sublabel: "Jadwal kegiatan sekolah aktif",
         tone: "blue",
-        onClick: () => setActiveTab("agenda"),
+        onClick: () => {
+          setPinnedOnly(false);
+          setSearch("");
+          setActiveTab("agenda");
+        },
         active: activeTab === "agenda",
       },
       fourthStat,
@@ -286,6 +357,7 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
     activeTab,
     isStudentMode,
     kategoriFilter,
+    pinnedOnly,
     stats.mySubmissionsCount,
     stats.pendingModerationCount,
     stats.pinnedCount,
@@ -347,41 +419,56 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
     }
   };
 
+  const visiblePosts = useMemo(() => {
+    if (activeTab === "papan" && pinnedOnly) {
+      return posts.filter((p) => p.isPinned);
+    }
+    if (activeTab === "moderasi" && moderationStatusFilter !== "semua") {
+      return posts.filter((p) => p.status === moderationStatusFilter);
+    }
+    return posts;
+  }, [activeTab, moderationStatusFilter, pinnedOnly, posts]);
+
   const pinnedPosts = useMemo(
     () =>
-      activeTab === "papan" && !debouncedSearch && kategoriFilter === "semua"
-        ? posts.filter((p) => p.isPinned)
+      activeTab === "papan" &&
+      (pinnedOnly || (!debouncedSearch && kategoriFilter === "semua"))
+        ? visiblePosts.filter((p) => p.isPinned)
         : [],
-    [activeTab, debouncedSearch, kategoriFilter, posts]
+    [activeTab, debouncedSearch, kategoriFilter, pinnedOnly, visiblePosts]
   );
 
   const regularPosts = useMemo(
     () =>
-      pinnedPosts.length > 0 ? posts.filter((p) => !p.isPinned) : posts,
-    [pinnedPosts.length, posts]
+      pinnedOnly
+        ? []
+        : pinnedPosts.length > 0
+          ? visiblePosts.filter((p) => !p.isPinned)
+          : visiblePosts,
+    [pinnedOnly, pinnedPosts.length, visiblePosts]
   );
 
   const todayWib = getTodayWIB();
   const upcomingAgendas = useMemo(
     () =>
       activeTab === "agenda"
-        ? posts.filter((p) => (p.tanggalAgenda || "") >= todayWib)
+        ? visiblePosts.filter((p) => (p.tanggalAgenda || "") >= todayWib)
         : [],
-    [activeTab, posts, todayWib]
+    [activeTab, visiblePosts, todayWib]
   );
   const pastAgendas = useMemo(
     () =>
       activeTab === "agenda"
-        ? posts.filter((p) => (p.tanggalAgenda || "") < todayWib)
+        ? visiblePosts.filter((p) => (p.tanggalAgenda || "") < todayWib)
         : [],
-    [activeTab, posts, todayWib]
+    [activeTab, visiblePosts, todayWib]
   );
 
   const pageDescription =
     portalMode === "admin"
       ? access.canPublishMading
         ? "Kelola pengumuman resmi sekolah, agenda kegiatan, moderasi karya literasi siswa, dan siaran WhatsApp orang tua."
-        : "Pantau pengumuman resmi, agenda kegiatan, prestasi sekolah, dan karya literasi siswa SMK Penerbangan Dirgantara."
+        : "Pantau pengumuman resmi, agenda kegiatan, prestasi sekolah, dan karya literasi siswa SMK Penerbangan Dirghantara."
       : portalMode === "guru"
         ? "Publikasikan informasi dan agenda sekolah serta tinjau karya literasi siswa sebelum terbit di papan mading."
         : "Baca pengumuman resmi sekolah, agenda kegiatan mendatang, kabar prestasi, dan kirimkan karya literasi Anda.";
@@ -407,7 +494,10 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
         tabs={tabs}
         tabsLabel="Navigasi bagian Mading Sekolah"
         activeTab={activeTab}
-        onTabChange={(key) => setActiveTab(key as MadingTabKey)}
+        onTabChange={(key) => {
+          setPinnedOnly(false);
+          setActiveTab(key as MadingTabKey);
+        }}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -451,6 +541,18 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            {activeTab === "papan" && pinnedOnly && (
+              <button
+                type="button"
+                onClick={() => setPinnedOnly(false)}
+                className="inline-flex items-center gap-1.5 h-10 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 px-3 text-xs font-semibold text-amber-900 transition-colors cursor-pointer"
+              >
+                <Pin className="h-3.5 w-3.5 text-amber-700" />
+                Hanya Disematkan
+                <X className="h-3.5 w-3.5 text-amber-700" />
+              </button>
+            )}
+
             {activeTab === "papan" && (
               <Select
                 value={kategoriFilter}
@@ -473,6 +575,36 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
                 </SelectContent>
               </Select>
             )}
+
+            {activeTab === "moderasi" && (
+              <div
+                className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1 gap-1"
+                role="group"
+                aria-label="Filter status moderasi"
+              >
+                {(
+                  [
+                    { key: "semua", label: "Semua" },
+                    { key: "Menunggu Moderasi", label: "Menunggu" },
+                    { key: "Ditolak", label: "Perlu Revisi" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setModerationStatusFilter(opt.key)}
+                    className={cn(
+                      "rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
+                      moderationStatusFilter === opt.key
+                        ? "bg-[#1e3a8a] text-white shadow-2xs"
+                        : "text-slate-600 hover:bg-white hover:text-slate-900"
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -485,7 +617,7 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
                 Memuat daftar informasi sekolah...
               </p>
             </div>
-          ) : posts.length === 0 ? (
+          ) : visiblePosts.length === 0 ? (
             <EmptyState
               icon={Newspaper}
               title={
@@ -497,11 +629,16 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
                       : "Belum Ada Tulisan atau Draf Anda"
                     : activeTab === "agenda"
                       ? "Belum Ada Agenda Kegiatan"
-                      : "Belum Ada Informasi Mading"
+                      : pinnedOnly
+                        ? "Belum Ada Informasi Disematkan"
+                        : "Belum Ada Informasi Mading"
               }
               description={
-                debouncedSearch || kategoriFilter !== "semua"
-                  ? "Tidak ditemukan kiriman yang sesuai dengan kata kunci atau filter kategori saat ini."
+                debouncedSearch ||
+                kategoriFilter !== "semua" ||
+                pinnedOnly ||
+                (activeTab === "moderasi" && moderationStatusFilter !== "semua")
+                  ? "Tidak ditemukan kiriman yang sesuai dengan kata kunci atau filter saat ini."
                   : activeTab === "moderasi"
                     ? "Seluruh karya literasi siswa telah selesai ditinjau oleh guru atau administrator."
                     : isStudentMode && activeTab === "saya"
@@ -572,7 +709,7 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
           ) : activeTab === "moderasi" ? (
             /* Tab 3: Antrean Moderasi Karya Siswa */
             <div className="space-y-3.5">
-              {posts.map((post) => {
+              {visiblePosts.map((post) => {
                 const statusStyle = getMadingStatusStyle(post.status);
                 const isApproving = quickApprovingId === post.id;
                 return (
@@ -671,6 +808,11 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
                         key={post.id}
                         post={post}
                         onOpen={() => setDetailPost(post)}
+                        onEdit={() => {
+                          setEditingPost(post);
+                          setEditorOpen(true);
+                        }}
+                        onDelete={() => setDeleteTarget(post)}
                         onBroadcast={() => setBroadcastPost(post)}
                       />
                     ))}
@@ -731,8 +873,14 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
           setEditingPost(post);
           setEditorOpen(true);
         }}
-        onRequestDelete={(post) => setDeleteTarget(post)}
-        onRequestBroadcast={(post) => setBroadcastPost(post)}
+        onRequestDelete={(post) => {
+          setDetailPost(null);
+          setDeleteTarget(post);
+        }}
+        onRequestBroadcast={(post) => {
+          setDetailPost(null);
+          setBroadcastPost(post);
+        }}
         onPostUpdated={(updated) => {
           setDetailPost(updated);
           void fetchPosts(true);
@@ -778,17 +926,28 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
 function MadingSpotlightCard({
   post,
   onOpen,
+  onEdit,
+  onDelete,
   onBroadcast,
 }: {
   post: MadingPostItem;
   onOpen: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
   onBroadcast: () => void;
 }) {
   const catStyle = getMadingCategoryStyle(post.kategori);
   return (
     <article className="group relative rounded-2xl border border-slate-200/90 bg-gradient-to-br from-[#091424] via-[#0d1e38] to-[#162d54] text-white overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
       {post.gambarSampul && (
-        <div className="relative h-44 w-full overflow-hidden">
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label={`Buka detail ${post.judul}`}
+          onClick={onOpen}
+          onKeyDown={(e) => handleInteractiveKeyDown(e, onOpen)}
+          className="relative h-44 w-full overflow-hidden cursor-pointer"
+        >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={post.gambarSampul}
@@ -817,7 +976,10 @@ function MadingSpotlightCard({
           </div>
 
           <h3
+            role="button"
+            tabIndex={0}
             onClick={onOpen}
+            onKeyDown={(e) => handleInteractiveKeyDown(e, onOpen)}
             className="text-base sm:text-lg font-bold text-white leading-snug group-hover:text-amber-200 transition-colors cursor-pointer"
           >
             {post.judul}
@@ -851,7 +1013,29 @@ function MadingSpotlightCard({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {post.permissions.canEdit && (
+              <button
+                type="button"
+                onClick={onEdit}
+                title="Sunting"
+                aria-label={`Sunting ${post.judul}`}
+                className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-blue-100 hover:text-white transition-colors cursor-pointer"
+              >
+                <Edit3 className="h-3.5 w-3.5" />
+              </button>
+            )}
+            {post.permissions.canDelete && (
+              <button
+                type="button"
+                onClick={onDelete}
+                title="Hapus"
+                aria-label={`Hapus ${post.judul}`}
+                className="p-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 border border-rose-300/25 text-rose-200 hover:text-white transition-colors cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            )}
             {post.permissions.canBroadcast && (
               <button
                 type="button"
@@ -898,7 +1082,11 @@ function MadingPostCard({
     <article className="group rounded-2xl border border-slate-200/90 bg-white overflow-hidden hover:border-blue-300/90 hover:shadow-sm transition-all flex flex-col">
       {post.gambarSampul ? (
         <div
+          role="button"
+          tabIndex={0}
+          aria-label={`Buka detail ${post.judul}`}
           onClick={onOpen}
+          onKeyDown={(e) => handleInteractiveKeyDown(e, onOpen)}
           className="relative h-40 w-full bg-slate-100 overflow-hidden cursor-pointer"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -952,7 +1140,10 @@ function MadingPostCard({
           </div>
 
           <h3
+            role="button"
+            tabIndex={0}
             onClick={onOpen}
+            onKeyDown={(e) => handleInteractiveKeyDown(e, onOpen)}
             className="text-sm sm:text-base font-bold text-slate-900 leading-snug group-hover:text-[#1e3a8a] transition-colors cursor-pointer line-clamp-2"
           >
             {post.judul}
@@ -1010,6 +1201,7 @@ function MadingPostCard({
                   type="button"
                   onClick={onBroadcast}
                   title="Siarkan Pengumuman ke WhatsApp"
+                  aria-label={`Siarkan ${post.judul} ke WhatsApp`}
                   className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer"
                 >
                   <MessageSquare className="h-3.5 w-3.5" />
@@ -1020,6 +1212,7 @@ function MadingPostCard({
                   type="button"
                   onClick={onEdit}
                   title="Sunting"
+                  aria-label={`Sunting ${post.judul}`}
                   className="p-1.5 rounded-lg text-slate-500 hover:text-[#1e3a8a] hover:bg-slate-100 transition-colors cursor-pointer"
                 >
                   <Edit3 className="h-3.5 w-3.5" />
@@ -1030,6 +1223,7 @@ function MadingPostCard({
                   type="button"
                   onClick={onDelete}
                   title="Hapus"
+                  aria-label={`Hapus ${post.judul}`}
                   className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -1055,7 +1249,11 @@ function AgendaCard({
   const cal = parseAgendaCalendarParts(post.tanggalAgenda);
   return (
     <article
+      role="button"
+      tabIndex={0}
+      aria-label={`Buka detail agenda ${post.judul}`}
       onClick={onOpen}
+      onKeyDown={(e) => handleInteractiveKeyDown(e, onOpen)}
       className={cn(
         "group rounded-2xl border p-4 transition-all cursor-pointer flex items-start gap-4",
         isPast
