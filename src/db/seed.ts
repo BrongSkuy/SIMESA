@@ -23,6 +23,7 @@ import {
 import { getTodayWIB } from "../lib/utils";
 import { DEFAULT_SAMPLE_LIBRARY_BOOKS, addDaysWib } from "../lib/library";
 import { seedLmsScenarios } from "./seed-lms-scenarios";
+import { seedMadingDefaults } from "./seed-mading";
 import * as dotenv from "dotenv";
 
 // Load environment variables
@@ -1156,6 +1157,12 @@ async function seed() {
     console.log("📘 Seeding comprehensive LMS Materials, Assignments, and Submissions...");
     await seedLmsScenarios({ reset: false });
   }
+
+  // ==========================================
+  // 14. Mading dan Informasi Sekolah (Fitur 7)
+  // ==========================================
+  console.log("📰 Seeding Mading dan Informasi Sekolah (Fitur 7)...");
+  await seedMadingDefaults();
 
   // ==========================================
   // Done

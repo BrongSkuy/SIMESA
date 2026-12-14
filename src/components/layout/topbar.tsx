@@ -34,6 +34,7 @@ import {
   UserCheck,
   Library,
   BookOpenCheck,
+  Newspaper,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -198,6 +199,12 @@ export const ADMIN_DROPDOWN_GROUPS: NavDropdownGroup[] = [
         href: "/admin/lms",
         icon: BookOpenCheck,
       },
+      {
+        label: "Mading Sekolah",
+        description: "Pengumuman resmi, agenda kegiatan, prestasi, dan karya siswa",
+        href: "/admin/mading",
+        icon: Newspaper,
+      },
     ],
   },
   {
@@ -313,6 +320,12 @@ export const GURU_DROPDOWN_GROUPS: NavDropdownGroup[] = [
         href: "/guru/lms",
         icon: BookOpenCheck,
       },
+      {
+        label: "Mading Sekolah",
+        description: "Publikasi agenda sekolah dan moderasi karya literasi siswa",
+        href: "/guru/mading",
+        icon: Newspaper,
+      },
     ],
   },
 ];
@@ -329,6 +342,7 @@ export const GURU_NAV_ITEMS = [
   { label: "Konseling BK", href: "/guru/konseling", icon: HeartHandshake },
   { label: "Ekstrakurikuler", href: "/guru/ekskul", icon: Award },
   { label: "Perpustakaan Digital", href: "/guru/perpustakaan", icon: Library },
+  { label: "Mading Sekolah", href: "/guru/mading", icon: Newspaper },
   { label: "Leaderboard", href: "/guru/leaderboard", icon: Trophy },
 ];
 
@@ -406,6 +420,12 @@ export const SISWA_DROPDOWN_GROUPS: NavDropdownGroup[] = [
         href: "/siswa/lms",
         icon: BookOpenCheck,
       },
+      {
+        label: "Mading Sekolah",
+        description: "Pengumuman resmi, agenda kegiatan, prestasi, dan karya literasi",
+        href: "/siswa/mading",
+        icon: Newspaper,
+      },
     ],
   },
 ];
@@ -420,6 +440,7 @@ export const SISWA_NAV_ITEMS = [
   { label: "Pantauan Orang Tua", href: "/siswa/monitoring-ortu", icon: UserCheck },
   { label: "Perpustakaan Digital", href: "/siswa/perpustakaan", icon: Library },
   { label: "LMS dan Tugas", href: "/siswa/lms", icon: BookOpenCheck },
+  { label: "Mading Sekolah", href: "/siswa/mading", icon: Newspaper },
   { label: "Leaderboard", href: "/siswa/leaderboard", icon: Trophy },
 ];
 

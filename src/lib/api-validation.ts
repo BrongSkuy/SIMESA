@@ -29,6 +29,11 @@ import {
   LMS_MATERIAL_TYPES,
   LMS_STORAGE_PROVIDERS,
 } from "@/lib/lms";
+import {
+  MADING_CATEGORIES,
+  MADING_STATUSES,
+  MADING_STORAGE_PROVIDERS,
+} from "@/lib/mading";
 
 const nonEmptyTrimmed = (message: string, maxLen = 255) =>
   z
@@ -1101,4 +1106,98 @@ export const lmsSubmissionGradeSchema = z.object({
     .max(2000, "Umpan balik guru maksimal 2000 karakter")
     .nullish()
     .transform((v) => (v === "" ? null : v)),
+});
+
+// ============================================================
+// 12. Mading dan Informasi Sekolah (Fitur 7)
+// ============================================================
+export const madingCreateSchema = z.object({
+  judul: z
+    .string({ error: "Judul informasi mading wajib diisi" })
+    .trim()
+    .min(5, "Judul informasi minimal 5 karakter")
+    .max(160, "Judul informasi maksimal 160 karakter"),
+  kategori: z
+    .enum(MADING_CATEGORIES, {
+      error: "Kategori mading tidak valid",
+    })
+    .optional(),
+  ringkasan: z
+    .string({ error: "Ringkasan informasi wajib diisi" })
+    .trim()
+    .min(10, "Ringkasan informasi minimal 10 karakter")
+    .max(320, "Ringkasan informasi maksimal 320 karakter"),
+  konten: z
+    .string({ error: "Isi artikel atau informasi wajib diisi" })
+    .trim()
+    .min(20, "Isi informasi minimal 20 karakter")
+    .max(15_000, "Isi informasi maksimal 15.000 karakter"),
+  gambarSampul: z
+    .string()
+    .trim()
+    .max(1000, "Tautan gambar sampul maksimal 1000 karakter")
+    .nullish()
+    .transform((v) => (v === "" ? null : v)),
+  gambarStorageProvider: z.enum(MADING_STORAGE_PROVIDERS).nullish(),
+  tanggalAgenda: z
+    .string()
+    .trim()
+    .max(20, "Format tanggal agenda tidak valid")
+    .nullish()
+    .transform((v) => (v === "" ? null : v)),
+  lokasiAgenda: optionalTrimmed(160),
+  isPinned: z.boolean().optional(),
+  status: z.enum(MADING_STATUSES).optional(),
+});
+
+export const madingUpdateSchema = madingCreateSchema.partial();
+
+export const madingModerateSchema = z
+  .object({
+    action: z.enum(["approve", "reject"], {
+      error: "Aksi moderasi harus approve atau reject",
+    }),
+    catatanModerasi: z
+      .string()
+      .trim()
+      .max(600, "Catatan moderasi maksimal 600 karakter")
+      .nullish()
+      .transform((v) => (v === "" ? null : v)),
+  })
+  .superRefine((val, ctx) => {
+    if (
+      val.action === "reject" &&
+      (!val.catatanModerasi || val.catatanModerasi.length < 5)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["catatanModerasi"],
+        message: "Catatan alasan revisi wajib diisi minimal 5 karakter saat menolak karya.",
+      });
+    }
+  });
+
+export const madingPatchSchema = z.union([
+  madingModerateSchema,
+  z.object({
+    action: z.literal("toggle_pin"),
+    isPinned: z.boolean(),
+  }),
+  madingUpdateSchema.extend({
+    action: z.literal("update").optional(),
+  }),
+]);
+
+export const madingBroadcastSchema = z.object({
+  targetScope: z.enum(["semua", "kelas", "tingkat"], {
+    error: "Cakupan penerima siaran harus semua, kelas, atau tingkat",
+  }),
+  targetValue: optionalTrimmed(60),
+  pesan: z
+    .string({ error: "Isi pesan siaran WhatsApp wajib diisi" })
+    .trim()
+    .min(10, "Isi pesan siaran minimal 10 karakter")
+    .max(4000, "Isi pesan siaran maksimal 4000 karakter"),
+  scheduleAt: optionalTrimmed(32),
+  confirmResend: z.boolean().optional(),
 });

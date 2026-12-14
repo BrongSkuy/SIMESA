@@ -864,6 +864,67 @@ export const lmsSubmissions = sqliteTable(
   ]
 );
 
+// --- Mading dan Informasi Sekolah (Fitur 7) ---
+export const madingPosts = sqliteTable(
+  "mading_posts",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    judul: text("judul").notNull(),
+    slug: text("slug").notNull().unique(),
+    kategori: text("kategori", {
+      enum: [
+        "Pengumuman Resmi",
+        "Agenda Kegiatan",
+        "Karya Literasi Siswa",
+        "Prestasi Sekolah",
+      ],
+    }).notNull(),
+    ringkasan: text("ringkasan").notNull(),
+    konten: text("konten").notNull(),
+    gambarSampul: text("gambar_sampul"),
+    gambarStorageProvider: text("gambar_storage_provider", {
+      enum: ["BLOB_PRIVATE", "LOCAL"],
+    }),
+    tanggalAgenda: text("tanggal_agenda"), // YYYY-MM-DD
+    lokasiAgenda: text("lokasi_agenda"),
+    authorUserId: text("author_user_id").notNull(),
+    authorName: text("author_name").notNull(),
+    authorRole: text("author_role").notNull(),
+    isPinned: integer("is_pinned", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    status: text("status", {
+      enum: ["Draf", "Menunggu Moderasi", "Dipublikasikan", "Ditolak"],
+    })
+      .notNull()
+      .default("Dipublikasikan"),
+    catatanModerasi: text("catatan_moderasi"),
+    moderatedBy: text("moderated_by"),
+    moderatedByUserId: text("moderated_by_user_id"),
+    moderatedAt: text("moderated_at"),
+    broadcastedAt: text("broadcasted_at"),
+    publishedAt: text("published_at"),
+    createdAt: text("created_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+    updatedAt: text("updated_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (table) => [
+    uniqueIndex("mading_posts_slug_idx").on(table.slug),
+    index("mading_posts_status_idx").on(table.status),
+    index("mading_posts_kategori_idx").on(table.kategori),
+    index("mading_posts_author_idx").on(table.authorUserId),
+    index("mading_posts_pinned_published_idx").on(
+      table.isPinned,
+      table.publishedAt
+    ),
+  ]
+);
+
 // ============================================================
 // Type exports
 // ============================================================
@@ -925,3 +986,5 @@ export type LmsAssignment = typeof lmsAssignments.$inferSelect;
 export type NewLmsAssignment = typeof lmsAssignments.$inferInsert;
 export type LmsSubmission = typeof lmsSubmissions.$inferSelect;
 export type NewLmsSubmission = typeof lmsSubmissions.$inferInsert;
+export type MadingPost = typeof madingPosts.$inferSelect;
+export type NewMadingPost = typeof madingPosts.$inferInsert;

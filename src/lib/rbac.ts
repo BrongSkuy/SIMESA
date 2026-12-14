@@ -583,6 +583,13 @@ export interface ModuleAccessFlags {
   canViewLms: boolean;
   canManageLms: boolean;
   canSubmitLms: boolean;
+  // Mading dan Informasi Sekolah (Fitur 7)
+  canViewMading: boolean;
+  canPublishMading: boolean;
+  canModerateMading: boolean;
+  canPinMading: boolean;
+  canSubmitMadingLiterasi: boolean;
+  canBroadcastMadingWhatsapp: boolean;
 }
 
 /**
@@ -626,6 +633,13 @@ export function computeModuleAccess(
   const canViewLms = admin || executiveReadOnly || canManageGrades || isStudent;
   const canManageLms = admin || canManageGrades;
   const canSubmitLms = isStudent;
+  const isKepalaSekolah = normalized.includes("KEPALA_SEKOLAH");
+  const canViewMading = normalized.length > 0;
+  const canPublishMading = admin || isKepalaSekolah || isTeacherCategory;
+  const canModerateMading = admin || isKepalaSekolah || isTeacherCategory;
+  const canPinMading = admin || isKepalaSekolah;
+  const canSubmitMadingLiterasi = isStudent;
+  const canBroadcastMadingWhatsapp = admin;
 
   return {
     isSuperAdmin: superAdmin,
@@ -684,6 +698,13 @@ export function computeModuleAccess(
     canViewLms,
     canManageLms,
     canSubmitLms,
+    // Mading dan Informasi Sekolah (Fitur 7)
+    canViewMading,
+    canPublishMading,
+    canModerateMading,
+    canPinMading,
+    canSubmitMadingLiterasi,
+    canBroadcastMadingWhatsapp,
   };
 }
 
@@ -757,6 +778,10 @@ export function canAccessNavHref(
       return access.canManageLms;
     case "/siswa/lms":
       return access.canSubmitLms;
+    case "/admin/mading":
+    case "/guru/mading":
+    case "/siswa/mading":
+      return access.canViewMading;
     default:
       return true;
   }

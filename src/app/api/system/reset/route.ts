@@ -29,6 +29,7 @@ import {
   lmsSubmissions,
   lmsAssignments,
   lmsMaterials,
+  madingPosts,
 } from "@/db/schema";
 import {
   user,
@@ -43,6 +44,7 @@ import { ensureExtracurricularTables } from "@/lib/ekskul-db";
 import { ensureParentAcknowledgementsTable } from "@/lib/parent-monitoring-db";
 import { ensureLibraryTables } from "@/lib/library-db";
 import { ensureLmsTables } from "@/lib/lms-db";
+import { ensureMadingTables } from "@/lib/mading-db";
 import { removePrivateFileIfExists } from "@/lib/file-storage";
 
 // POST /api/system/reset — Reset (delete) all operational data (khusus SUPERADMIN)
@@ -63,42 +65,56 @@ export async function POST() {
     await ensureParentAcknowledgementsTable();
     await ensureLibraryTables();
     await ensureLmsTables();
+    await ensureMadingTables();
 
-    // Kumpulkan daftar berkas E-Book & LMS privat agar bisa dibersihkan setelah transaksi reset berhasil
-    const [uploadedEbooks, uploadedLmsMaterials, uploadedLmsAssignments, uploadedLmsSubmissions] =
-      await Promise.all([
-        db
-          .select({
-            ebookUrl: libraryBooks.ebookUrl,
-            ebookStorageProvider: libraryBooks.ebookStorageProvider,
-          })
-          .from(libraryBooks)
-          .all(),
-        db
-          .select({
-            fileUrl: lmsMaterials.fileUrl,
-            storageProvider: lmsMaterials.storageProvider,
-          })
-          .from(lmsMaterials)
-          .all(),
-        db
-          .select({
-            lampiranUrl: lmsAssignments.lampiranUrl,
-            lampiranStorageProvider: lmsAssignments.lampiranStorageProvider,
-          })
-          .from(lmsAssignments)
-          .all(),
-        db
-          .select({
-            fileUrl: lmsSubmissions.fileUrl,
-            storageProvider: lmsSubmissions.storageProvider,
-          })
-          .from(lmsSubmissions)
-          .all(),
-      ]);
+    // Kumpulkan daftar berkas E-Book, LMS, & Mading privat agar bisa dibersihkan setelah transaksi reset berhasil
+    const [
+      uploadedEbooks,
+      uploadedLmsMaterials,
+      uploadedLmsAssignments,
+      uploadedLmsSubmissions,
+      uploadedMadingCovers,
+    ] = await Promise.all([
+      db
+        .select({
+          ebookUrl: libraryBooks.ebookUrl,
+          ebookStorageProvider: libraryBooks.ebookStorageProvider,
+        })
+        .from(libraryBooks)
+        .all(),
+      db
+        .select({
+          fileUrl: lmsMaterials.fileUrl,
+          storageProvider: lmsMaterials.storageProvider,
+        })
+        .from(lmsMaterials)
+        .all(),
+      db
+        .select({
+          lampiranUrl: lmsAssignments.lampiranUrl,
+          lampiranStorageProvider: lmsAssignments.lampiranStorageProvider,
+        })
+        .from(lmsAssignments)
+        .all(),
+      db
+        .select({
+          fileUrl: lmsSubmissions.fileUrl,
+          storageProvider: lmsSubmissions.storageProvider,
+        })
+        .from(lmsSubmissions)
+        .all(),
+      db
+        .select({
+          gambarSampul: madingPosts.gambarSampul,
+          gambarStorageProvider: madingPosts.gambarStorageProvider,
+        })
+        .from(madingPosts)
+        .all(),
+    ]);
 
     await db.transaction(async (tx) => {
       // Delete in order to avoid FK / orphan issues (most dependent first)
+      await tx.delete(madingPosts);
       await tx.delete(lmsSubmissions);
       await tx.delete(lmsAssignments);
       await tx.delete(lmsMaterials);
@@ -192,6 +208,14 @@ export async function POST() {
           | "LOCAL"
           | null,
       })),
+      ...uploadedMadingCovers.map((m) => ({
+        url: m.gambarSampul,
+        provider: m.gambarStorageProvider as
+          | "EXTERNAL"
+          | "BLOB_PRIVATE"
+          | "LOCAL"
+          | null,
+      })),
     ];
 
     await Promise.all(
@@ -209,7 +233,7 @@ export async function POST() {
       targetId: "system_reset",
       targetName: "Reset Data Operasional",
       description:
-        "Melakukan reset seluruh data operasional sekolah (Siswa, Guru, Kelas, Mapel, Absensi, Nilai, E-Rapor, SPK, Buku Poin, Konseling BK, Ekstrakurikuler, Perpustakaan Digital, dan LMS)",
+        "Melakukan reset seluruh data operasional sekolah (Siswa, Guru, Kelas, Mapel, Absensi, Nilai, E-Rapor, SPK, Buku Poin, Konseling BK, Ekstrakurikuler, Perpustakaan Digital, LMS, dan Mading Sekolah)",
       ipAddress: getRequestIp(authCtx.reqHeaders),
     });
 

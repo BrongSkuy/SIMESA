@@ -26,6 +26,7 @@ import {
   lmsMaterials,
   lmsAssignments,
   lmsSubmissions,
+  madingPosts,
 } from "@/db/schema";
 import {
   buildStyledWorkbookBuffer,
@@ -44,6 +45,7 @@ import { logActivity } from "@/lib/audit-server";
 import { ensureExtracurricularTables } from "@/lib/ekskul-db";
 import { ensureLibraryTables } from "@/lib/library-db";
 import { ensureLmsTables } from "@/lib/lms-db";
+import { ensureMadingTables } from "@/lib/mading-db";
 import { formatWibDateTime, sanitizeExcelCell } from "@/lib/lms";
 import { getLibrarySettings } from "@/lib/library-server";
 import {
@@ -75,6 +77,7 @@ export async function GET() {
     await ensureExtracurricularTables();
     await ensureLibraryTables();
     await ensureLmsTables();
+    await ensureMadingTables();
 
     // Fetch all data
     const allStudents = await db.select().from(students);
@@ -101,6 +104,7 @@ export async function GET() {
     const allLmsMaterials = await db.select().from(lmsMaterials);
     const allLmsAssignments = await db.select().from(lmsAssignments);
     const allLmsSubmissions = await db.select().from(lmsSubmissions);
+    const allMadingPosts = await db.select().from(madingPosts);
     const lmsAssignmentById = new Map(allLmsAssignments.map((a) => [a.id, a]));
     const librarySettingsData = await getLibrarySettings();
     const todayWib = getTodayWIB();
@@ -952,6 +956,34 @@ export async function GET() {
           UmpanBalik: sanitizeExcelCell(sub.umpanBalik),
         };
       }),
+      { theme: "navy", landscape: true }
+    );
+
+    pushTableSheet(
+      "Mading Sekolah",
+      "Cadangan Papan Mading dan Informasi Sekolah",
+      [
+        { key: "Judul", header: "Judul Informasi", minWidth: 30 },
+        { key: "Kategori", header: "Kategori", width: 22, align: "center" },
+        { key: "Status", header: "Status", width: 18, align: "center" },
+        { key: "Disematkan", header: "Disematkan", width: 12, align: "center" },
+        { key: "Penulis", header: "Penulis", minWidth: 22 },
+        { key: "TanggalAgenda", header: "Tanggal Agenda", width: 16, align: "center" },
+        { key: "LokasiAgenda", header: "Lokasi Agenda", minWidth: 20 },
+        { key: "WaktuTerbit", header: "Waktu Terbit", width: 24, align: "center" },
+        { key: "Ringkasan", header: "Ringkasan", minWidth: 34, wrapText: true },
+      ],
+      allMadingPosts.map((m) => ({
+        Judul: sanitizeExcelCell(m.judul),
+        Kategori: m.kategori,
+        Status: m.status,
+        Disematkan: m.isPinned ? "Ya" : "Tidak",
+        Penulis: sanitizeExcelCell(m.authorName),
+        TanggalAgenda: m.tanggalAgenda || "-",
+        LokasiAgenda: sanitizeExcelCell(m.lokasiAgenda || "-"),
+        WaktuTerbit: m.publishedAt ? formatWibDateTime(m.publishedAt) : "-",
+        Ringkasan: sanitizeExcelCell(m.ringkasan),
+      })),
       { theme: "navy", landscape: true }
     );
 

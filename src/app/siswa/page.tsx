@@ -15,6 +15,7 @@ import {
   Award,
   UserCheck,
   BookOpenCheck,
+  Newspaper,
 } from "lucide-react";
 import {
   AreaChart,
@@ -200,6 +201,16 @@ export default function SiswaDashboard() {
           </div>
         }
       >
+        <Link href="/siswa/mading">
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5 cursor-pointer"
+          >
+            <Newspaper className="h-3.5 w-3.5" />
+            Mading Sekolah
+          </Button>
+        </Link>
         <Link href="/siswa/lms">
           <Button
             variant="outline"

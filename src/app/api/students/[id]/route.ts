@@ -19,6 +19,7 @@ import {
   extracurricularEnrollments,
   libraryLoans,
   lmsSubmissions,
+  madingPosts,
 } from "@/db/schema";
 import { and, eq, inArray, or } from "drizzle-orm";
 import { getRequestAuth } from "@/lib/rbac-server";
@@ -31,6 +32,9 @@ import { ensureLibraryTables } from "@/lib/library-db";
 import { ensureLmsTables } from "@/lib/lms-db";
 import { cleanupLmsFileIfUnreferenced } from "@/lib/lms-server";
 import type { LmsStorageProvider } from "@/lib/lms";
+import { ensureMadingTables } from "@/lib/mading-db";
+import { cleanupMadingCoverIfUnreferenced } from "@/lib/mading-server";
+import type { MadingStorageProvider } from "@/lib/mading";
 
 // PUT /api/students/[id] — update student
 export async function PUT(
@@ -208,6 +212,7 @@ export async function DELETE(
       ensureExtracurricularTables(),
       ensureLibraryTables(),
       ensureLmsTables(),
+      ensureMadingTables(),
     ]);
     const studentLmsFiles = await db
       .select({
@@ -217,6 +222,11 @@ export async function DELETE(
       .from(lmsSubmissions)
       .where(eq(lmsSubmissions.studentId, id))
       .all();
+
+    let unpublishedMadingCovers: Array<{
+      gambarSampul: string | null;
+      gambarStorageProvider: string | null;
+    }> = [];
 
     const result = await db.transaction(async (tx) => {
       // Find the student first
@@ -291,6 +301,39 @@ export async function DELETE(
 
       // Delete auth user if it exists (riwayat pinjaman yang sudah selesai tetap dibersihkan tanpa mengubah stok buku)
       if (student.userId) {
+        // Bersihkan karya mading yang belum terbit agar tidak menyisakan orphan di Antrean Moderasi;
+        // karya yang sudah Dipublikasikan tetap dipertahankan sebagai arsip literasi sekolah.
+        unpublishedMadingCovers = await tx
+          .select({
+            gambarSampul: madingPosts.gambarSampul,
+            gambarStorageProvider: madingPosts.gambarStorageProvider,
+          })
+          .from(madingPosts)
+          .where(
+            and(
+              eq(madingPosts.authorUserId, student.userId),
+              inArray(madingPosts.status, [
+                "Draf",
+                "Menunggu Moderasi",
+                "Ditolak",
+              ])
+            )
+          )
+          .all();
+
+        await tx
+          .delete(madingPosts)
+          .where(
+            and(
+              eq(madingPosts.authorUserId, student.userId),
+              inArray(madingPosts.status, [
+                "Draf",
+                "Menunggu Moderasi",
+                "Ditolak",
+              ])
+            )
+          );
+
         await tx
           .delete(libraryLoans)
           .where(eq(libraryLoans.borrowerUserId, student.userId));
@@ -316,16 +359,24 @@ export async function DELETE(
       return deleted;
     });
 
-    await Promise.all(
-      studentLmsFiles
+    await Promise.all([
+      ...studentLmsFiles
         .filter((f) => Boolean(f.fileUrl))
         .map((f) =>
           cleanupLmsFileIfUnreferenced(
             f.fileUrl,
             f.storageProvider as LmsStorageProvider | null
           )
-        )
-    );
+        ),
+      ...unpublishedMadingCovers
+        .filter((m) => Boolean(m.gambarSampul))
+        .map((m) =>
+          cleanupMadingCoverIfUnreferenced(
+            m.gambarSampul,
+            m.gambarStorageProvider as MadingStorageProvider | null
+          )
+        ),
+    ]);
 
     await syncPublishedSpkSnapshotIfActive().catch(() => {});
 

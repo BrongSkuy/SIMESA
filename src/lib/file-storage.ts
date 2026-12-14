@@ -7,6 +7,14 @@ import { put, get, del } from "@vercel/blob";
 
 export const MAX_PRIVATE_UPLOAD_BYTES = Math.floor(4.5 * 1024 * 1024); // 4,5 MB
 export const MAX_LMS_UPLOAD_BYTES = 4 * 1024 * 1024; // 4 MB (aman di bawah batas 4,5 MB HTTP body Vercel Serverless)
+export const MAX_MADING_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
+
+export const MADING_IMAGE_MIME_BY_EXT: Record<string, string> = {
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+};
 
 export const LMS_ALLOWED_MIME_BY_EXT: Record<string, string> = {
   ".pdf": "application/pdf",
@@ -26,7 +34,11 @@ export const LMS_ALLOWED_MIME_BY_EXT: Record<string, string> = {
 
 export function getMimeTypeForFileName(fileName: string): string {
   const ext = path.extname(String(fileName || "")).toLowerCase();
-  return LMS_ALLOWED_MIME_BY_EXT[ext] || "application/octet-stream";
+  return (
+    LMS_ALLOWED_MIME_BY_EXT[ext] ||
+    MADING_IMAGE_MIME_BY_EXT[ext] ||
+    "application/octet-stream"
+  );
 }
 
 export function isInlinePreviewableMime(contentType: string): boolean {
@@ -34,7 +46,8 @@ export function isInlinePreviewableMime(contentType: string): boolean {
   return (
     clean === "application/pdf" ||
     clean === "image/jpeg" ||
-    clean === "image/png"
+    clean === "image/png" ||
+    clean === "image/webp"
   );
 }
 
@@ -196,7 +209,70 @@ function hasValidMagicBytesForExt(ext: string, buffer: Buffer): boolean {
       buffer[7] === 0x0a
     );
   }
+  if (ext === ".webp") {
+    return (
+      buffer.length >= 12 &&
+      buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+      buffer.subarray(8, 12).toString("ascii") === "WEBP"
+    );
+  }
   return false;
+}
+
+/**
+ * Memvalidasi unggahan gambar sampul Mading (JPG, PNG, WebP; maks 2 MB;
+ * pemeriksaan ekstensi, MIME klien, dan magic bytes isi gambar).
+ */
+export async function validateMadingImageUpload(
+  file: File,
+  maxBytes: number = MAX_MADING_IMAGE_BYTES
+): Promise<{
+  buffer: Buffer;
+  sanitizedName: string;
+  contentType: string;
+  extension: string;
+}> {
+  if (!file || typeof file.arrayBuffer !== "function") {
+    throw new Error("Berkas gambar sampul tidak ditemukan");
+  }
+  if (file.size <= 0) {
+    throw new Error("Berkas gambar sampul tidak boleh kosong");
+  }
+  if (file.size > maxBytes) {
+    const maxMb = (maxBytes / (1024 * 1024)).toFixed(0);
+    throw new Error(`Ukuran gambar sampul maksimal ${maxMb} MB`);
+  }
+
+  const sanitizedName = sanitizeFileName(file.name);
+  const ext = path.extname(sanitizedName).toLowerCase();
+  const expectedMime = MADING_IMAGE_MIME_BY_EXT[ext];
+  if (!expectedMime) {
+    throw new Error("Format gambar sampul harus JPG, PNG, atau WebP");
+  }
+
+  const allowedClientMimes = new Set([
+    "",
+    "application/octet-stream",
+    expectedMime,
+    ...(ext === ".jpg" || ext === ".jpeg" ? ["image/jpg", "image/pjpeg"] : []),
+  ]);
+  const clientMime = String(file.type || "").toLowerCase().trim();
+  if (!allowedClientMimes.has(clientMime)) {
+    throw new Error("Tipe gambar tidak sesuai dengan ekstensi berkas");
+  }
+
+  const arrayBuffer = await file.arrayBuffer();
+  const buffer = Buffer.from(arrayBuffer);
+  if (!hasValidMagicBytesForExt(ext, buffer)) {
+    throw new Error("Isi berkas bukan gambar JPG, PNG, atau WebP yang sah");
+  }
+
+  return {
+    buffer,
+    sanitizedName,
+    contentType: expectedMime,
+    extension: ext,
+  };
 }
 
 /**

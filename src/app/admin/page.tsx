@@ -24,6 +24,7 @@ import {
   ArrowRight,
   AlertCircle,
   BookOpenCheck,
+  Newspaper,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -468,6 +469,15 @@ export default function AdminDashboard() {
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             )}
+            {access.canViewMading && (
+              <Link
+                href="/admin/mading"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 transition-colors"
+              >
+                Buka Mading Sekolah
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            )}
             <Link
               href="/admin/profil"
               className={
@@ -801,6 +811,28 @@ export default function AdminDashboard() {
                         {access.isExecutiveReadOnly
                           ? "Supervisi materi belajar, tugas, dan rekap nilai daring"
                           : "Kelola materi belajar, penugasan, dan rekap nilai daring"}
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400 group-hover/item:translate-x-1 transition-all" />
+                </Link>
+              )}
+
+              {access.canViewMading && (
+                <Link
+                  href="/admin/mading"
+                  className="w-full flex items-center justify-between py-3 px-2 rounded-xl hover:bg-slate-50 transition-all group/item"
+                >
+                  <div className="flex items-center space-x-3.5">
+                    <div className="w-9 h-9 rounded-xl bg-cyan-50 text-cyan-700 border border-cyan-100 flex items-center justify-center shrink-0 shadow-xs group-hover/item:scale-105 transition-all">
+                      <Newspaper className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <span className="text-xs font-semibold text-slate-900 group-hover/item:text-cyan-700 transition-colors">
+                        Mading Sekolah
+                      </span>
+                      <p className="text-xs text-slate-500 mt-0.5 transition-colors">
+                        Pengumuman resmi, agenda kegiatan, dan moderasi karya siswa
                       </p>
                     </div>
                   </div>

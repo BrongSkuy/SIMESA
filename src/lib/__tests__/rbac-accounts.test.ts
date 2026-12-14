@@ -229,4 +229,46 @@ describe("Matriks Hak Akses Modul Terpusat (computeModuleAccess & canAccessNavHr
     expect(multi.canManageViolations).toBe(true);
     expect(multi.canManageAccounts).toBe(false);
   });
+
+  it("menerapkan matriks hak akses Mading Sekolah (Fitur 7) secara akurat pada seluruh peran", () => {
+    const admin = computeModuleAccess(["ADMIN"], true);
+    expect(admin.canViewMading).toBe(true);
+    expect(admin.canPublishMading).toBe(true);
+    expect(admin.canModerateMading).toBe(true);
+    expect(admin.canPinMading).toBe(true);
+    expect(admin.canBroadcastMadingWhatsapp).toBe(true);
+
+    const kepsek = computeModuleAccess(["KEPALA_SEKOLAH"], true);
+    expect(kepsek.isExecutiveReadOnly).toBe(true);
+    expect(kepsek.canViewMading).toBe(true);
+    expect(kepsek.canPublishMading).toBe(true);
+    expect(kepsek.canModerateMading).toBe(true);
+    expect(kepsek.canPinMading).toBe(true);
+    expect(kepsek.canBroadcastMadingWhatsapp).toBe(false);
+
+    const guru = computeModuleAccess(["GURU"], false);
+    expect(guru.canViewMading).toBe(true);
+    expect(guru.canPublishMading).toBe(true);
+    expect(guru.canModerateMading).toBe(true);
+    expect(guru.canPinMading).toBe(false);
+    expect(guru.canBroadcastMadingWhatsapp).toBe(false);
+
+    for (const staffRole of ["STAF_PERPUS", "STAF_SARPRAS"] as const) {
+      const staff = computeModuleAccess([staffRole], false);
+      expect(staff.canViewMading).toBe(true);
+      expect(staff.canPublishMading).toBe(false);
+      expect(staff.canModerateMading).toBe(false);
+      expect(staff.canPinMading).toBe(false);
+      expect(staff.canSubmitMadingLiterasi).toBe(false);
+      expect(canAccessNavHref("/admin/mading", staff)).toBe(true);
+    }
+
+    const siswa = computeModuleAccess(["SISWA"], false);
+    expect(siswa.canViewMading).toBe(true);
+    expect(siswa.canPublishMading).toBe(false);
+    expect(siswa.canModerateMading).toBe(false);
+    expect(siswa.canPinMading).toBe(false);
+    expect(siswa.canSubmitMadingLiterasi).toBe(true);
+    expect(canAccessNavHref("/siswa/mading", siswa)).toBe(true);
+  });
 });
