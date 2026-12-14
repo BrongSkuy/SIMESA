@@ -23,6 +23,7 @@ import {
   Info,
   ArrowRight,
   AlertCircle,
+  BookOpenCheck,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -782,6 +783,30 @@ export default function AdminDashboard() {
                 </div>
                 <ChevronRight className="w-4 h-4 text-slate-400 group-hover/item:translate-x-1 transition-all" />
               </Link>
+
+              {(access.isAdmin || access.isExecutiveReadOnly) && (
+                <Link
+                  href="/admin/lms"
+                  className="w-full flex items-center justify-between py-3 px-2 rounded-xl hover:bg-slate-50 transition-all group/item"
+                >
+                  <div className="flex items-center space-x-3.5">
+                    <div className="w-9 h-9 rounded-xl bg-sky-50 text-sky-700 border border-sky-100 flex items-center justify-center shrink-0 shadow-xs group-hover/item:scale-105 transition-all">
+                      <BookOpenCheck className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <span className="text-xs font-semibold text-slate-900 group-hover/item:text-sky-700 transition-colors">
+                        LMS dan Tugas
+                      </span>
+                      <p className="text-xs text-slate-500 mt-0.5 transition-colors">
+                        {access.isExecutiveReadOnly
+                          ? "Supervisi materi belajar, tugas, dan rekap nilai daring"
+                          : "Kelola materi belajar, penugasan, dan rekap nilai daring"}
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400 group-hover/item:translate-x-1 transition-all" />
+                </Link>
+              )}
 
               <Link
                 href="/admin/leaderboard"

@@ -14,6 +14,7 @@ import {
   Lock,
   Award,
   UserCheck,
+  BookOpenCheck,
 } from "lucide-react";
 import {
   AreaChart,
@@ -199,6 +200,16 @@ export default function SiswaDashboard() {
           </div>
         }
       >
+        <Link href="/siswa/lms">
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5 cursor-pointer"
+          >
+            <BookOpenCheck className="h-3.5 w-3.5" />
+            LMS dan Tugas
+          </Button>
+        </Link>
         <Link href="/siswa/monitoring-ortu">
           <Button
             variant="outline"

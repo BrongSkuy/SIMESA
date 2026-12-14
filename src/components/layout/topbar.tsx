@@ -269,12 +269,6 @@ export const GURU_DROPDOWN_GROUPS: NavDropdownGroup[] = [
         href: "/guru/mapel",
         icon: BookOpen,
       },
-      {
-        label: "LMS dan Tugas",
-        description: "Unggah materi ajar, buat tugas, dan nilai pengumpulan siswa",
-        href: "/guru/lms",
-        icon: BookOpenCheck,
-      },
     ],
   },
   {
@@ -312,6 +306,12 @@ export const GURU_DROPDOWN_GROUPS: NavDropdownGroup[] = [
         description: "Katalog koleksi buku, e-book, dan riwayat pinjaman",
         href: "/guru/perpustakaan",
         icon: Library,
+      },
+      {
+        label: "LMS dan Tugas",
+        description: "Unggah materi ajar, buat tugas, dan nilai pengumpulan siswa",
+        href: "/guru/lms",
+        icon: BookOpenCheck,
       },
     ],
   },

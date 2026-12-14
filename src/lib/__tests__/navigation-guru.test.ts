@@ -172,7 +172,7 @@ describe("Validasi Menu Navigasi Siswa (Ringkas Akademik, Kesiswaan, dan Layanan
   });
 
   it("menyaring seluruh menu navigasi Guru & Admin berdasarkan matriks hak akses tiap peran", () => {
-    // Guru Mapel murni melihat Akademik dan Layanan (Perpustakaan), tanpa Kesiswaan maupun E-Rapor
+    // Guru Mapel murni melihat Akademik dan Layanan (Perpustakaan + LMS), tanpa Kesiswaan maupun E-Rapor
     const guruMapelGroups = filterNavGroupsForAccess(GURU_DROPDOWN_GROUPS, {
       moduleAccess: computeModuleAccess(["GURU"], false),
     });
@@ -183,6 +183,11 @@ describe("Validasi Menu Navigasi Siswa (Ringkas Akademik, Kesiswaan, dan Layanan
     expect(guruMapelHrefs).not.toContain("/guru/konseling");
     expect(guruMapelHrefs).toContain("/guru/lms");
     expect(guruMapelHrefs).toContain("/guru/perpustakaan");
+    const guruLayananGroup = guruMapelGroups.find((g) => g.label === "Layanan");
+    expect(guruLayananGroup?.items.map((i) => i.href)).toEqual([
+      "/guru/perpustakaan",
+      "/guru/lms",
+    ]);
 
     // Guru BK murni melihat grup Kesiswaan dan Layanan (Perpustakaan)
     const guruBkGroups = filterNavGroupsForAccess(GURU_DROPDOWN_GROUPS, {

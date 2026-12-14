@@ -17,6 +17,7 @@ import {
   ShieldAlert,
   HeartHandshake,
   BookMarked,
+  BookOpenCheck,
   Award,
 } from "lucide-react";
 import { StatCard } from "@/components/shared/stat-card";
@@ -175,6 +176,17 @@ export default function GuruDashboard() {
           ) : undefined
         }
       >
+        {access.canManageLms && (
+          <Link href="/guru/lms">
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 cursor-pointer"
+            >
+              <BookOpenCheck className="h-3.5 w-3.5" /> LMS dan Tugas
+            </Button>
+          </Link>
+        )}
         {access.canViewGrades && (
           <Link href="/guru/nilai">
             <Button
@@ -511,6 +523,28 @@ export default function GuruDashboard() {
                       </p>
                       <p className="text-xs text-slate-500 mt-0.5 transition-colors">
                         Tugas, UTS, UAS, dan aspek sikap
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowRight className="h-4 w-4 text-slate-400 transition-colors" />
+                </Link>
+              )}
+
+              {access.canManageLms && (
+                <Link
+                  href="/guru/lms"
+                  className="flex items-center justify-between p-3 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-100 transition-all"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 transition-colors">
+                      <BookOpenCheck className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-slate-800 transition-colors">
+                        LMS dan Tugas
+                      </p>
+                      <p className="text-xs text-slate-500 mt-0.5 transition-colors">
+                        Materi ajar, penugasan kelas, dan penilaian daring
                       </p>
                     </div>
                   </div>
