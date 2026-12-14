@@ -52,6 +52,8 @@ interface LmsMaterialFormDialogProps {
   editingMaterial: LmsMaterialDto | null;
   activePeriode: string;
   teachingScope: LmsTeachingScopeItem[];
+  defaultMapel?: string;
+  defaultKelas?: string;
   onSaved: () => void;
 }
 
@@ -61,6 +63,8 @@ export function LmsMaterialFormDialog({
   editingMaterial,
   activePeriode,
   teachingScope,
+  defaultMapel,
+  defaultKelas,
   onSaved,
 }: LmsMaterialFormDialogProps) {
   const idPrefix = useId();
@@ -106,11 +110,18 @@ export function LmsMaterialFormDialog({
       setFileSize(editingMaterial.fileSize);
       setStorageProvider(editingMaterial.storageProvider);
     } else {
-      const defaultPair = teachingScope[0];
+      const defaultPair =
+        teachingScope.find(
+          (s) =>
+            (!defaultMapel || s.mapel === defaultMapel) &&
+            (!defaultKelas || s.kelas === defaultKelas)
+        ) ||
+        teachingScope.find((s) => defaultMapel && s.mapel === defaultMapel) ||
+        teachingScope[0];
       setJudul("");
       setDeskripsi("");
       setKelas(defaultPair?.kelas || "");
-      setMapel(defaultPair?.mapel || "");
+      setMapel(defaultPair?.mapel || defaultMapel || "");
       setTipeMateri("Dokumen");
       setKontenTeks("");
       setVideoUrl("");
@@ -119,7 +130,7 @@ export function LmsMaterialFormDialog({
       setFileSize(null);
       setStorageProvider(null);
     }
-  }, [open, editingMaterial, teachingScope]);
+  }, [open, editingMaterial, teachingScope, defaultMapel, defaultKelas]);
 
   const handleClassChange = (nextKelas: string) => {
     setKelas(nextKelas);

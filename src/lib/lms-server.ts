@@ -208,22 +208,51 @@ export async function getAllSchoolLmsScope(): Promise<{
 }
 
 /**
- * Mengambil daftar mata pelajaran yang berlaku pada kelas siswa.
+ * Mengambil daftar mata pelajaran yang berlaku pada kelas siswa beserta nama guru pengampu.
  */
-export async function getStudentClassSubjects(kelas: string): Promise<string[]> {
+export async function getStudentClassSubjectsWithTeachers(kelas: string): Promise<{
+  subjects: string[];
+  subjectTeachers: Record<string, string>;
+}> {
   const trimmedKelas = kelas.trim();
-  if (!trimmedKelas) return [];
-  const subjectRows = await db.select().from(subjects).all();
+  if (!trimmedKelas) return { subjects: [], subjectTeachers: {} };
+
+  const [subjectRows, teacherRows] = await Promise.all([
+    db.select().from(subjects).all(),
+    db.select().from(teachers).all(),
+  ]);
+  const teacherById = new Map(teacherRows.map((t) => [t.id, t.namaLengkap]));
+
   const list = new Set<string>();
+  const subjectTeachers: Record<string, string> = {};
+
   for (const subj of subjectRows) {
     const mapel = subj.namaMapel.trim();
     if (!mapel || mapel === "Umum") continue;
     const classesList = parseKelasDiampuList(subj.kelasDiampu);
     if (classesList.length === 0 || classesList.includes(trimmedKelas)) {
       list.add(mapel);
+      const teacherName = subj.teacherId
+        ? teacherById.get(subj.teacherId)
+        : undefined;
+      if (teacherName && (!subjectTeachers[mapel] || classesList.includes(trimmedKelas))) {
+        subjectTeachers[mapel] = teacherName;
+      }
     }
   }
-  return Array.from(list).sort((a, b) => a.localeCompare(b, "id"));
+
+  return {
+    subjects: Array.from(list).sort((a, b) => a.localeCompare(b, "id")),
+    subjectTeachers,
+  };
+}
+
+/**
+ * Mengambil daftar mata pelajaran yang berlaku pada kelas siswa.
+ */
+export async function getStudentClassSubjects(kelas: string): Promise<string[]> {
+  const { subjects: list } = await getStudentClassSubjectsWithTeachers(kelas);
+  return list;
 }
 
 /**

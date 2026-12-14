@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   buildLmsGradesExportConfig,
+  buildStudentSubjectCards,
+  buildTeacherSubjectCards,
+  computeStudentScopedKpiStats,
+  computeTeacherScopedKpiStats,
   evaluateSubmissionDeadline,
   formatFileSize,
   isoToWibDateAndTime,
@@ -10,6 +14,8 @@ import {
   sanitizeExcelCell,
   sanitizeUserStorageSegment,
   validateSafeExternalUrl,
+  type LmsAssignmentDto,
+  type LmsMaterialDto,
 } from "@/lib/lms";
 import {
   assertSafeRelativePathname,
@@ -395,5 +401,210 @@ describe("Fitur 10 LMS — Sanitasi Excel, RBAC & Utilitas Format", () => {
     const sarpras = computeModuleAccess(["STAF_SARPRAS"]);
     expect(sarpras.canViewLms).toBe(false);
     expect(canAccessNavHref("/admin/lms", sarpras)).toBe(false);
+  });
+
+  it("membangun kartu progres per mata pelajaran Guru (Opsi A) dan KPI terfokus dengan akurat", () => {
+    const scope = [
+      { kelas: "X-A", mapel: "Matematika", teacherId: "t1", teacherName: "Budi Santoso" },
+      { kelas: "XI-A", mapel: "Matematika", teacherId: "t1", teacherName: "Budi Santoso" },
+      { kelas: "X-A", mapel: "Fisika", teacherId: "t1", teacherName: "Budi Santoso" },
+    ];
+    const mockMaterials: LmsMaterialDto[] = [
+      {
+        id: "m1",
+        judul: "Modul Vektor",
+        deskripsi: null,
+        mapel: "Matematika",
+        kelas: "X-A",
+        periode: "2025/2026-Genap",
+        teacherId: "t1",
+        teacherName: "Budi Santoso",
+        createdByUserId: "u1",
+        tipeMateri: "Dokumen",
+        kontenTeks: null,
+        fileUrl: null,
+        fileName: null,
+        fileSize: null,
+        storageProvider: null,
+        videoUrl: null,
+        isPublished: true,
+        createdAt: "2026-04-01T01:00:00.000Z",
+        updatedAt: "2026-04-02T01:00:00.000Z",
+      },
+    ];
+    const mockAssignments: LmsAssignmentDto[] = [
+      {
+        id: "a1",
+        judul: "Latihan Vektor",
+        instruksi: "Kerjakan nomor 1-5",
+        mapel: "Matematika",
+        kelas: "X-A",
+        periode: "2025/2026-Genap",
+        teacherId: "t1",
+        teacherName: "Budi Santoso",
+        createdByUserId: "u1",
+        batasWaktu: "2026-05-01T16:59:00.000Z",
+        izinkanTerlambat: false,
+        skorMaksimal: 100,
+        lampiranUrl: null,
+        lampiranNama: null,
+        lampiranSize: null,
+        lampiranStorageProvider: null,
+        status: "Aktif",
+        createdAt: "2026-04-03T01:00:00.000Z",
+        updatedAt: "2026-04-04T01:00:00.000Z",
+        totalSiswaKelas: 10,
+        submittedCount: 6,
+        gradedCount: 4,
+        lateCount: 1,
+      },
+    ];
+
+    const cards = buildTeacherSubjectCards({
+      teachingScope: scope,
+      materials: mockMaterials,
+      assignments: mockAssignments,
+    });
+
+    expect(cards.map((c) => c.mapel)).toEqual(["Fisika", "Matematika"]);
+
+    const fisika = cards[0];
+    expect(fisika.classes).toEqual(["X-A"]);
+    expect(fisika.totalMateri).toBe(0);
+    expect(fisika.totalTugas).toBe(0);
+    expect(fisika.tingkatPengumpulanPersen).toBe(0);
+
+    const mtk = cards[1];
+    expect(mtk.classes).toEqual(["X-A", "XI-A"]);
+    expect(mtk.totalMateri).toBe(1);
+    expect(mtk.tugasAktif).toBe(1);
+    expect(mtk.menungguDinilai).toBe(2);
+    expect(mtk.tingkatPengumpulanPersen).toBe(60);
+    expect(mtk.lastUpdatedAt).toBe("2026-04-04T01:00:00.000Z");
+
+    const scopedStats = computeTeacherScopedKpiStats(mockMaterials, mockAssignments);
+    expect(scopedStats.totalMateri).toBe(1);
+    expect(scopedStats.menungguDinilai).toBe(2);
+    expect(scopedStats.tingkatPengumpulanPersen).toBe(60);
+  });
+
+  it("membangun kartu progres per mata pelajaran Siswa termasuk rata-rata nilai dan pengampu", () => {
+    const mockMaterials: LmsMaterialDto[] = [
+      {
+        id: "m1",
+        judul: "Teks Eksposisi",
+        deskripsi: null,
+        mapel: "Bahasa Indonesia",
+        kelas: "X-A",
+        periode: "2025/2026-Genap",
+        teacherId: "t2",
+        teacherName: "Siti Rahayu",
+        createdByUserId: "u2",
+        tipeMateri: "Teks",
+        kontenTeks: "Materi",
+        fileUrl: null,
+        fileName: null,
+        fileSize: null,
+        storageProvider: null,
+        videoUrl: null,
+        isPublished: true,
+        createdAt: "2026-04-01T01:00:00.000Z",
+        updatedAt: "2026-04-01T02:00:00.000Z",
+      },
+    ];
+    const mockAssignments: LmsAssignmentDto[] = [
+      {
+        id: "a1",
+        judul: "Analisis Teks",
+        instruksi: "Analisis struktur teks",
+        mapel: "Bahasa Indonesia",
+        kelas: "X-A",
+        periode: "2025/2026-Genap",
+        teacherId: "t2",
+        teacherName: "Siti Rahayu",
+        createdByUserId: "u2",
+        batasWaktu: "2026-05-01T16:59:00.000Z",
+        izinkanTerlambat: false,
+        skorMaksimal: 100,
+        lampiranUrl: null,
+        lampiranNama: null,
+        lampiranSize: null,
+        lampiranStorageProvider: null,
+        status: "Aktif",
+        createdAt: "2026-04-02T01:00:00.000Z",
+        updatedAt: "2026-04-02T01:00:00.000Z",
+        mySubmission: {
+          id: "s1",
+          assignmentId: "a1",
+          studentId: "stu1",
+          catatanSiswa: "Sudah",
+          fileUrl: null,
+          fileName: null,
+          fileSize: null,
+          storageProvider: null,
+          tautanJawaban: null,
+          submittedAt: "2026-04-03T01:00:00.000Z",
+          isLate: false,
+          nilai: 88,
+          umpanBalik: "Baik",
+          status: "Dinilai",
+          gradedBy: "u2",
+          gradedAt: "2026-04-04T01:00:00.000Z",
+          updatedAt: "2026-04-04T01:00:00.000Z",
+        },
+      },
+      {
+        id: "a2",
+        judul: "Menulis Paragraf",
+        instruksi: "Tulis 3 paragraf",
+        mapel: "Bahasa Indonesia",
+        kelas: "X-A",
+        periode: "2025/2026-Genap",
+        teacherId: "t2",
+        teacherName: "Siti Rahayu",
+        createdByUserId: "u2",
+        batasWaktu: "2026-05-10T16:59:00.000Z",
+        izinkanTerlambat: false,
+        skorMaksimal: 100,
+        lampiranUrl: null,
+        lampiranNama: null,
+        lampiranSize: null,
+        lampiranStorageProvider: null,
+        status: "Aktif",
+        createdAt: "2026-04-05T01:00:00.000Z",
+        updatedAt: "2026-04-05T01:00:00.000Z",
+        mySubmission: null,
+      },
+    ];
+
+    const cards = buildStudentSubjectCards({
+      subjects: ["Bahasa Indonesia", "Matematika"],
+      subjectTeachers: {
+        "Bahasa Indonesia": "Siti Rahayu, M.Pd.",
+        Matematika: "Budi Santoso, S.Pd.",
+      },
+      materials: mockMaterials,
+      assignments: mockAssignments,
+      studentClass: "X-A",
+    });
+
+    expect(cards.map((c) => c.mapel)).toEqual(["Bahasa Indonesia", "Matematika"]);
+    expect(cards[0].teacherName).toBe("Siti Rahayu, M.Pd.");
+    expect(cards[0].totalMateri).toBe(1);
+    expect(cards[0].tugasBelumDikumpulkan).toBe(1);
+    expect(cards[0].tugasTerkumpul).toBe(1);
+    expect(cards[0].rataRataNilai).toBe(88);
+
+    expect(cards[1].teacherName).toBe("Budi Santoso, S.Pd.");
+    expect(cards[1].totalMateri).toBe(0);
+    expect(cards[1].rataRataNilai).toBeNull();
+
+    const scopedStudentStats = computeStudentScopedKpiStats(
+      mockMaterials,
+      mockAssignments,
+      "X-A"
+    );
+    expect(scopedStudentStats.tugasBelumDikumpulkan).toBe(1);
+    expect(scopedStudentStats.rataRataNilai).toBe(88);
   });
 });

@@ -161,6 +161,7 @@ export interface LmsContextResponse {
   teachingScope: LmsTeachingScopeItem[];
   classes: string[];
   subjects: string[];
+  subjectTeachers?: Record<string, string>;
   studentProfile?: {
     id: string;
     nis: string;
@@ -169,6 +170,31 @@ export interface LmsContextResponse {
     status: "aktif" | "nonaktif";
   } | null;
   stats: LmsKpiStats;
+}
+
+export interface LmsTeacherSubjectCard {
+  mapel: string;
+  classes: string[];
+  totalMateri: number;
+  totalTugas: number;
+  tugasAktif: number;
+  menungguDinilai: number;
+  totalPengumpulan: number;
+  expectedSubmissions: number;
+  tingkatPengumpulanPersen: number;
+  lastUpdatedAt: string | null;
+}
+
+export interface LmsStudentSubjectCard {
+  mapel: string;
+  teacherName: string | null;
+  totalMateri: number;
+  totalTugas: number;
+  tugasAktif: number;
+  tugasBelumDikumpulkan: number;
+  tugasTerkumpul: number;
+  rataRataNilai: number | null;
+  lastUpdatedAt: string | null;
 }
 
 /**
@@ -603,4 +629,241 @@ export function buildLmsGradesExportConfig(params: {
     footerNote:
       "Diekspor otomatis dari Modul Pembelajaran Daring (LMS) SIMESA SMK Penerbangan Dirgantara.",
   };
+}
+
+function pickLatestIso(dates: Array<string | null | undefined>): string | null {
+  let latest: string | null = null;
+  for (const d of dates) {
+    if (!d) continue;
+    if (!latest || d > latest) {
+      latest = d;
+    }
+  }
+  return latest;
+}
+
+/**
+ * Menghitung KPI ringkas sisi Guru untuk daftar materi & tugas yang sudah difilter
+ * (misalnya saat guru sedang membuka ruang kerja 1 mata pelajaran tertentu).
+ */
+export function computeTeacherScopedKpiStats(
+  materials: readonly Pick<LmsMaterialDto, "id">[],
+  assignments: readonly Pick<
+    LmsAssignmentDto,
+    "status" | "totalSiswaKelas" | "submittedCount" | "gradedCount"
+  >[]
+): LmsKpiStats {
+  const nonDraftAsgs = assignments.filter((a) => a.status !== "Draf");
+  const expectedSubmissions = nonDraftAsgs.reduce(
+    (acc, a) => acc + (a.totalSiswaKelas ?? 0),
+    0
+  );
+  const nonDraftSubmitted = nonDraftAsgs.reduce(
+    (acc, a) => acc + (a.submittedCount ?? 0),
+    0
+  );
+  const totalPengumpulan = assignments.reduce(
+    (acc, a) => acc + (a.submittedCount ?? 0),
+    0
+  );
+  const menungguDinilai = assignments.reduce(
+    (acc, a) => acc + Math.max(0, (a.submittedCount ?? 0) - (a.gradedCount ?? 0)),
+    0
+  );
+  const tingkatPengumpulanPersen =
+    expectedSubmissions > 0
+      ? Math.min(100, Math.round((nonDraftSubmitted / expectedSubmissions) * 100))
+      : 0;
+
+  return {
+    totalMateri: materials.length,
+    materiTerpublikasi: materials.length,
+    totalTugas: assignments.length,
+    tugasAktif: assignments.filter((a) => a.status === "Aktif").length,
+    menungguDinilai,
+    totalPengumpulan,
+    tingkatPengumpulanPersen,
+  };
+}
+
+/**
+ * Menghitung KPI ringkas sisi Siswa untuk daftar materi & tugas pada 1 mata pelajaran.
+ */
+export function computeStudentScopedKpiStats(
+  materials: readonly Pick<LmsMaterialDto, "id">[],
+  assignments: readonly Pick<
+    LmsAssignmentDto,
+    "kelas" | "status" | "mySubmission"
+  >[],
+  studentClass?: string | null
+): LmsKpiStats {
+  const activeCurrentClass = assignments.filter(
+    (a) => a.status === "Aktif" && (!studentClass || a.kelas === studentClass)
+  );
+  const tugasBelumDikumpulkan = activeCurrentClass.filter(
+    (a) => !a.mySubmission
+  ).length;
+  const submitted = assignments.filter((a) => Boolean(a.mySubmission));
+  const gradedScores = submitted
+    .map((a) =>
+      a.mySubmission?.status === "Dinilai" ? a.mySubmission.nilai : null
+    )
+    .filter((n): n is number => typeof n === "number" && Number.isFinite(n));
+  const rataRataNilai =
+    gradedScores.length > 0
+      ? Number(
+          (
+            gradedScores.reduce((acc, cur) => acc + cur, 0) /
+            gradedScores.length
+          ).toFixed(1)
+        )
+      : null;
+
+  return {
+    totalMateri: materials.length,
+    materiTerpublikasi: materials.length,
+    totalTugas: assignments.length,
+    tugasAktif: activeCurrentClass.length,
+    menungguDinilai: submitted.filter(
+      (a) => a.mySubmission?.status !== "Dinilai"
+    ).length,
+    totalPengumpulan: submitted.length,
+    tingkatPengumpulanPersen:
+      assignments.length > 0
+        ? Math.min(100, Math.round((submitted.length / assignments.length) * 100))
+        : 0,
+    tugasBelumDikumpulkan,
+    rataRataNilai,
+  };
+}
+
+/**
+ * Membangun daftar kartu progres per Mata Pelajaran untuk halaman Course Hub Guru.
+ * (Opsi A: 1 kartu per mata pelajaran, dengan daftar kelas yang diampu di dalam kartu).
+ */
+export function buildTeacherSubjectCards(params: {
+  teachingScope: readonly LmsTeachingScopeItem[];
+  materials: readonly LmsMaterialDto[];
+  assignments: readonly LmsAssignmentDto[];
+  kelasFilter?: string;
+}): LmsTeacherSubjectCard[] {
+  const { teachingScope, materials, assignments, kelasFilter } = params;
+  const activeKelas =
+    kelasFilter && kelasFilter !== "all" ? kelasFilter : null;
+
+  const classMap = new Map<string, Set<string>>();
+  for (const item of teachingScope) {
+    if (activeKelas && item.kelas !== activeKelas) continue;
+    const set = classMap.get(item.mapel) ?? new Set<string>();
+    set.add(item.kelas);
+    classMap.set(item.mapel, set);
+  }
+
+  for (const m of materials) {
+    if (activeKelas && m.kelas !== activeKelas) continue;
+    const set = classMap.get(m.mapel) ?? new Set<string>();
+    set.add(m.kelas);
+    classMap.set(m.mapel, set);
+  }
+  for (const a of assignments) {
+    if (activeKelas && a.kelas !== activeKelas) continue;
+    const set = classMap.get(a.mapel) ?? new Set<string>();
+    set.add(a.kelas);
+    classMap.set(a.mapel, set);
+  }
+
+  const subjectNames = Array.from(classMap.keys()).sort((a, b) =>
+    a.localeCompare(b, "id")
+  );
+
+  return subjectNames.map((mapel) => {
+    const mapelMaterials = materials.filter(
+      (m) => m.mapel === mapel && (!activeKelas || m.kelas === activeKelas)
+    );
+    const mapelAssignments = assignments.filter(
+      (a) => a.mapel === mapel && (!activeKelas || a.kelas === activeKelas)
+    );
+    const kpi = computeTeacherScopedKpiStats(mapelMaterials, mapelAssignments);
+    const expectedSubmissions = mapelAssignments
+      .filter((a) => a.status !== "Draf")
+      .reduce((acc, a) => acc + (a.totalSiswaKelas ?? 0), 0);
+    const classes = Array.from(classMap.get(mapel) ?? []).sort((a, b) =>
+      a.localeCompare(b, "id", { numeric: true })
+    );
+    const lastUpdatedAt = pickLatestIso([
+      ...mapelMaterials.map((m) => m.updatedAt),
+      ...mapelAssignments.map((a) => a.updatedAt),
+    ]);
+
+    return {
+      mapel,
+      classes,
+      totalMateri: kpi.totalMateri,
+      totalTugas: kpi.totalTugas,
+      tugasAktif: kpi.tugasAktif,
+      menungguDinilai: kpi.menungguDinilai,
+      totalPengumpulan: kpi.totalPengumpulan,
+      expectedSubmissions,
+      tingkatPengumpulanPersen: kpi.tingkatPengumpulanPersen,
+      lastUpdatedAt,
+    };
+  });
+}
+
+/**
+ * Membangun daftar kartu progres per Mata Pelajaran untuk halaman Course Hub Siswa.
+ */
+export function buildStudentSubjectCards(params: {
+  subjects: readonly string[];
+  subjectTeachers?: Readonly<Record<string, string>>;
+  materials: readonly LmsMaterialDto[];
+  assignments: readonly LmsAssignmentDto[];
+  studentClass?: string | null;
+}): LmsStudentSubjectCard[] {
+  const { subjects, subjectTeachers, materials, assignments, studentClass } =
+    params;
+
+  const subjectSet = new Set<string>();
+  for (const s of subjects) {
+    if (s.trim()) subjectSet.add(s.trim());
+  }
+  for (const m of materials) {
+    if (m.mapel.trim()) subjectSet.add(m.mapel.trim());
+  }
+  for (const a of assignments) {
+    if (a.mapel.trim()) subjectSet.add(a.mapel.trim());
+  }
+
+  const sortedSubjects = Array.from(subjectSet).sort((a, b) =>
+    a.localeCompare(b, "id")
+  );
+
+  return sortedSubjects.map((mapel) => {
+    const mapelMaterials = materials.filter((m) => m.mapel === mapel);
+    const mapelAssignments = assignments.filter((a) => a.mapel === mapel);
+    const kpi = computeStudentScopedKpiStats(
+      mapelMaterials,
+      mapelAssignments,
+      studentClass
+    );
+    const fallbackTeacher =
+      mapelMaterials[0]?.teacherName || mapelAssignments[0]?.teacherName || null;
+    const teacherName = subjectTeachers?.[mapel] || fallbackTeacher;
+    const lastUpdatedAt = pickLatestIso([
+      ...mapelMaterials.map((m) => m.updatedAt),
+      ...mapelAssignments.map((a) => a.updatedAt),
+    ]);
+
+    return {
+      mapel,
+      teacherName,
+      totalMateri: kpi.totalMateri,
+      totalTugas: kpi.totalTugas,
+      tugasAktif: kpi.tugasAktif,
+      tugasBelumDikumpulkan: kpi.tugasBelumDikumpulkan ?? 0,
+      tugasTerkumpul: kpi.totalPengumpulan,
+      rataRataNilai: kpi.rataRataNilai ?? null,
+      lastUpdatedAt,
+    };
+  });
 }

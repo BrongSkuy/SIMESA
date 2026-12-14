@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { LmsTeacherView } from "@/components/lms/lms-teacher-view";
 
@@ -8,5 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default function GuruLmsPage() {
-  return <LmsTeacherView portalMode="guru" />;
+  return (
+    <Suspense fallback={null}>
+      <LmsTeacherView portalMode="guru" />
+    </Suspense>
+  );
 }

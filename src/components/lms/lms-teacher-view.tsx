@@ -1,8 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
+  ArrowLeft,
   BookOpenCheck,
+  ChevronRight,
   Plus,
   Search,
   FileText,
@@ -44,6 +47,8 @@ import { downloadStyledExcel } from "@/lib/excel-styled";
 import {
   LMS_ASSIGNMENT_STATUSES,
   LMS_MATERIAL_TYPES,
+  buildTeacherSubjectCards,
+  computeTeacherScopedKpiStats,
   evaluateSubmissionDeadline,
   formatFileSize,
   formatWibDateTime,
@@ -52,6 +57,7 @@ import {
   type LmsContextResponse,
   type LmsMaterialDto,
 } from "@/lib/lms";
+import { LmsSubjectHub } from "@/components/lms/lms-subject-hub";
 import {
   LmsMaterialFormDialog,
   LmsMaterialPreviewDialog,
@@ -68,6 +74,14 @@ export function LmsTeacherView({
   portalMode,
   forceReadOnly = false,
 }: LmsTeacherViewProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const isCourseHubEnabled = portalMode === "guru";
+  const rawMapelParam = isCourseHubEnabled
+    ? searchParams.get("mapel")?.trim() || null
+    : null;
+
   const [activeTab, setActiveTab] = useState("materi");
   const [context, setContext] = useState<LmsContextResponse | null>(null);
   const [materials, setMaterials] = useState<LmsMaterialDto[]>([]);
@@ -169,11 +183,78 @@ export function LmsTeacherView({
     void fetchAll(nextPeriode, true);
   };
 
+  const allTeacherSubjectNames = useMemo(() => {
+    const names = new Set<string>(context?.subjects || []);
+    for (const m of materials) names.add(m.mapel);
+    for (const a of assignments) names.add(a.mapel);
+    return names;
+  }, [context?.subjects, materials, assignments]);
+
+  const activeSubject =
+    isCourseHubEnabled &&
+    rawMapelParam &&
+    (loading || allTeacherSubjectNames.has(rawMapelParam))
+      ? rawMapelParam
+      : null;
+
+  const showSubjectHub = isCourseHubEnabled && !activeSubject;
+
+  const teacherSubjectCards = useMemo(
+    () =>
+      buildTeacherSubjectCards({
+        teachingScope: context?.teachingScope || [],
+        materials,
+        assignments,
+        kelasFilter: selectedKelas,
+      }),
+    [context?.teachingScope, materials, assignments, selectedKelas]
+  );
+
+  const classesForActiveSubject = useMemo(() => {
+    if (!activeSubject) return context?.classes || [];
+    const set = new Set<string>();
+    for (const item of context?.teachingScope || []) {
+      if (item.mapel === activeSubject) set.add(item.kelas);
+    }
+    for (const m of materials) {
+      if (m.mapel === activeSubject) set.add(m.kelas);
+    }
+    for (const a of assignments) {
+      if (a.mapel === activeSubject) set.add(a.kelas);
+    }
+    return Array.from(set).sort((a, b) =>
+      a.localeCompare(b, "id", { numeric: true })
+    );
+  }, [activeSubject, context?.classes, context?.teachingScope, materials, assignments]);
+
+  const handleSelectSubject = (mapel: string) => {
+    setActiveTab("materi");
+    setSearchQuery("");
+    setSelectedTipe("all");
+    setSelectedStatus("all");
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("mapel", mapel);
+    router.push(`${pathname}?${params.toString()}`, { scroll: false });
+  };
+
+  const handleBackToSubjectHub = () => {
+    setSearchQuery("");
+    setSelectedKelas("all");
+    setSelectedTipe("all");
+    setSelectedStatus("all");
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("mapel");
+    const qs = params.toString();
+    router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
+
+  const effectiveMapel = activeSubject ?? selectedMapel;
+
   const filteredMaterials = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return materials.filter((m) => {
       if (selectedKelas !== "all" && m.kelas !== selectedKelas) return false;
-      if (selectedMapel !== "all" && m.mapel !== selectedMapel) return false;
+      if (effectiveMapel !== "all" && m.mapel !== effectiveMapel) return false;
       if (selectedTipe !== "all" && m.tipeMateri !== selectedTipe) return false;
       if (
         q &&
@@ -186,13 +267,13 @@ export function LmsTeacherView({
       }
       return true;
     });
-  }, [materials, searchQuery, selectedKelas, selectedMapel, selectedTipe]);
+  }, [materials, searchQuery, selectedKelas, effectiveMapel, selectedTipe]);
 
   const filteredAssignments = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return assignments.filter((a) => {
       if (selectedKelas !== "all" && a.kelas !== selectedKelas) return false;
-      if (selectedMapel !== "all" && a.mapel !== selectedMapel) return false;
+      if (effectiveMapel !== "all" && a.mapel !== effectiveMapel) return false;
       if (selectedStatus !== "all" && a.status !== selectedStatus) return false;
       if (
         q &&
@@ -205,7 +286,7 @@ export function LmsTeacherView({
       }
       return true;
     });
-  }, [assignments, searchQuery, selectedKelas, selectedMapel, selectedStatus]);
+  }, [assignments, searchQuery, selectedKelas, effectiveMapel, selectedStatus]);
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
@@ -332,7 +413,36 @@ export function LmsTeacherView({
     );
   };
 
-  const stats = context?.stats;
+  const activeSubjectMaterials = useMemo(
+    () =>
+      activeSubject
+        ? materials.filter((m) => m.mapel === activeSubject)
+        : materials,
+    [materials, activeSubject]
+  );
+
+  const activeSubjectAssignments = useMemo(
+    () =>
+      activeSubject
+        ? assignments.filter((a) => a.mapel === activeSubject)
+        : assignments,
+    [assignments, activeSubject]
+  );
+
+  const stats = useMemo(() => {
+    if (activeSubject) {
+      return computeTeacherScopedKpiStats(
+        activeSubjectMaterials,
+        activeSubjectAssignments
+      );
+    }
+    return context?.stats;
+  }, [
+    activeSubject,
+    activeSubjectMaterials,
+    activeSubjectAssignments,
+    context?.stats,
+  ]);
   const noTeacherAssignment =
     !loading &&
     portalMode === "guru" &&
@@ -346,18 +456,39 @@ export function LmsTeacherView({
       title={
         portalMode === "admin"
           ? "Supervisi LMS dan Tugas"
-          : "LMS dan Tugas Pembelajaran"
+          : activeSubject
+            ? activeSubject
+            : "LMS dan Tugas Pembelajaran"
+      }
+      eyebrow={
+        activeSubject
+          ? classesForActiveSubject.length > 0
+            ? `Ruang Mapel · Kelas ${classesForActiveSubject.join(", ")}`
+            : "Ruang Mata Pelajaran"
+          : undefined
       }
       description={
         portalMode === "admin"
           ? "Pantau seluruh materi pembelajaran daring, jadwal penugasan, serta tingkat pengumpulan dan penilaian siswa lintas kelas."
-          : "Unggah materi pembelajaran, terbitkan tugas dengan batas waktu WIB, serta nilai jawaban siswa pada mata pelajaran yang Anda ampu."
+          : activeSubject
+            ? `Kelola materi pembelajaran, daftar tugas kelas, serta penilaian dan rekap siswa khusus mata pelajaran ${activeSubject}.`
+            : "Pilih mata pelajaran yang Anda ampu untuk memantau progres pengumpulan, mengelola materi, dan menilai tugas siswa."
       }
       icon={BookOpenCheck}
       theme="navy"
       backdropSrc="/school-building.jpg"
       actions={
         <div className="flex flex-wrap items-center gap-2">
+          {activeSubject && (
+            <button
+              type="button"
+              onClick={handleBackToSubjectHub}
+              className="inline-flex items-center gap-1.5 bg-white/[0.1] hover:bg-white/20 border border-white/20 rounded-xl px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-xs transition-all cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Daftar Mapel
+            </button>
+          )}
           <button
             type="button"
             disabled={exportingSummary || filteredAssignments.length === 0}
@@ -408,7 +539,9 @@ export function LmsTeacherView({
               {stats?.totalMateri ?? 0}
             </span>
           ),
-          sublabel: "Tampil langsung di portal siswa",
+          sublabel: activeSubject
+            ? `Mapel ${activeSubject}`
+            : "Tampil langsung di portal siswa",
           tone: "blue",
         },
         {
@@ -445,37 +578,41 @@ export function LmsTeacherView({
           tone: "emerald",
         },
       ]}
-      tabs={[
-        {
-          key: "materi",
-          label: "Materi Pembelajaran",
-          badge: (
-            <span className="font-mono tabular-nums">
-              {filteredMaterials.length}
-            </span>
-          ),
-        },
-        {
-          key: "tugas",
-          label: "Daftar Tugas",
-          badge: (
-            <span className="font-mono tabular-nums">
-              {filteredAssignments.length}
-            </span>
-          ),
-        },
-        {
-          key: "penilaian",
-          label: "Penilaian dan Rekap",
-          badge: (
-            <span className="font-mono tabular-nums">
-              {stats?.menungguDinilai ?? 0}
-            </span>
-          ),
-        },
-      ]}
-      activeTab={activeTab}
-      onTabChange={setActiveTab}
+      tabs={
+        showSubjectHub
+          ? undefined
+          : [
+              {
+                key: "materi",
+                label: "Materi Pembelajaran",
+                badge: (
+                  <span className="font-mono tabular-nums">
+                    {filteredMaterials.length}
+                  </span>
+                ),
+              },
+              {
+                key: "tugas",
+                label: "Daftar Tugas",
+                badge: (
+                  <span className="font-mono tabular-nums">
+                    {filteredAssignments.length}
+                  </span>
+                ),
+              },
+              {
+                key: "penilaian",
+                label: "Penilaian dan Rekap",
+                badge: (
+                  <span className="font-mono tabular-nums">
+                    {stats?.menungguDinilai ?? 0}
+                  </span>
+                ),
+              },
+            ]
+      }
+      activeTab={showSubjectHub ? undefined : activeTab}
+      onTabChange={showSubjectHub ? undefined : setActiveTab}
     >
       {loading ? (
         <div className="py-24 flex flex-col items-center justify-center gap-3 text-slate-500">
@@ -492,8 +629,54 @@ export function LmsTeacherView({
             description="Akun Anda belum terhubung dengan mata pelajaran kurikulum dan kelas diampu. Hubungi Administrator sekolah untuk menetapkan alokasi pengajar pada menu Mata Pelajaran."
           />
         </div>
+      ) : showSubjectHub ? (
+        <LmsSubjectHub
+          mode="guru"
+          cards={teacherSubjectCards}
+          classes={context?.classes || []}
+          selectedKelas={selectedKelas}
+          onKelasChange={setSelectedKelas}
+          selectedPeriode={selectedPeriode}
+          availablePeriodes={context?.availablePeriodes || []}
+          onPeriodeChange={handlePeriodeChange}
+          refreshing={refreshing}
+          onSelectSubject={handleSelectSubject}
+        />
       ) : (
         <>
+          {activeSubject && (
+            <div className="px-4 sm:px-5 py-3 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleBackToSubjectHub}
+                  className="h-8 rounded-lg text-xs gap-1.5 bg-white cursor-pointer shrink-0"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Semua Mapel
+                </Button>
+                <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                <span className="text-xs font-bold text-slate-900 truncate">
+                  {activeSubject}
+                </span>
+              </div>
+              {classesForActiveSubject.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {classesForActiveSubject.map((cls) => (
+                    <span
+                      key={cls}
+                      className="inline-flex items-center rounded-md bg-blue-50 border border-blue-200 px-2 py-0.5 text-[11px] font-semibold text-[#1e3a8a]"
+                    >
+                      Kelas {cls}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Filter Bar Menyatu di Atas White Sheet */}
           <search className="p-4 sm:p-5 border-b border-slate-100 flex flex-col lg:flex-row gap-3 lg:items-center justify-between">
             <div className="relative flex-1 max-w-md">
@@ -507,8 +690,12 @@ export function LmsTeacherView({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={
                   activeTab === "materi"
-                    ? "Cari judul materi, ringkasan, atau mapel..."
-                    : "Cari judul tugas, instruksi, atau mapel..."
+                    ? activeSubject
+                      ? `Cari judul atau ringkasan materi ${activeSubject}...`
+                      : "Cari judul materi, ringkasan, atau mapel..."
+                    : activeSubject
+                      ? `Cari judul atau instruksi tugas ${activeSubject}...`
+                      : "Cari judul tugas, instruksi, atau mapel..."
                 }
                 className="pl-10 h-10 rounded-xl bg-slate-50 border-slate-200 text-xs sm:text-sm"
               />
@@ -541,7 +728,7 @@ export function LmsTeacherView({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Semua Kelas</SelectItem>
-                  {(context?.classes || []).map((cls) => (
+                  {classesForActiveSubject.map((cls) => (
                     <SelectItem key={cls} value={cls}>
                       Kelas {cls}
                     </SelectItem>
@@ -549,22 +736,24 @@ export function LmsTeacherView({
                 </SelectContent>
               </Select>
 
-              <Select
-                value={selectedMapel}
-                onValueChange={(v) => setSelectedMapel(v || "all")}
-              >
-                <SelectTrigger className="h-10 text-xs rounded-xl bg-slate-50 border-slate-200 sm:w-44 cursor-pointer">
-                  <SelectValue placeholder="Mata Pelajaran" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Semua Mapel</SelectItem>
-                  {(context?.subjects || []).map((mp) => (
-                    <SelectItem key={mp} value={mp}>
-                      {mp}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              {!activeSubject && (
+                <Select
+                  value={selectedMapel}
+                  onValueChange={(v) => setSelectedMapel(v || "all")}
+                >
+                  <SelectTrigger className="h-10 text-xs rounded-xl bg-slate-50 border-slate-200 sm:w-44 cursor-pointer">
+                    <SelectValue placeholder="Mata Pelajaran" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Semua Mapel</SelectItem>
+                    {(context?.subjects || []).map((mp) => (
+                      <SelectItem key={mp} value={mp}>
+                        {mp}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
 
               {activeTab === "materi" ? (
                 <Select
@@ -1060,6 +1249,8 @@ export function LmsTeacherView({
             : context?.activePeriode || ""
         }
         teachingScope={context?.teachingScope || []}
+        defaultMapel={activeSubject || undefined}
+        defaultKelas={selectedKelas !== "all" ? selectedKelas : undefined}
         onSaved={() => void fetchAll(selectedPeriode, true)}
       />
 
@@ -1080,6 +1271,8 @@ export function LmsTeacherView({
             : context?.activePeriode || ""
         }
         teachingScope={context?.teachingScope || []}
+        defaultMapel={activeSubject || undefined}
+        defaultKelas={selectedKelas !== "all" ? selectedKelas : undefined}
         onSaved={() => void fetchAll(selectedPeriode, true)}
       />
 

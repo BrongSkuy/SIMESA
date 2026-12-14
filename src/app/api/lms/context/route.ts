@@ -5,7 +5,7 @@ import {
   computeLmsKpiStats,
   getActivePeriodeServer,
   getAllSchoolLmsScope,
-  getStudentClassSubjects,
+  getStudentClassSubjectsWithTeachers,
   getStudentProfileForLms,
   getTeacherLmsScope,
 } from "@/lib/lms-server";
@@ -60,7 +60,8 @@ export async function GET(request: NextRequest) {
       if (!stu.ok) {
         return NextResponse.json({ error: stu.error }, { status: stu.status });
       }
-      const studentSubjects = await getStudentClassSubjects(stu.student.kelas);
+      const { subjects: studentSubjects, subjectTeachers } =
+        await getStudentClassSubjectsWithTeachers(stu.student.kelas);
       const stats = await computeLmsKpiStats({
         roleMode: "siswa",
         periode: periodeFilter,
@@ -76,6 +77,7 @@ export async function GET(request: NextRequest) {
         teachingScope: [],
         classes: [stu.student.kelas],
         subjects: studentSubjects,
+        subjectTeachers,
         studentProfile: {
           id: stu.student.id,
           nis: stu.student.nis,

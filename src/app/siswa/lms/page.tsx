@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { LmsStudentView } from "@/components/lms/lms-student-view";
 
@@ -8,5 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default function SiswaLmsPage() {
-  return <LmsStudentView />;
+  return (
+    <Suspense fallback={null}>
+      <LmsStudentView />
+    </Suspense>
+  );
 }

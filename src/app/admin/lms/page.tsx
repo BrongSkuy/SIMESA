@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { AdminLmsRouter } from "@/components/lms/admin-lms-router";
 
@@ -8,5 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default function AdminLmsPage() {
-  return <AdminLmsRouter />;
+  return (
+    <Suspense fallback={null}>
+      <AdminLmsRouter />
+    </Suspense>
+  );
 }

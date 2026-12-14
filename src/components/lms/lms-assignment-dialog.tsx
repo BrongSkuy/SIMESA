@@ -42,6 +42,8 @@ interface LmsAssignmentFormDialogProps {
   editingAssignment: LmsAssignmentDto | null;
   activePeriode: string;
   teachingScope: LmsTeachingScopeItem[];
+  defaultMapel?: string;
+  defaultKelas?: string;
   onSaved: () => void;
 }
 
@@ -57,6 +59,8 @@ export function LmsAssignmentFormDialog({
   editingAssignment,
   activePeriode,
   teachingScope,
+  defaultMapel,
+  defaultKelas,
   onSaved,
 }: LmsAssignmentFormDialogProps) {
   const idPrefix = useId();
@@ -111,12 +115,19 @@ export function LmsAssignmentFormDialog({
       setLampiranSize(editingAssignment.lampiranSize);
       setLampiranProvider(editingAssignment.lampiranStorageProvider);
     } else {
-      const defaultPair = teachingScope[0];
+      const defaultPair =
+        teachingScope.find(
+          (s) =>
+            (!defaultMapel || s.mapel === defaultMapel) &&
+            (!defaultKelas || s.kelas === defaultKelas)
+        ) ||
+        teachingScope.find((s) => defaultMapel && s.mapel === defaultMapel) ||
+        teachingScope[0];
       const defDeadline = getDefaultDeadlineWib();
       setJudul("");
       setInstruksi("");
       setKelas(defaultPair?.kelas || "");
-      setMapel(defaultPair?.mapel || "");
+      setMapel(defaultPair?.mapel || defaultMapel || "");
       setDeadlineDate(defDeadline.date);
       setDeadlineTime(defDeadline.time);
       setSkorMaksimal("100");
@@ -127,7 +138,7 @@ export function LmsAssignmentFormDialog({
       setLampiranSize(null);
       setLampiranProvider(null);
     }
-  }, [open, editingAssignment, teachingScope]);
+  }, [open, editingAssignment, teachingScope, defaultMapel, defaultKelas]);
 
   const handleClassChange = (nextKelas: string) => {
     setKelas(nextKelas);
