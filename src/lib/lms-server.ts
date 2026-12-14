@@ -922,14 +922,14 @@ export async function computeLmsKpiStats(params: {
           .all()
       : [];
 
-  // Hitung estimasi total ekspektasi pengumpulan dari jumlah siswa aktif tiap kelas tugas aktif/ditutup
+  // Hitung estimasi total ekspektasi pengumpulan (siswa aktif di kelas + siswa pindah/nonaktif yang sudah mengumpulkan)
   const nonDraftAsgs = asgs.filter((a) => a.status !== "Draf");
   const distinctClasses = Array.from(new Set(nonDraftAsgs.map((a) => a.kelas)));
-  const activeStudentsByClass = new Map<string, number>();
+  const activeStudentIdsByClass = new Map<string, Set<string>>();
 
   if (distinctClasses.length > 0) {
     const activeStudents = await db
-      .select({ kelas: students.kelas })
+      .select({ id: students.id, kelas: students.kelas })
       .from(students)
       .where(
         and(
@@ -939,17 +939,28 @@ export async function computeLmsKpiStats(params: {
       )
       .all();
     for (const s of activeStudents) {
-      activeStudentsByClass.set(
-        s.kelas,
-        (activeStudentsByClass.get(s.kelas) || 0) + 1
-      );
+      const set = activeStudentIdsByClass.get(s.kelas) ?? new Set<string>();
+      set.add(s.id);
+      activeStudentIdsByClass.set(s.kelas, set);
     }
   }
 
-  const expectedSubmissions = nonDraftAsgs.reduce(
-    (acc, a) => acc + (activeStudentsByClass.get(a.kelas) || 0),
-    0
-  );
+  const submittedStudentIdsByAsg = new Map<string, Set<string>>();
+  for (const sub of subs) {
+    const set = submittedStudentIdsByAsg.get(sub.assignmentId) ?? new Set<string>();
+    set.add(sub.studentId);
+    submittedStudentIdsByAsg.set(sub.assignmentId, set);
+  }
+
+  const expectedSubmissions = nonDraftAsgs.reduce((acc, a) => {
+    const activeIds = activeStudentIdsByClass.get(a.kelas) ?? new Set<string>();
+    const submittedIds = submittedStudentIdsByAsg.get(a.id) ?? new Set<string>();
+    let extraCount = 0;
+    for (const sid of submittedIds) {
+      if (!activeIds.has(sid)) extraCount += 1;
+    }
+    return acc + activeIds.size + extraCount;
+  }, 0);
 
   const nonDraftIds = new Set(nonDraftAsgs.map((a) => a.id));
   const nonDraftSubsCount = subs.filter((s) =>

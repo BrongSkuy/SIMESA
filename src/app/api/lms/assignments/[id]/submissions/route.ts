@@ -118,7 +118,7 @@ export async function GET(
           (assignment.lampiranStorageProvider as LmsStorageProvider | null) ??
           null,
       },
-      totalSiswaKelas: classStudents.length,
+      totalSiswaKelas: allStudents.length,
       submittedCount: submissionRows.length,
       gradedCount: submissionRows.filter((s) => s.status === "Dinilai").length,
       lateCount: submissionRows.filter((s) => s.isLate).length,

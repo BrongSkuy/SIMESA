@@ -655,7 +655,7 @@ export function computeTeacherScopedKpiStats(
 ): LmsKpiStats {
   const nonDraftAsgs = assignments.filter((a) => a.status !== "Draf");
   const expectedSubmissions = nonDraftAsgs.reduce(
-    (acc, a) => acc + (a.totalSiswaKelas ?? 0),
+    (acc, a) => acc + Math.max(a.totalSiswaKelas ?? 0, a.submittedCount ?? 0),
     0
   );
   const nonDraftSubmitted = nonDraftAsgs.reduce(

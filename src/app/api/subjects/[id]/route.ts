@@ -3,6 +3,7 @@ import { parseJsonBody, subjectUpdateSchema } from "@/lib/api-validation";
 import { db } from "@/db";
 import {
   subjects,
+  teachers,
   attendance,
   spkScores,
   spkGradingCategories,
@@ -10,7 +11,7 @@ import {
   lmsMaterials,
   lmsAssignments,
 } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { getRequestAuth } from "@/lib/rbac-server";
 import { ensureLmsTables } from "@/lib/lms-db";
 
@@ -104,6 +105,59 @@ export async function PUT(
           .update(lmsAssignments)
           .set({ mapel: namaMapel })
           .where(eq(lmsAssignments.mapel, oldSubject.namaMapel))
+          .run();
+      }
+
+      // Sync teacher reassignment on LMS materials & assignments for this subject
+      const nextTeacherId = body.teacherId || null;
+      if ((oldSubject.teacherId || null) !== nextTeacherId) {
+        let nextTeacherName: string | null = null;
+        if (nextTeacherId) {
+          const [newTeacher] = await tx
+            .select({ namaLengkap: teachers.namaLengkap })
+            .from(teachers)
+            .where(eq(teachers.id, nextTeacherId))
+            .limit(1);
+          nextTeacherName = newTeacher?.namaLengkap ?? null;
+        }
+
+        const kelasTokens = (body.kelasDiampu || oldSubject.kelasDiampu || "")
+          .split(",")
+          .map((k) => k.trim())
+          .filter(Boolean);
+
+        const matWhere =
+          kelasTokens.length > 0
+            ? and(
+                eq(lmsMaterials.mapel, namaMapel),
+                inArray(lmsMaterials.kelas, kelasTokens)
+              )
+            : eq(lmsMaterials.mapel, namaMapel);
+
+        const asgWhere =
+          kelasTokens.length > 0
+            ? and(
+                eq(lmsAssignments.mapel, namaMapel),
+                inArray(lmsAssignments.kelas, kelasTokens)
+              )
+            : eq(lmsAssignments.mapel, namaMapel);
+
+        await tx
+          .update(lmsMaterials)
+          .set({
+            teacherId: nextTeacherId,
+            ...(nextTeacherName ? { teacherName: nextTeacherName } : {}),
+          })
+          .where(matWhere)
+          .run();
+
+        await tx
+          .update(lmsAssignments)
+          .set({
+            teacherId: nextTeacherId,
+            ...(nextTeacherName ? { teacherName: nextTeacherName } : {}),
+          })
+          .where(asgWhere)
           .run();
       }
 

@@ -249,11 +249,16 @@ export function LmsTeacherView({
   };
 
   const effectiveMapel = activeSubject ?? selectedMapel;
+  const effectiveKelas =
+    selectedKelas !== "all" &&
+    (!activeSubject || classesForActiveSubject.includes(selectedKelas))
+      ? selectedKelas
+      : "all";
 
   const filteredMaterials = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return materials.filter((m) => {
-      if (selectedKelas !== "all" && m.kelas !== selectedKelas) return false;
+      if (effectiveKelas !== "all" && m.kelas !== effectiveKelas) return false;
       if (effectiveMapel !== "all" && m.mapel !== effectiveMapel) return false;
       if (selectedTipe !== "all" && m.tipeMateri !== selectedTipe) return false;
       if (
@@ -267,12 +272,12 @@ export function LmsTeacherView({
       }
       return true;
     });
-  }, [materials, searchQuery, selectedKelas, effectiveMapel, selectedTipe]);
+  }, [materials, searchQuery, effectiveKelas, effectiveMapel, selectedTipe]);
 
   const filteredAssignments = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return assignments.filter((a) => {
-      if (selectedKelas !== "all" && a.kelas !== selectedKelas) return false;
+      if (effectiveKelas !== "all" && a.kelas !== effectiveKelas) return false;
       if (effectiveMapel !== "all" && a.mapel !== effectiveMapel) return false;
       if (selectedStatus !== "all" && a.status !== selectedStatus) return false;
       if (
@@ -286,7 +291,22 @@ export function LmsTeacherView({
       }
       return true;
     });
-  }, [assignments, searchQuery, selectedKelas, effectiveMapel, selectedStatus]);
+  }, [assignments, searchQuery, effectiveKelas, effectiveMapel, selectedStatus]);
+
+  const gradingAssignments = useMemo(
+    () => filteredAssignments.filter((a) => a.status !== "Draf"),
+    [filteredAssignments]
+  );
+
+  const gradingPendingCount = useMemo(
+    () =>
+      gradingAssignments.reduce(
+        (acc, a) =>
+          acc + Math.max(0, (a.submittedCount || 0) - (a.gradedCount || 0)),
+        0
+      ),
+    [gradingAssignments]
+  );
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
@@ -352,7 +372,7 @@ export function LmsTeacherView({
               { label: "Periode", value: periodeLabel },
               {
                 label: "Kelas",
-                value: selectedKelas === "all" ? "Semua Kelas" : selectedKelas,
+                value: effectiveKelas === "all" ? "Semua Kelas" : effectiveKelas,
               },
               {
                 label: "Mata Pelajaran",
@@ -378,7 +398,7 @@ export function LmsTeacherView({
               Guru: sanitizeExcelCell(a.teacherName),
               Tenggat: formatWibDateTime(a.batasWaktu),
               Status: a.status,
-              Terkumpul: `${a.submittedCount || 0} dari ${a.totalSiswaKelas || 0}`,
+              Terkumpul: `${a.submittedCount || 0} dari ${Math.max(a.totalSiswaKelas || 0, a.submittedCount || 0)}`,
               Dinilai: a.gradedCount || 0,
             })),
             footerNote:
@@ -426,34 +446,41 @@ export function LmsTeacherView({
     );
   };
 
-  const activeSubjectMaterials = useMemo(
+  const hasScopeFilter =
+    effectiveMapel !== "all" || effectiveKelas !== "all";
+
+  const scopedMaterialsForStats = useMemo(
     () =>
-      activeSubject
-        ? materials.filter((m) => m.mapel === activeSubject)
-        : materials,
-    [materials, activeSubject]
+      materials.filter((m) => {
+        if (effectiveKelas !== "all" && m.kelas !== effectiveKelas) return false;
+        if (effectiveMapel !== "all" && m.mapel !== effectiveMapel) return false;
+        return true;
+      }),
+    [materials, effectiveKelas, effectiveMapel]
   );
 
-  const activeSubjectAssignments = useMemo(
+  const scopedAssignmentsForStats = useMemo(
     () =>
-      activeSubject
-        ? assignments.filter((a) => a.mapel === activeSubject)
-        : assignments,
-    [assignments, activeSubject]
+      assignments.filter((a) => {
+        if (effectiveKelas !== "all" && a.kelas !== effectiveKelas) return false;
+        if (effectiveMapel !== "all" && a.mapel !== effectiveMapel) return false;
+        return true;
+      }),
+    [assignments, effectiveKelas, effectiveMapel]
   );
 
   const stats = useMemo(() => {
-    if (activeSubject) {
+    if (hasScopeFilter) {
       return computeTeacherScopedKpiStats(
-        activeSubjectMaterials,
-        activeSubjectAssignments
+        scopedMaterialsForStats,
+        scopedAssignmentsForStats
       );
     }
     return context?.stats;
   }, [
-    activeSubject,
-    activeSubjectMaterials,
-    activeSubjectAssignments,
+    hasScopeFilter,
+    scopedMaterialsForStats,
+    scopedAssignmentsForStats,
     context?.stats,
   ]);
   const noTeacherAssignment =
@@ -553,8 +580,12 @@ export function LmsTeacherView({
             </span>
           ),
           sublabel: activeSubject
-            ? `Mapel ${activeSubject}`
-            : "Tampil langsung di portal siswa",
+            ? effectiveKelas !== "all"
+              ? `Mapel ${activeSubject} · Kelas ${effectiveKelas}`
+              : `Mapel ${activeSubject}`
+            : effectiveKelas !== "all"
+              ? `Kelas ${effectiveKelas}`
+              : "Tampil langsung di portal siswa",
           tone: "blue",
         },
         {
@@ -618,7 +649,7 @@ export function LmsTeacherView({
                 label: "Penilaian dan Rekap",
                 badge: (
                   <span className="font-mono tabular-nums">
-                    {stats?.menungguDinilai ?? 0}
+                    {gradingPendingCount}
                   </span>
                 ),
               },
@@ -733,7 +764,7 @@ export function LmsTeacherView({
               </Select>
 
               <Select
-                value={selectedKelas}
+                value={effectiveKelas}
                 onValueChange={(v) => setSelectedKelas(v || "all")}
               >
                 <SelectTrigger className="h-10 text-xs rounded-xl bg-slate-50 border-slate-200 sm:w-36 cursor-pointer">
@@ -1016,7 +1047,10 @@ export function LmsTeacherView({
                           status: asg.status,
                         });
                         const subCount = asg.submittedCount || 0;
-                        const totalCount = asg.totalSiswaKelas || 0;
+                        const totalCount = Math.max(
+                          asg.totalSiswaKelas || 0,
+                          subCount
+                        );
                         const gradedCount = asg.gradedCount || 0;
                         return (
                           <TableRow
@@ -1151,17 +1185,17 @@ export function LmsTeacherView({
           {/* TAB 3: PENILAIAN DAN REKAP */}
           {activeTab === "penilaian" && (
             <div className="p-4 sm:p-5">
-              {filteredAssignments.length === 0 ? (
+              {gradingAssignments.length === 0 ? (
                 <EmptyState
                   icon={Clock}
                   title="Belum Ada Data Penilaian"
-                  description="Daftar tugas yang membutuhkan pemeriksaan nilai dan ekspor rekap akan tampil di sini."
+                  description="Daftar tugas aktif atau ditutup yang membutuhkan pemeriksaan nilai dan ekspor rekap akan tampil di sini."
                 />
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {filteredAssignments.map((asg) => {
+                  {gradingAssignments.map((asg) => {
                     const submitted = asg.submittedCount || 0;
-                    const total = asg.totalSiswaKelas || 0;
+                    const total = Math.max(asg.totalSiswaKelas || 0, submitted);
                     const graded = asg.gradedCount || 0;
                     const pending = Math.max(0, submitted - graded);
                     const pct =
@@ -1263,7 +1297,7 @@ export function LmsTeacherView({
         }
         teachingScope={context?.teachingScope || []}
         defaultMapel={activeSubject || undefined}
-        defaultKelas={selectedKelas !== "all" ? selectedKelas : undefined}
+        defaultKelas={effectiveKelas !== "all" ? effectiveKelas : undefined}
         onSaved={() => void fetchAll(selectedPeriode, true)}
       />
 
@@ -1285,7 +1319,7 @@ export function LmsTeacherView({
         }
         teachingScope={context?.teachingScope || []}
         defaultMapel={activeSubject || undefined}
-        defaultKelas={selectedKelas !== "all" ? selectedKelas : undefined}
+        defaultKelas={effectiveKelas !== "all" ? effectiveKelas : undefined}
         onSaved={() => void fetchAll(selectedPeriode, true)}
       />
 

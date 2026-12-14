@@ -201,6 +201,7 @@ export async function GET(request: NextRequest) {
         ? db
             .select({
               assignmentId: lmsSubmissions.assignmentId,
+              studentId: lmsSubmissions.studentId,
               status: lmsSubmissions.status,
               isLate: lmsSubmissions.isLate,
             })
@@ -210,7 +211,7 @@ export async function GET(request: NextRequest) {
         : Promise.resolve([]),
       distinctClasses.length > 0
         ? db
-            .select({ kelas: students.kelas })
+            .select({ id: students.id, kelas: students.kelas })
             .from(students)
             .where(
               and(
@@ -222,22 +223,26 @@ export async function GET(request: NextRequest) {
         : Promise.resolve([]),
     ]);
 
-    const classCountMap = new Map<string, number>();
+    const activeStudentIdsByClass = new Map<string, Set<string>>();
     for (const st of activeClassStudents) {
-      classCountMap.set(st.kelas, (classCountMap.get(st.kelas) || 0) + 1);
+      const set = activeStudentIdsByClass.get(st.kelas) ?? new Set<string>();
+      set.add(st.id);
+      activeStudentIdsByClass.set(st.kelas, set);
     }
 
     const statsByAsg = new Map<
       string,
-      { submitted: number; graded: number; late: number }
+      { submitted: number; graded: number; late: number; submittedStudentIds: Set<string> }
     >();
     for (const sub of subs) {
       const curr = statsByAsg.get(sub.assignmentId) || {
         submitted: 0,
         graded: 0,
         late: 0,
+        submittedStudentIds: new Set<string>(),
       };
       curr.submitted += 1;
+      curr.submittedStudentIds.add(sub.studentId);
       if (sub.status === "Dinilai") curr.graded += 1;
       if (sub.isLate) curr.late += 1;
       statsByAsg.set(sub.assignmentId, curr);
@@ -248,12 +253,18 @@ export async function GET(request: NextRequest) {
         submitted: 0,
         graded: 0,
         late: 0,
+        submittedStudentIds: new Set<string>(),
       };
+      const activeIds = activeStudentIdsByClass.get(r.kelas) ?? new Set<string>();
+      let extraSubmittedCount = 0;
+      for (const sid of agg.submittedStudentIds) {
+        if (!activeIds.has(sid)) extraSubmittedCount += 1;
+      }
       return {
         ...r,
         lampiranStorageProvider:
           (r.lampiranStorageProvider as LmsStorageProvider | null) ?? null,
-        totalSiswaKelas: classCountMap.get(r.kelas) || 0,
+        totalSiswaKelas: activeIds.size + extraSubmittedCount,
         submittedCount: agg.submitted,
         gradedCount: agg.graded,
         lateCount: agg.late,
