@@ -18,6 +18,7 @@ import {
   getMimeTypeForFileName,
   isInlinePreviewableMime,
   isMadingImageMime,
+  readPrivateFile,
 } from "../file-storage";
 import {
   canUserViewMadingPost,
@@ -253,6 +254,22 @@ describe("Mading dan Informasi Sekolah Helpers (Fitur 7)", () => {
       expect(isMadingImageMime("application/pdf")).toBe(false);
       expect(isMadingImageMime("image/svg+xml")).toBe(false);
       expect(isMadingImageMime("text/html")).toBe(false);
+    });
+
+    it("dapat membaca seluruh berkas sampul bawaan di src/data/mading-samples/ dengan MIME tepat", async () => {
+      const samples = [
+        ["mading/samples/sampul-pengumuman-ujian.png", "image/png"],
+        ["mading/samples/sampul-agenda-hanggar.jpg", "image/jpeg"],
+        ["mading/samples/sampul-prestasi-aeromodelling.webp", "image/webp"],
+        ["mading/samples/sampul-literasi-avionika.png", "image/png"],
+      ] as const;
+
+      for (const [pathname, expectedMime] of samples) {
+        const res = await readPrivateFile(pathname);
+        expect(res).not.toBeNull();
+        expect(res?.contentType).toBe(expectedMime);
+        expect((res?.contentLength || 0) > 1024).toBe(true);
+      }
     });
   });
 

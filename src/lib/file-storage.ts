@@ -98,6 +98,13 @@ const BUNDLED_LMS_SAMPLES_ROOT = path.resolve(
   "lms-samples"
 );
 
+const BUNDLED_MADING_SAMPLES_ROOT = path.resolve(
+  /*turbopackIgnore: true*/ process.cwd(),
+  "src",
+  "data",
+  "mading-samples"
+);
+
 /**
  * Membersihkan nama berkas agar aman dari karakter ilegal dan path traversal.
  */
@@ -473,6 +480,17 @@ export async function readPrivateFile(rawPathname: string): Promise<{
     candidatePaths.push({
       root: BUNDLED_LMS_SAMPLES_ROOT,
       fullPath: path.resolve(/*turbopackIgnore: true*/ BUNDLED_LMS_SAMPLES_ROOT, fileName),
+    });
+  }
+
+  // Fallback read-only gambar sampul Mading bawaan di src/data/mading-samples/
+  if (
+    safePathname.startsWith("mading/samples/") &&
+    !safePathname.slice("mading/samples/".length).includes("/")
+  ) {
+    candidatePaths.push({
+      root: BUNDLED_MADING_SAMPLES_ROOT,
+      fullPath: path.resolve(/*turbopackIgnore: true*/ BUNDLED_MADING_SAMPLES_ROOT, fileName),
     });
   }
 
