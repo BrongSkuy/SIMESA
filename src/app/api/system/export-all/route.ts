@@ -46,6 +46,7 @@ import { ensureExtracurricularTables } from "@/lib/ekskul-db";
 import { ensureLibraryTables } from "@/lib/library-db";
 import { ensureLmsTables } from "@/lib/lms-db";
 import { ensureMadingTables } from "@/lib/mading-db";
+import { getAnonymizedBackupSummaryServer } from "@/lib/evaluations-server";
 import { formatWibDateTime, sanitizeExcelCell } from "@/lib/lms";
 import { getLibrarySettings } from "@/lib/library-server";
 import {
@@ -105,6 +106,7 @@ export async function GET() {
     const allLmsAssignments = await db.select().from(lmsAssignments);
     const allLmsSubmissions = await db.select().from(lmsSubmissions);
     const allMadingPosts = await db.select().from(madingPosts);
+    const evalBackup = await getAnonymizedBackupSummaryServer();
     const lmsAssignmentById = new Map(allLmsAssignments.map((a) => [a.id, a]));
     const librarySettingsData = await getLibrarySettings();
     const todayWib = getTodayWIB();
@@ -993,6 +995,58 @@ export async function GET() {
         IsiLengkap: sanitizeExcelCell(m.konten),
       })),
       { theme: "navy", landscape: true }
+    );
+
+    pushTableSheet(
+      "Periode Evaluasi Guru",
+      "Daftar Periode Evaluasi Pengajaran Guru",
+      [
+        { key: "NamaPeriode", header: "Nama Periode", minWidth: 28 },
+        { key: "PeriodeAkademik", header: "Periode Akademik", width: 18, align: "center" },
+        { key: "TanggalMulai", header: "Tanggal Mulai", width: 14, align: "center" },
+        { key: "TanggalSelesai", header: "Tanggal Selesai", width: 14, align: "center" },
+        { key: "StatusJadwal", header: "Status Jadwal", width: 16, align: "center" },
+        { key: "TotalRespons", header: "Respons Masuk", width: 14, align: "center" },
+        { key: "Partisipasi", header: "Partisipasi", width: 14, align: "center" },
+      ],
+      evalBackup.periods.map((p) => ({
+        NamaPeriode: sanitizeExcelCell(p.namaPeriode),
+        PeriodeAkademik: p.periodeAkademik,
+        TanggalMulai: p.tanggalMulai,
+        TanggalSelesai: p.tanggalSelesai,
+        StatusJadwal: p.statusJadwal,
+        TotalRespons: p.totalResponses,
+        Partisipasi: `${p.participationRate}%`,
+      })),
+      { theme: "royal" }
+    );
+
+    pushTableSheet(
+      "Rekap Evaluasi Guru",
+      "Rekapitulasi Evaluasi Pengajaran Guru (Terlindungi Privasi Anonim)",
+      [
+        { key: "Periode", header: "Periode Evaluasi", minWidth: 26 },
+        { key: "PeriodeAkademik", header: "Periode Akademik", width: 18, align: "center" },
+        { key: "NIP", header: "NIP", width: 18, align: "center", numFmt: "@" },
+        { key: "NamaGuru", header: "Nama Guru", minWidth: 26 },
+        { key: "Mapel", header: "Mata Pelajaran", minWidth: 22, wrapText: true },
+        { key: "Responden", header: "Responden", width: 12, align: "center" },
+        { key: "StatusPrivasi", header: "Status Privasi", minWidth: 26 },
+        { key: "RataRata", header: "Skor Akhir", width: 14, align: "center" },
+        { key: "Predikat", header: "Predikat", width: 16, align: "center" },
+      ],
+      evalBackup.teacherSummaries.map((row) => ({
+        Periode: sanitizeExcelCell(row.periode),
+        PeriodeAkademik: row.periodeAkademik,
+        NIP: row.nip,
+        NamaGuru: sanitizeExcelCell(row.namaGuru),
+        Mapel: sanitizeExcelCell(row.mapel),
+        Responden: row.responden,
+        StatusPrivasi: row.statusPrivasi,
+        RataRata: row.rataRataSkor,
+        Predikat: row.predikat,
+      })),
+      { theme: "royal", landscape: true }
     );
 
     pushTableSheet(

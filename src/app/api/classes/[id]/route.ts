@@ -10,12 +10,14 @@ import {
   spkResults,
   lmsMaterials,
   lmsAssignments,
+  teacherEvaluationResponses,
 } from "@/db/schema";
 import { userRoles } from "@/db/auth-schema";
 import { and, eq, sql } from "drizzle-orm";
 import { parseRoleMetadata } from "@/lib/rbac";
 import { getRequestAuth } from "@/lib/rbac-server";
 import { ensureLmsTables } from "@/lib/lms-db";
+import { ensureEvaluationTables } from "@/lib/evaluations-db";
 
 // PUT /api/classes/[id] — update class and cascade rename across related tables
 export async function PUT(
@@ -37,7 +39,7 @@ export async function PUT(
   const { namaKelas, tingkat } = body;
 
   try {
-    await ensureLmsTables();
+    await Promise.all([ensureLmsTables(), ensureEvaluationTables()]);
     const updated = await db.transaction(async (tx) => {
       const [oldClass] = await tx
         .select()
@@ -101,6 +103,12 @@ export async function PUT(
           .update(lmsAssignments)
           .set({ kelas: namaKelas })
           .where(eq(lmsAssignments.kelas, oldClass.namaKelas))
+          .run();
+
+        await tx
+          .update(teacherEvaluationResponses)
+          .set({ kelas: namaKelas })
+          .where(eq(teacherEvaluationResponses.kelas, oldClass.namaKelas))
           .run();
 
         const allSubjects = await tx.select().from(subjects).all();
@@ -233,7 +241,7 @@ export async function DELETE(
   const { id } = await params;
 
   try {
-    await ensureLmsTables();
+    await Promise.all([ensureLmsTables(), ensureEvaluationTables()]);
     // Check if class exists and get its name
     const [classToDelete] = await db
       .select()
@@ -279,6 +287,21 @@ export async function DELETE(
         {
           error:
             "Tidak dapat menghapus kelas karena masih memiliki materi atau tugas LMS aktif.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const [evalRespCount] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(teacherEvaluationResponses)
+      .where(eq(teacherEvaluationResponses.kelas, classToDelete.namaKelas));
+
+    if (Number(evalRespCount?.count || 0) > 0) {
+      return NextResponse.json(
+        {
+          error:
+            "Tidak dapat menghapus kelas karena masih memiliki riwayat evaluasi guru.",
         },
         { status: 400 }
       );

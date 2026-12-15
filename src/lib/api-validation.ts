@@ -34,6 +34,10 @@ import {
   MADING_STATUSES,
   MADING_STORAGE_PROVIDERS,
 } from "@/lib/mading";
+import {
+  EVALUATION_ASPECTS,
+  isValidIsoDateString,
+} from "@/lib/evaluations";
 
 const nonEmptyTrimmed = (message: string, maxLen = 255) =>
   z
@@ -1200,4 +1204,135 @@ export const madingBroadcastSchema = z.object({
     .max(4000, "Isi pesan siaran maksimal 4000 karakter"),
   scheduleAt: optionalTrimmed(32),
   confirmResend: z.boolean().optional(),
+});
+
+// ============================================================
+// Feedback dan Evaluasi Guru (Fitur 11)
+// ============================================================
+
+const evaluationDateField = (label: string) =>
+  z
+    .string({ error: `${label} wajib diisi` })
+    .trim()
+    .refine((val) => isValidIsoDateString(val), {
+      message: `${label} harus berformat tanggal kalender yang valid (YYYY-MM-DD)`,
+    });
+
+export const evaluationPeriodCreateSchema = z
+  .object({
+    namaPeriode: nonEmptyTrimmed("Nama periode evaluasi wajib diisi", 160),
+    periodeAkademik: nonEmptyTrimmed("Periode akademik wajib diisi", 40),
+    tanggalMulai: evaluationDateField("Tanggal mulai"),
+    tanggalSelesai: evaluationDateField("Tanggal selesai"),
+    deskripsi: optionalTrimmed(600),
+    isActive: z.boolean().optional().default(false),
+  })
+  .superRefine((val, ctx) => {
+    if (val.tanggalSelesai < val.tanggalMulai) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["tanggalSelesai"],
+        message: "Tanggal selesai harus sama dengan atau setelah tanggal mulai",
+      });
+    }
+  });
+
+export const evaluationPeriodUpdateSchema = z
+  .object({
+    namaPeriode: nonEmptyTrimmed("Nama periode evaluasi wajib diisi", 160).optional(),
+    periodeAkademik: nonEmptyTrimmed("Periode akademik wajib diisi", 40).optional(),
+    tanggalMulai: evaluationDateField("Tanggal mulai").optional(),
+    tanggalSelesai: evaluationDateField("Tanggal selesai").optional(),
+    deskripsi: z
+      .string()
+      .trim()
+      .max(600, "Deskripsi maksimal 600 karakter")
+      .nullish()
+      .transform((v) => (v === "" ? null : v)),
+    isActive: z.boolean().optional(),
+  })
+  .superRefine((val, ctx) => {
+    if (
+      val.tanggalMulai &&
+      val.tanggalSelesai &&
+      val.tanggalSelesai < val.tanggalMulai
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["tanggalSelesai"],
+        message: "Tanggal selesai harus sama dengan atau setelah tanggal mulai",
+      });
+    }
+  });
+
+export const evaluationQuestionCreateSchema = z.object({
+  urutan: z.coerce
+    .number({ error: "Nomor urutan harus berupa angka bulat" })
+    .int("Nomor urutan harus berupa angka bulat")
+    .min(1, "Nomor urutan minimal 1")
+    .max(200, "Nomor urutan maksimal 200")
+    .optional(),
+  aspek: z.enum(EVALUATION_ASPECTS, {
+    error: "Aspek evaluasi tidak valid",
+  }),
+  pertanyaan: z
+    .string({ error: "Teks pertanyaan evaluasi wajib diisi" })
+    .trim()
+    .min(10, "Teks pertanyaan minimal 10 karakter")
+    .max(400, "Teks pertanyaan maksimal 400 karakter"),
+  isActive: z.boolean().optional().default(true),
+});
+
+export const evaluationQuestionUpdateSchema = z.object({
+  urutan: z.coerce
+    .number({ error: "Nomor urutan harus berupa angka bulat" })
+    .int("Nomor urutan harus berupa angka bulat")
+    .min(1, "Nomor urutan minimal 1")
+    .max(200, "Nomor urutan maksimal 200")
+    .optional(),
+  aspek: z
+    .enum(EVALUATION_ASPECTS, {
+      error: "Aspek evaluasi tidak valid",
+    })
+    .optional(),
+  pertanyaan: z
+    .string()
+    .trim()
+    .min(10, "Teks pertanyaan minimal 10 karakter")
+    .max(400, "Teks pertanyaan maksimal 400 karakter")
+    .optional(),
+  isActive: z.boolean().optional(),
+});
+
+export const evaluationSubmitSchema = z.object({
+  evaluationPeriodId: nonEmptyTrimmed("Periode evaluasi wajib dipilih", 80),
+  teacherId: nonEmptyTrimmed("Guru yang dievaluasi wajib dipilih", 80),
+  mapel: nonEmptyTrimmed("Mata pelajaran wajib dipilih", 120),
+  answers: z
+    .array(
+      z.object({
+        questionId: nonEmptyTrimmed("ID pertanyaan wajib diisi", 80),
+        skor: z.coerce
+          .number({ error: "Skor harus berupa angka 1 sampai 5" })
+          .int("Skor harus berupa bilangan bulat 1 sampai 5")
+          .min(1, "Skor minimal 1")
+          .max(5, "Skor maksimal 5"),
+      })
+    )
+    .min(1, "Minimal 1 jawaban kuesioner wajib diisi"),
+  saranAnonim: z
+    .string()
+    .transform((v) => v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim())
+    .pipe(z.string().max(600, "Saran anonim maksimal 600 karakter"))
+    .nullish()
+    .transform((v) => (v && v.length > 0 ? v : null)),
+});
+
+export const evaluationExportLogSchema = z.object({
+  format: z.enum(["PDF", "EXCEL"], {
+    error: "Format ekspor harus PDF atau EXCEL",
+  }),
+  periodId: optionalTrimmed(80),
+  periodName: optionalTrimmed(180),
+  scope: z.enum(["school", "self"]).optional().default("school"),
 });

@@ -25,6 +25,7 @@ import {
   AlertCircle,
   BookOpenCheck,
   Newspaper,
+  Star,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -835,6 +836,30 @@ export default function AdminDashboard() {
                         {access.canModerateMading
                           ? "Pengumuman resmi, agenda kegiatan, dan moderasi karya siswa"
                           : "Pengumuman resmi, agenda kegiatan, dan kabar prestasi sekolah"}
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400 group-hover/item:translate-x-1 transition-all" />
+                </Link>
+              )}
+
+              {access.canViewEvaluationManagement && (
+                <Link
+                  href="/admin/evaluasi-guru"
+                  className="w-full flex items-center justify-between py-3 px-2 rounded-xl hover:bg-slate-50 transition-all group/item"
+                >
+                  <div className="flex items-center space-x-3.5">
+                    <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 border border-amber-100 flex items-center justify-center shrink-0 shadow-xs group-hover/item:scale-105 transition-all">
+                      <Star className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <span className="text-xs font-semibold text-slate-900 group-hover/item:text-amber-700 transition-colors">
+                        Evaluasi Guru
+                      </span>
+                      <p className="text-xs text-slate-500 mt-0.5 transition-colors">
+                        {access.canManageEvaluations
+                          ? "Kelola periode kuesioner, pertanyaan, dan rekap skor guru"
+                          : "Pantau rekapitulasi mutu pengajaran dan umpan balik anonim"}
                       </p>
                     </div>
                   </div>

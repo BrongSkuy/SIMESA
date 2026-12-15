@@ -9,6 +9,8 @@ import {
   lmsMaterials,
   lmsAssignments,
   madingPosts,
+  teacherEvaluationReceipts,
+  teacherEvaluationResponses,
 } from "@/db/schema";
 import { and, eq, inArray, or } from "drizzle-orm";
 import { getRequestAuth } from "@/lib/rbac-server";
@@ -16,6 +18,7 @@ import { ensureExtracurricularTables } from "@/lib/ekskul-db";
 import { ensureLibraryTables } from "@/lib/library-db";
 import { ensureLmsTables } from "@/lib/lms-db";
 import { ensureMadingTables } from "@/lib/mading-db";
+import { ensureEvaluationTables } from "@/lib/evaluations-db";
 import { cleanupMadingCoverIfUnreferenced } from "@/lib/mading-server";
 import type { MadingStorageProvider } from "@/lib/mading";
 
@@ -217,6 +220,7 @@ export async function DELETE(
       ensureLibraryTables(),
       ensureLmsTables(),
       ensureMadingTables(),
+      ensureEvaluationTables(),
     ]);
     let draftMadingCovers: Array<{
       gambarSampul: string | null;
@@ -266,6 +270,13 @@ export async function DELETE(
         .update(lmsAssignments)
         .set({ teacherId: null })
         .where(eq(lmsAssignments.teacherId, id));
+      // Bersihkan tanda terima dan respons evaluasi milik guru yang dihapus agar bebas orphan
+      await tx
+        .delete(teacherEvaluationReceipts)
+        .where(eq(teacherEvaluationReceipts.teacherId, id));
+      await tx
+        .delete(teacherEvaluationResponses)
+        .where(eq(teacherEvaluationResponses.teacherId, id));
 
       // Cleanup classes.waliKelas & extracurriculars pembina references
       await tx

@@ -24,6 +24,7 @@ import { getTodayWIB } from "../lib/utils";
 import { DEFAULT_SAMPLE_LIBRARY_BOOKS, addDaysWib } from "../lib/library";
 import { seedLmsScenarios } from "./seed-lms-scenarios";
 import { seedMadingDefaults } from "./seed-mading";
+import { seedEvaluationDefaults } from "./seed-evaluations";
 import * as dotenv from "dotenv";
 
 // Load environment variables
@@ -1163,6 +1164,12 @@ async function seed() {
   // ==========================================
   console.log("📰 Seeding Mading dan Informasi Sekolah (Fitur 7)...");
   await seedMadingDefaults();
+
+  // ==========================================
+  // 15. Feedback dan Evaluasi Guru (Fitur 11)
+  // ==========================================
+  console.log("⭐ Seeding Feedback dan Evaluasi Guru (Fitur 11)...");
+  await seedEvaluationDefaults();
 
   // ==========================================
   // Done

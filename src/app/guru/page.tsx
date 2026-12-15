@@ -20,6 +20,7 @@ import {
   BookOpenCheck,
   Newspaper,
   Award,
+  Star,
 } from "lucide-react";
 import { StatCard } from "@/components/shared/stat-card";
 import { PageHeader } from "@/components/shared/page-header";
@@ -185,6 +186,17 @@ export default function GuruDashboard() {
               className="gap-1.5 cursor-pointer"
             >
               <Newspaper className="h-3.5 w-3.5" /> Mading Sekolah
+            </Button>
+          </Link>
+        )}
+        {access.canViewOwnEvaluations && (
+          <Link href="/guru/evaluasi-guru">
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 cursor-pointer"
+            >
+              <Star className="h-3.5 w-3.5" /> Evaluasi Guru
             </Button>
           </Link>
         )}

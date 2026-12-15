@@ -30,6 +30,9 @@ import {
   lmsAssignments,
   lmsMaterials,
   madingPosts,
+  teacherEvaluationPeriods,
+  teacherEvaluationReceipts,
+  teacherEvaluationResponses,
 } from "@/db/schema";
 import {
   user,
@@ -45,6 +48,7 @@ import { ensureParentAcknowledgementsTable } from "@/lib/parent-monitoring-db";
 import { ensureLibraryTables } from "@/lib/library-db";
 import { ensureLmsTables } from "@/lib/lms-db";
 import { ensureMadingTables } from "@/lib/mading-db";
+import { ensureEvaluationTables } from "@/lib/evaluations-db";
 import { removePrivateFileIfExists } from "@/lib/file-storage";
 
 // POST /api/system/reset — Reset (delete) all operational data (khusus SUPERADMIN)
@@ -66,6 +70,7 @@ export async function POST() {
     await ensureLibraryTables();
     await ensureLmsTables();
     await ensureMadingTables();
+    await ensureEvaluationTables();
 
     // Kumpulkan daftar berkas E-Book, LMS, & Mading privat agar bisa dibersihkan setelah transaksi reset berhasil
     const [
@@ -114,6 +119,9 @@ export async function POST() {
 
     await db.transaction(async (tx) => {
       // Delete in order to avoid FK / orphan issues (most dependent first)
+      await tx.delete(teacherEvaluationResponses);
+      await tx.delete(teacherEvaluationReceipts);
+      await tx.delete(teacherEvaluationPeriods);
       await tx.delete(madingPosts);
       await tx.delete(lmsSubmissions);
       await tx.delete(lmsAssignments);
@@ -233,7 +241,7 @@ export async function POST() {
       targetId: "system_reset",
       targetName: "Reset Data Operasional",
       description:
-        "Melakukan reset seluruh data operasional sekolah (Siswa, Guru, Kelas, Mapel, Absensi, Nilai, E-Rapor, SPK, Buku Poin, Konseling BK, Ekstrakurikuler, Perpustakaan Digital, LMS, dan Mading Sekolah)",
+        "Melakukan reset seluruh data operasional sekolah (Siswa, Guru, Kelas, Mapel, Absensi, Nilai, E-Rapor, SPK, Buku Poin, Konseling BK, Ekstrakurikuler, Perpustakaan Digital, LMS, Mading Sekolah, dan Evaluasi Guru)",
       ipAddress: getRequestIp(authCtx.reqHeaders),
     });
 

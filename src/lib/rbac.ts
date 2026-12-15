@@ -590,6 +590,11 @@ export interface ModuleAccessFlags {
   canPinMading: boolean;
   canSubmitMadingLiterasi: boolean;
   canBroadcastMadingWhatsapp: boolean;
+  // Feedback dan Evaluasi Guru (Fitur 11)
+  canViewEvaluationManagement: boolean;
+  canManageEvaluations: boolean;
+  canViewOwnEvaluations: boolean;
+  canSubmitEvaluations: boolean;
 }
 
 /**
@@ -640,6 +645,10 @@ export function computeModuleAccess(
   const canPinMading = admin || isKepalaSekolah;
   const canSubmitMadingLiterasi = isStudent;
   const canBroadcastMadingWhatsapp = admin;
+  const canViewEvaluationManagement = admin || isKepalaSekolah;
+  const canManageEvaluations = admin;
+  const canViewOwnEvaluations = isTeacherCategory;
+  const canSubmitEvaluations = isStudent;
 
   return {
     isSuperAdmin: superAdmin,
@@ -705,6 +714,11 @@ export function computeModuleAccess(
     canPinMading,
     canSubmitMadingLiterasi,
     canBroadcastMadingWhatsapp,
+    // Feedback dan Evaluasi Guru (Fitur 11)
+    canViewEvaluationManagement,
+    canManageEvaluations,
+    canViewOwnEvaluations,
+    canSubmitEvaluations,
   };
 }
 
@@ -782,6 +796,12 @@ export function canAccessNavHref(
     case "/guru/mading":
     case "/siswa/mading":
       return access.canViewMading;
+    case "/admin/evaluasi-guru":
+      return access.canViewEvaluationManagement;
+    case "/guru/evaluasi-guru":
+      return access.canViewOwnEvaluations;
+    case "/siswa/evaluasi-guru":
+      return access.canSubmitEvaluations;
     default:
       return true;
   }

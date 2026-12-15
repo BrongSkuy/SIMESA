@@ -10,10 +10,13 @@ import {
   curriculumTargets,
   lmsMaterials,
   lmsAssignments,
+  teacherEvaluationReceipts,
+  teacherEvaluationResponses,
 } from "@/db/schema";
 import { and, eq, inArray } from "drizzle-orm";
 import { getRequestAuth } from "@/lib/rbac-server";
 import { ensureLmsTables } from "@/lib/lms-db";
+import { ensureEvaluationTables } from "@/lib/evaluations-db";
 
 // PUT /api/subjects/[id] — update subject and cascade rename across attendance & scores
 export async function PUT(
@@ -35,7 +38,7 @@ export async function PUT(
   const namaMapel = body.namaMapel;
 
   try {
-    await ensureLmsTables();
+    await Promise.all([ensureLmsTables(), ensureEvaluationTables()]);
     const updated = await db.transaction(async (tx) => {
       const [oldSubject] = await tx
         .select()
@@ -105,6 +108,18 @@ export async function PUT(
           .update(lmsAssignments)
           .set({ mapel: namaMapel })
           .where(eq(lmsAssignments.mapel, oldSubject.namaMapel))
+          .run();
+
+        await tx
+          .update(teacherEvaluationReceipts)
+          .set({ mapel: namaMapel })
+          .where(eq(teacherEvaluationReceipts.mapel, oldSubject.namaMapel))
+          .run();
+
+        await tx
+          .update(teacherEvaluationResponses)
+          .set({ mapel: namaMapel })
+          .where(eq(teacherEvaluationResponses.mapel, oldSubject.namaMapel))
           .run();
       }
 
@@ -200,7 +215,7 @@ export async function DELETE(
   const { id } = await params;
 
   try {
-    await ensureLmsTables();
+    await Promise.all([ensureLmsTables(), ensureEvaluationTables()]);
     const [targetSubject] = await db
       .select()
       .from(subjects)
@@ -260,6 +275,31 @@ export async function DELETE(
         {
           error:
             "Tidak dapat menghapus mata pelajaran karena masih memiliki materi atau tugas LMS aktif.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const [evalReceiptRefs, evalResponseRefs] = await Promise.all([
+      db
+        .select({ id: teacherEvaluationReceipts.id })
+        .from(teacherEvaluationReceipts)
+        .where(eq(teacherEvaluationReceipts.mapel, targetSubject.namaMapel))
+        .limit(1)
+        .all(),
+      db
+        .select({ id: teacherEvaluationResponses.id })
+        .from(teacherEvaluationResponses)
+        .where(eq(teacherEvaluationResponses.mapel, targetSubject.namaMapel))
+        .limit(1)
+        .all(),
+    ]);
+
+    if (evalReceiptRefs.length > 0 || evalResponseRefs.length > 0) {
+      return NextResponse.json(
+        {
+          error:
+            "Tidak dapat menghapus mata pelajaran karena masih memiliki riwayat evaluasi guru.",
         },
         { status: 400 }
       );

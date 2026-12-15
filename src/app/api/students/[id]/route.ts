@@ -20,6 +20,7 @@ import {
   libraryLoans,
   lmsSubmissions,
   madingPosts,
+  teacherEvaluationReceipts,
 } from "@/db/schema";
 import { and, eq, inArray, or } from "drizzle-orm";
 import { getRequestAuth } from "@/lib/rbac-server";
@@ -33,6 +34,7 @@ import { ensureLmsTables } from "@/lib/lms-db";
 import { cleanupLmsFileIfUnreferenced } from "@/lib/lms-server";
 import type { LmsStorageProvider } from "@/lib/lms";
 import { ensureMadingTables } from "@/lib/mading-db";
+import { ensureEvaluationTables } from "@/lib/evaluations-db";
 import { cleanupMadingCoverIfUnreferenced } from "@/lib/mading-server";
 import type { MadingStorageProvider } from "@/lib/mading";
 
@@ -227,6 +229,7 @@ export async function DELETE(
       ensureLibraryTables(),
       ensureLmsTables(),
       ensureMadingTables(),
+      ensureEvaluationTables(),
     ]);
     const studentLmsFiles = await db
       .select({
@@ -312,6 +315,10 @@ export async function DELETE(
       await tx
         .delete(lmsSubmissions)
         .where(eq(lmsSubmissions.studentId, id));
+      // Bersihkan tanda terima evaluasi siswa; respons anonim tetap utuh tanpa studentId
+      await tx
+        .delete(teacherEvaluationReceipts)
+        .where(eq(teacherEvaluationReceipts.studentId, id));
 
       // Delete auth user if it exists (riwayat pinjaman yang sudah selesai tetap dibersihkan tanpa mengubah stok buku)
       if (student.userId) {

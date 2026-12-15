@@ -925,6 +925,141 @@ export const madingPosts = sqliteTable(
   ]
 );
 
+// --- Feedback dan Evaluasi Guru: Periode Evaluasi (Fitur 11) ---
+export const teacherEvaluationPeriods = sqliteTable(
+  "teacher_evaluation_periods",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    namaPeriode: text("nama_periode").notNull(),
+    periodeAkademik: text("periode_akademik").notNull(),
+    tanggalMulai: text("tanggal_mulai").notNull(), // YYYY-MM-DD (WIB)
+    tanggalSelesai: text("tanggal_selesai").notNull(), // YYYY-MM-DD (WIB)
+    deskripsi: text("deskripsi"),
+    isActive: integer("is_active", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    createdBy: text("created_by").notNull(),
+    createdAt: text("created_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+    updatedAt: text("updated_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (table) => [
+    index("eval_periods_active_idx").on(table.isActive),
+    index("eval_periods_periode_idx").on(table.periodeAkademik),
+    index("eval_periods_dates_idx").on(
+      table.tanggalMulai,
+      table.tanggalSelesai
+    ),
+  ]
+);
+
+// --- Feedback dan Evaluasi Guru: Bank Pertanyaan Kuesioner (Fitur 11) ---
+export const teacherEvaluationQuestions = sqliteTable(
+  "teacher_evaluation_questions",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    urutan: integer("urutan").notNull(),
+    aspek: text("aspek", {
+      enum: [
+        "Penguasaan Materi",
+        "Cara Mengajar",
+        "Kedisiplinan dan Kehadiran",
+        "Sikap dan Komunikasi",
+      ],
+    }).notNull(),
+    pertanyaan: text("pertanyaan").notNull(),
+    isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+    createdAt: text("created_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+    updatedAt: text("updated_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (table) => [
+    index("eval_questions_urutan_idx").on(table.urutan),
+    index("eval_questions_active_idx").on(table.isActive),
+    index("eval_questions_aspek_idx").on(table.aspek),
+  ]
+);
+
+// --- Feedback dan Evaluasi Guru: Tanda Terima Pengisian Zero-Link (Fitur 11) ---
+// Sengaja hanya mencatat bahwa siswa telah mengisi tanpa skor, saran, maupun responseId.
+export const teacherEvaluationReceipts = sqliteTable(
+  "teacher_evaluation_receipts",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    evaluationPeriodId: text("evaluation_period_id").notNull(),
+    studentId: text("student_id").notNull(),
+    teacherId: text("teacher_id").notNull(),
+    mapel: text("mapel").notNull(),
+    submittedAt: text("submitted_at").notNull(), // YYYY-MM-DD (WIB, tanpa jam presisi)
+  },
+  (table) => [
+    uniqueIndex("eval_receipts_unique_idx").on(
+      table.evaluationPeriodId,
+      table.studentId,
+      table.teacherId,
+      table.mapel
+    ),
+    index("eval_receipts_period_student_idx").on(
+      table.evaluationPeriodId,
+      table.studentId
+    ),
+    index("eval_receipts_period_teacher_idx").on(
+      table.evaluationPeriodId,
+      table.teacherId
+    ),
+    index("eval_receipts_student_idx").on(table.studentId),
+    index("eval_receipts_teacher_idx").on(table.teacherId),
+  ]
+);
+
+// --- Feedback dan Evaluasi Guru: Respons Kuesioner Murni Anonim Zero-Link (Fitur 11) ---
+// STRICT ZERO PII: Tanpa studentId, tanpa userId, tanpa receiptId, tanpa IP address.
+export const teacherEvaluationResponses = sqliteTable(
+  "teacher_evaluation_responses",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    evaluationPeriodId: text("evaluation_period_id").notNull(),
+    teacherId: text("teacher_id").notNull(),
+    mapel: text("mapel").notNull(),
+    kelas: text("kelas").notNull(),
+    answersJson: text("answers_json").notNull(),
+    rataRataSkor: real("rata_rata_skor").notNull(),
+    saranAnonim: text("saran_anonim"),
+    createdAt: text("created_at").notNull(), // YYYY-MM-DD (WIB, anti-timing correlation)
+  },
+  (table) => [
+    index("eval_responses_period_idx").on(table.evaluationPeriodId),
+    index("eval_responses_period_teacher_idx").on(
+      table.evaluationPeriodId,
+      table.teacherId
+    ),
+    index("eval_responses_period_teacher_mapel_idx").on(
+      table.evaluationPeriodId,
+      table.teacherId,
+      table.mapel
+    ),
+    index("eval_responses_period_teacher_kelas_idx").on(
+      table.evaluationPeriodId,
+      table.teacherId,
+      table.kelas
+    ),
+  ]
+);
+
 // ============================================================
 // Type exports
 // ============================================================
@@ -988,3 +1123,11 @@ export type LmsSubmission = typeof lmsSubmissions.$inferSelect;
 export type NewLmsSubmission = typeof lmsSubmissions.$inferInsert;
 export type MadingPost = typeof madingPosts.$inferSelect;
 export type NewMadingPost = typeof madingPosts.$inferInsert;
+export type TeacherEvaluationPeriod = typeof teacherEvaluationPeriods.$inferSelect;
+export type NewTeacherEvaluationPeriod = typeof teacherEvaluationPeriods.$inferInsert;
+export type TeacherEvaluationQuestion = typeof teacherEvaluationQuestions.$inferSelect;
+export type NewTeacherEvaluationQuestion = typeof teacherEvaluationQuestions.$inferInsert;
+export type TeacherEvaluationReceipt = typeof teacherEvaluationReceipts.$inferSelect;
+export type NewTeacherEvaluationReceipt = typeof teacherEvaluationReceipts.$inferInsert;
+export type TeacherEvaluationResponse = typeof teacherEvaluationResponses.$inferSelect;
+export type NewTeacherEvaluationResponse = typeof teacherEvaluationResponses.$inferInsert;
