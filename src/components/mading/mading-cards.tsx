@@ -60,7 +60,7 @@ export function MadingSpotlightCard({
   return (
     <article
       className={cn(
-        "mading-spotlight-card group relative rounded-2xl border border-amber-400/30 bg-gradient-to-br from-[#091424] via-[#0d1e38] to-[#162d54] text-white mt-2.5",
+        "mading-spotlight-card group relative rounded-2xl border border-amber-400/30 bg-gradient-to-br from-[#091424] via-[#0d1e38] to-[#162d54] text-white mt-2.5 flex flex-col @container",
         "has-[button[data-card-primary]:focus-visible]:outline-2 has-[button[data-card-primary]:focus-visible]:outline-offset-3 has-[button[data-card-primary]:focus-visible]:outline-[#1e3a8a]"
       )}
     >
@@ -74,14 +74,14 @@ export function MadingSpotlightCard({
       {/* Garis Pita Emas Tipis di Tepi Atas */}
       <div
         aria-hidden="true"
-        className="h-1 w-full rounded-t-[15px] bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500"
+        className="h-1 w-full shrink-0 rounded-t-[15px] bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500"
       />
 
       <div
         className={cn(
           isFeatured && post.gambarSampul
-            ? "grid grid-cols-1 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)]"
-            : "flex flex-col justify-between h-full"
+            ? "flex-1 grid grid-cols-1 @[760px]:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)]"
+            : "flex-1 flex flex-col justify-between"
         )}
       >
         {/* Bingkai Poster 16:9 Utuh Tanpa Tertutup Lencana */}
@@ -89,7 +89,7 @@ export function MadingSpotlightCard({
           <div
             className={cn(
               isFeatured
-                ? "p-4 pb-0 lg:p-5 lg:pr-0 flex items-center"
+                ? "p-4 pb-0 @[760px]:p-5 @[760px]:pr-0 flex items-center"
                 : "px-4 pt-4"
             )}
           >
@@ -232,6 +232,8 @@ export function MadingSpotlightCard({
                 <button
                   type="button"
                   onClick={onBroadcast}
+                  title="Siarkan Pengumuman ke WhatsApp"
+                  aria-label={`Siarkan ${post.judul} ke WhatsApp`}
                   className="relative z-10 inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-300/30 px-3 py-1.5 text-[11px] font-semibold text-emerald-100 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
                 >
                   <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
@@ -426,7 +428,12 @@ export function MadingPostCard({
         </div>
       ) : null}
 
-      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5">
+      <div
+        className={cn(
+          "p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5",
+          !post.gambarSampul && "pt-5 sm:pt-6"
+        )}
+      >
         <div className="space-y-2.5">
           {/* Baris Lencana Kategori dan Status */}
           <div className="flex flex-wrap items-center gap-1.5">
@@ -664,7 +671,7 @@ export function MadingAgendaCard({
         "has-[button[data-card-primary]:focus-visible]:outline-2 has-[button[data-card-primary]:focus-visible]:outline-offset-3 has-[button[data-card-primary]:focus-visible]:outline-[#1e3a8a]",
         isPast
           ? "border-slate-200/90 bg-slate-50/75 hover:bg-white"
-          : "border-amber-200/80 bg-gradient-to-br from-white via-white to-amber-50/35 hover:border-amber-300"
+          : "mt-2 border-amber-200/80 bg-gradient-to-br from-white via-white to-amber-50/35 hover:border-amber-300"
       )}
     >
       {!isPast && (
@@ -879,9 +886,10 @@ export function MadingModerationCard({
           size="sm"
           variant="outline"
           onClick={onOpen}
+          aria-label={`Tinjau lengkap ${post.judul}`}
           className="rounded-xl gap-1.5 text-xs cursor-pointer"
         >
-          <Eye className="h-3.5 w-3.5" />
+          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
           Tinjau Lengkap
         </Button>
 
@@ -891,12 +899,13 @@ export function MadingModerationCard({
             size="sm"
             disabled={isApproving}
             onClick={onQuickApprove}
+            aria-label={`Setujui dan terbitkan ${post.judul}`}
             className="rounded-xl gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs cursor-pointer"
           >
             {isApproving ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
             ) : (
-              <CheckCircle2 className="h-3.5 w-3.5" />
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
             )}
             Setujui
           </Button>

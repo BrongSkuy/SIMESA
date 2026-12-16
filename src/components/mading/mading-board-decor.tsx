@@ -204,7 +204,7 @@ export function MadingBoardHeaderPlate({
           <p className="text-sm sm:text-[15px] font-bold text-slate-900 leading-snug truncate">
             {title}
           </p>
-          <p className="text-[11px] text-slate-500 leading-snug truncate">
+          <p className="text-[11px] text-slate-500 leading-snug line-clamp-2 sm:line-clamp-1">
             {subtitle}
           </p>
         </div>

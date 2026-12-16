@@ -323,7 +323,7 @@ export function MadingDetailDialog({
             type="button"
             onClick={openLightbox}
             aria-label={`Perbesar ${post.judul}`}
-            className="group relative block w-full aspect-video rounded-xl overflow-hidden border border-slate-200 bg-[#091424] cursor-zoom-in"
+            className="group relative block w-full aspect-video rounded-xl overflow-hidden border border-slate-200 bg-[#091424] cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1e3a8a]"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -331,12 +331,20 @@ export function MadingDetailDialog({
               alt={post.judul}
               className="block h-full w-full object-cover transition-all duration-300 group-hover:brightness-105"
             />
-            <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-slate-950/80 border border-white/15 px-2.5 py-1 text-[11px] font-semibold text-white opacity-90 group-hover:opacity-100">
+            <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-slate-950/85 border border-white/15 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-xs opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-200">
               <Expand className="h-3 w-3 text-amber-300" />
-              Perbesar Poster
+              Klik untuk Perbesar
             </span>
           </button>
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={openLightbox}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition-colors cursor-pointer"
+            >
+              <ZoomIn className="h-3.5 w-3.5 text-[#1e3a8a]" />
+              Perbesar Penuh
+            </button>
             <a
               href={post.gambarSampul}
               download={downloadFileName}

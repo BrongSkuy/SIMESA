@@ -611,6 +611,7 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                aria-label="Cari informasi mading sekolah"
                 placeholder="Cari judul, ringkasan, lokasi, atau penulis..."
                 className="pl-10 pr-9 h-10 rounded-xl bg-slate-50 border-slate-200 text-xs sm:text-sm"
               />
@@ -631,7 +632,13 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
                 <button
                   type="button"
                   aria-pressed={pinnedOnly}
-                  onClick={() => setPinnedOnly((prev) => !prev)}
+                  onClick={() => {
+                    const nextPinned = !pinnedOnly;
+                    setPinnedOnly(nextPinned);
+                    if (nextPinned) {
+                      setKategoriFilter("semua");
+                    }
+                  }}
                   className={cn(
                     "inline-flex items-center gap-1.5 h-10 rounded-xl border px-3.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1e3a8a]",
                     pinnedOnly
@@ -715,13 +722,14 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
             >
               <button
                 type="button"
-                aria-pressed={kategoriFilter === "semua"}
+                aria-pressed={kategoriFilter === "semua" && !pinnedOnly}
                 onClick={() => {
+                  setPinnedOnly(false);
                   setKategoriFilter("semua");
                 }}
                 className={cn(
                   "snap-start shrink-0 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1e3a8a]",
-                  kategoriFilter === "semua"
+                  kategoriFilter === "semua" && !pinnedOnly
                     ? "bg-[#091424] text-white border-[#091424] shadow-xs"
                     : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-white hover:border-slate-300 hover:text-slate-900"
                 )}
