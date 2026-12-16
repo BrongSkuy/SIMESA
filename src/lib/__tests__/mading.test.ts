@@ -6,8 +6,10 @@ import {
   MADING_STATUSES,
   buildMadingWhatsappMessage,
   formatAgendaDateLong,
+  formatBoardDateWithDay,
   formatMadingTimestampWib,
   generateMadingSlug,
+  getAgendaRelativeStatus,
   getMadingCategoryStyle,
   getMadingStatusStyle,
   isValidCalendarDate,
@@ -203,6 +205,46 @@ describe("Mading dan Informasi Sekolah Helpers (Fitur 7)", () => {
       const formattedWib = formatMadingTimestampWib("2026-12-14T03:30:00.000Z");
       expect(formattedWib).toBe("14 Desember 2026, 10:30 WIB");
       expect(formattedWib).not.toContain("/");
+
+      expect(formatBoardDateWithDay("2026-12-16")).toBe(
+        "Rabu, 16 Desember 2026"
+      );
+      expect(formatBoardDateWithDay("tidak-valid")).toBe("-");
+    });
+
+    it("menghitung status hitung mundur agenda WIB dengan copywriting bersih", () => {
+      expect(getAgendaRelativeStatus("2026-12-16", "2026-12-16")).toEqual({
+        label: "Hari Ini",
+        tone: "today",
+        diffDays: 0,
+        isPast: false,
+      });
+      expect(getAgendaRelativeStatus("2026-12-17", "2026-12-16")).toEqual({
+        label: "Besok",
+        tone: "soon",
+        diffDays: 1,
+        isPast: false,
+      });
+      expect(getAgendaRelativeStatus("2026-12-21", "2026-12-16")).toEqual({
+        label: "5 Hari Lagi",
+        tone: "soon",
+        diffDays: 5,
+        isPast: false,
+      });
+      expect(getAgendaRelativeStatus("2026-12-30", "2026-12-16")).toEqual({
+        label: "14 Hari Lagi",
+        tone: "upcoming",
+        diffDays: 14,
+        isPast: false,
+      });
+      expect(getAgendaRelativeStatus("2026-12-10", "2026-12-16")).toEqual({
+        label: "Telah Terlaksana",
+        tone: "past",
+        diffDays: -6,
+        isPast: true,
+      });
+      expect(getAgendaRelativeStatus(null, "2026-12-16")).toBeNull();
+      expect(getAgendaRelativeStatus("2026-02-30", "2026-12-16")).toBeNull();
     });
   });
 
@@ -235,6 +277,10 @@ describe("Mading dan Informasi Sekolah Helpers (Fitur 7)", () => {
         expect(cat.toLowerCase()).not.toContain("taruna");
         const style = getMadingCategoryStyle(cat);
         expect(style.bg).toBeTruthy();
+        expect(style.shortLabel).not.toContain("/");
+        expect(style.rubricSubtitle).not.toContain("/");
+        expect(style.rubricSubtitle).not.toContain("—");
+        expect(style.rubricSubtitle.toLowerCase()).not.toContain("taruna");
       }
       for (const st of MADING_STATUSES) {
         const style = getMadingStatusStyle(st);

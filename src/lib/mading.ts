@@ -115,6 +115,16 @@ export interface MadingSummaryStats {
   prestasiCount: number;
 }
 
+const HARI_INDONESIA = [
+  "Minggu",
+  "Senin",
+  "Selasa",
+  "Rabu",
+  "Kamis",
+  "Jumat",
+  "Sabtu",
+];
+
 const BULAN_INDONESIA = [
   "Januari",
   "Februari",
@@ -196,6 +206,78 @@ export function formatAgendaDateLong(dateStr?: string | null): string {
   const day = Number(match[3]);
   if (monthIdx < 0 || monthIdx > 11) return dateStr;
   return `${day} ${BULAN_INDONESIA[monthIdx]} ${year}`;
+}
+
+/**
+ * Format tanggal YYYY-MM-DD dengan nama hari bahasa Indonesia untuk plakat papan mading.
+ * Contoh: "Rabu, 16 Desember 2026".
+ */
+export function formatBoardDateWithDay(dateStr?: string | null): string {
+  if (!dateStr || !isValidCalendarDate(dateStr)) return "-";
+  const [year, month, day] = dateStr.trim().split("-").map(Number);
+  const utcDate = new Date(Date.UTC(year, month - 1, day));
+  const dayName = HARI_INDONESIA[utcDate.getUTCDay()];
+  return `${dayName}, ${day} ${BULAN_INDONESIA[month - 1]} ${year}`;
+}
+
+export interface AgendaRelativeStatus {
+  label: string;
+  tone: "today" | "soon" | "upcoming" | "past";
+  diffDays: number;
+  isPast: boolean;
+}
+
+/**
+ * Menghitung status waktu relatif agenda kegiatan terhadap tanggal hari ini (WIB).
+ * Seluruh teks keluaran mengikuti standar copywriting SIMESA (bebas garis miring dan em-dash).
+ */
+export function getAgendaRelativeStatus(
+  tanggalAgenda?: string | null,
+  todayWib?: string | null
+): AgendaRelativeStatus | null {
+  if (
+    !tanggalAgenda ||
+    !todayWib ||
+    !isValidCalendarDate(tanggalAgenda) ||
+    !isValidCalendarDate(todayWib)
+  ) {
+    return null;
+  }
+
+  const [ty, tm, td] = tanggalAgenda.trim().split("-").map(Number);
+  const [ny, nm, nd] = todayWib.trim().split("-").map(Number);
+  const targetUtc = Date.UTC(ty, tm - 1, td);
+  const todayUtc = Date.UTC(ny, nm - 1, nd);
+  const diffDays = Math.round((targetUtc - todayUtc) / 86_400_000);
+
+  if (diffDays === 0) {
+    return { label: "Hari Ini", tone: "today", diffDays: 0, isPast: false };
+  }
+  if (diffDays === 1) {
+    return { label: "Besok", tone: "soon", diffDays: 1, isPast: false };
+  }
+  if (diffDays > 1 && diffDays <= 7) {
+    return {
+      label: `${diffDays} Hari Lagi`,
+      tone: "soon",
+      diffDays,
+      isPast: false,
+    };
+  }
+  if (diffDays > 7) {
+    return {
+      label: `${diffDays} Hari Lagi`,
+      tone: "upcoming",
+      diffDays,
+      isPast: false,
+    };
+  }
+  return {
+    label: "Telah Terlaksana",
+    tone: "past",
+    diffDays,
+    isPast: true,
+  };
 }
 
 /**
@@ -411,8 +493,10 @@ export function buildMadingWhatsappMessage(post: {
   return lines.join("\n");
 }
 
+export type MadingPinTone = "navy" | "amber" | "gold" | "emerald" | "slate";
+
 /**
- * Gaya badge warna konsisten per kategori Mading.
+ * Gaya badge dan aksen papan warna konsisten per kategori Mading.
  */
 export function getMadingCategoryStyle(kategori: MadingCategory): {
   bg: string;
@@ -420,6 +504,13 @@ export function getMadingCategoryStyle(kategori: MadingCategory): {
   border: string;
   accentBar: string;
   darkBadge: string;
+  shortLabel: string;
+  rubricSubtitle: string;
+  pinTone: MadingPinTone;
+  cardBorder: string;
+  cardTint: string;
+  iconColor: string;
+  chipActive: string;
 } {
   switch (kategori) {
     case "Pengumuman Resmi":
@@ -429,14 +520,28 @@ export function getMadingCategoryStyle(kategori: MadingCategory): {
         border: "border-blue-200",
         accentBar: "from-[#1e3a8a] via-blue-700 to-sky-600",
         darkBadge: "bg-blue-500/20 text-blue-100 border-blue-300/30",
+        shortLabel: "Pengumuman",
+        rubricSubtitle: "Edaran dan pemberitahuan resmi sekolah",
+        pinTone: "navy",
+        cardBorder: "border-blue-200/80 hover:border-blue-300",
+        cardTint: "from-blue-50/45 via-white to-white",
+        iconColor: "text-[#1e3a8a]",
+        chipActive: "bg-[#1e3a8a] text-white border-[#1e3a8a] shadow-xs",
       };
     case "Agenda Kegiatan":
       return {
         bg: "bg-amber-50",
         text: "text-amber-800",
         border: "border-amber-200",
-        accentBar: "from-amber-600 via-amber-500 to-yellow-500",
+        accentBar: "from-amber-600 via-amber-500 to-yellow-400",
         darkBadge: "bg-amber-400/20 text-amber-100 border-amber-300/30",
+        shortLabel: "Agenda",
+        rubricSubtitle: "Jadwal kegiatan dan kalender sekolah",
+        pinTone: "amber",
+        cardBorder: "border-amber-200/85 hover:border-amber-300",
+        cardTint: "from-amber-50/45 via-white to-white",
+        iconColor: "text-amber-700",
+        chipActive: "bg-amber-600 text-white border-amber-600 shadow-xs",
       };
     case "Karya Literasi Siswa":
       return {
@@ -445,14 +550,28 @@ export function getMadingCategoryStyle(kategori: MadingCategory): {
         border: "border-emerald-200",
         accentBar: "from-emerald-700 via-emerald-600 to-teal-500",
         darkBadge: "bg-emerald-500/20 text-emerald-100 border-emerald-300/30",
+        shortLabel: "Literasi Siswa",
+        rubricSubtitle: "Artikel, esai, dan refleksi karya siswa",
+        pinTone: "emerald",
+        cardBorder: "border-emerald-200/80 hover:border-emerald-300",
+        cardTint: "from-emerald-50/35 via-[#FEFEFC] to-white",
+        iconColor: "text-emerald-700",
+        chipActive: "bg-emerald-700 text-white border-emerald-700 shadow-xs",
       };
     case "Prestasi Sekolah":
       return {
         bg: "bg-violet-50",
         text: "text-violet-800",
         border: "border-violet-200",
-        accentBar: "from-violet-700 via-indigo-600 to-blue-600",
+        accentBar: "from-violet-700 via-indigo-600 to-amber-400",
         darkBadge: "bg-violet-500/20 text-violet-100 border-violet-300/30",
+        shortLabel: "Prestasi",
+        rubricSubtitle: "Capaian membanggakan siswa dan sekolah",
+        pinTone: "gold",
+        cardBorder: "border-violet-200/85 hover:border-violet-300",
+        cardTint: "from-violet-50/45 via-white to-amber-50/20",
+        iconColor: "text-violet-700",
+        chipActive: "bg-violet-700 text-white border-violet-700 shadow-xs",
       };
     default:
       return {
@@ -461,6 +580,13 @@ export function getMadingCategoryStyle(kategori: MadingCategory): {
         border: "border-slate-200",
         accentBar: "from-slate-700 to-slate-500",
         darkBadge: "bg-white/10 text-slate-100 border-white/20",
+        shortLabel: "Informasi",
+        rubricSubtitle: "Papan informasi digital sekolah",
+        pinTone: "slate",
+        cardBorder: "border-slate-200/90 hover:border-slate-300",
+        cardTint: "from-slate-50/40 via-white to-white",
+        iconColor: "text-slate-600",
+        chipActive: "bg-slate-800 text-white border-slate-800 shadow-xs",
       };
   }
 }

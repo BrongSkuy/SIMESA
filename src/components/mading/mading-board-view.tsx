@@ -1,32 +1,17 @@
 "use client";
 
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from "react";
-import {
-  Calendar,
-  CheckCircle2,
-  Clock,
-  Edit3,
-  Eye,
-  FileImage,
+  CalendarDays,
+  LayoutGrid,
   Loader2,
-  MapPin,
-  MessageSquare,
   Newspaper,
   PenSquare,
   Pin,
   RefreshCw,
+  RotateCcw,
   Search,
   Sparkles,
-  Trash2,
-  User,
-  AlertCircle,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -39,25 +24,25 @@ import {
 } from "@/components/shared/module-page-shell";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   MADING_CATEGORIES,
-  formatAgendaDateLong,
-  formatMadingTimestampWib,
   getMadingCategoryStyle,
-  getMadingStatusStyle,
-  parseAgendaCalendarParts,
+  type MadingCategory,
   type MadingPostItem,
   type MadingSummaryStats,
 } from "@/lib/mading";
+import {
+  MadingBoardHeaderPlate,
+  MadingCategoryIcon,
+} from "@/components/mading/mading-board-decor";
+import {
+  MadingAgendaCard,
+  MadingModerationCard,
+  MadingPostCard,
+  MadingSpotlightCard,
+  MadingUpcomingAgendaRail,
+} from "@/components/mading/mading-cards";
 import { MadingEditorDialog } from "@/components/mading/mading-editor-dialog";
 import { MadingDetailDialog } from "@/components/mading/mading-detail-dialog";
 import { MadingBroadcastDialog } from "@/components/mading/mading-broadcast-dialog";
@@ -76,16 +61,6 @@ const DEFAULT_STATS: MadingSummaryStats = {
   mySubmissionsCount: 0,
   prestasiCount: 0,
 };
-
-function handleInteractiveKeyDown(
-  e: KeyboardEvent<HTMLElement>,
-  action: () => void
-) {
-  if (e.key === "Enter" || e.key === " ") {
-    e.preventDefault();
-    action();
-  }
-}
 
 export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
   const { access, loading: accessLoading } = useModuleAccess();
@@ -450,6 +425,29 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
   );
 
   const todayWib = getTodayWIB();
+
+  // Ekstrak agenda terdekat dari data papan yang sudah dimuat tanpa panggilan API tambahan
+  const boardUpcomingAgendas = useMemo(() => {
+    if (
+      activeTab !== "papan" ||
+      pinnedOnly ||
+      kategoriFilter !== "semua" ||
+      Boolean(debouncedSearch)
+    ) {
+      return [];
+    }
+    return posts
+      .filter(
+        (p) =>
+          p.kategori === "Agenda Kegiatan" &&
+          Boolean(p.tanggalAgenda) &&
+          String(p.tanggalAgenda) >= todayWib
+      )
+      .sort((a, b) =>
+        String(a.tanggalAgenda || "").localeCompare(String(b.tanggalAgenda || ""))
+      );
+  }, [activeTab, debouncedSearch, kategoriFilter, pinnedOnly, posts, todayWib]);
+
   const upcomingAgendas = useMemo(
     () =>
       activeTab === "agenda"
@@ -464,6 +462,79 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
         : [],
     [activeTab, visiblePosts, todayWib]
   );
+
+  const hasActiveBoardFilter =
+    Boolean(search.trim()) ||
+    (activeTab === "papan" && (kategoriFilter !== "semua" || pinnedOnly)) ||
+    (activeTab === "moderasi" && moderationStatusFilter !== "semua");
+
+  const resetActiveFilters = () => {
+    setSearch("");
+    setPinnedOnly(false);
+    if (activeTab === "papan") {
+      setKategoriFilter("semua");
+    }
+    if (activeTab === "moderasi") {
+      setModerationStatusFilter("semua");
+    }
+  };
+
+  const boardPlateMeta = useMemo(() => {
+    if (activeTab === "agenda") {
+      return {
+        title: "Kalender dan Agenda Kegiatan",
+        subtitle: "Jadwal kegiatan mendatang dan arsip kegiatan sekolah",
+        countLabel: `${visiblePosts.length} Agenda`,
+      };
+    }
+    if (activeTab === "moderasi") {
+      return {
+        title: "Meja Redaksi Moderasi Karya",
+        subtitle:
+          "Tinjauan kelayakan karya literasi siswa sebelum terbit di papan mading",
+        countLabel: `${visiblePosts.length} Antrean`,
+      };
+    }
+    if (activeTab === "saya") {
+      return {
+        title: isStudentMode
+          ? "Karya Literasi Saya"
+          : "Tulisan dan Draf Saya",
+        subtitle: isStudentMode
+          ? "Pantau status moderasi dan riwayat karya literasi yang Anda kirimkan"
+          : "Kelola draf dan seluruh informasi mading yang Anda terbitkan",
+        countLabel: `${visiblePosts.length} Kiriman`,
+      };
+    }
+    if (pinnedOnly) {
+      return {
+        title: "Sorotan Utama Disematkan",
+        subtitle:
+          "Pengumuman dan informasi prioritas yang terpasang di puncak papan",
+        countLabel: `${visiblePosts.length} Sorotan`,
+      };
+    }
+    if (kategoriFilter !== "semua") {
+      const catStyle = getMadingCategoryStyle(kategoriFilter as MadingCategory);
+      return {
+        title: `Rubrik ${kategoriFilter}`,
+        subtitle: catStyle.rubricSubtitle,
+        countLabel: `${visiblePosts.length} Informasi`,
+      };
+    }
+    return {
+      title: "Papan Mading Sekolah",
+      subtitle:
+        "Pusat pengumuman resmi, agenda kegiatan, prestasi, dan karya literasi siswa",
+      countLabel: `${visiblePosts.length} Informasi`,
+    };
+  }, [
+    activeTab,
+    isStudentMode,
+    kategoriFilter,
+    pinnedOnly,
+    visiblePosts.length,
+  ]);
 
   const pageDescription =
     portalMode === "admin"
@@ -529,156 +600,260 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
           </div>
         }
       >
-        {/* Filter Bar Menyatu di Atas White Sheet */}
-        <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
-          <div className="relative flex-1 max-w-md">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari judul, ringkasan, lokasi, atau penulis..."
-              className="pl-10 h-10 rounded-xl bg-slate-50 border-slate-200 text-xs sm:text-sm"
-            />
+        {/* Filter Bar dan Navigasi Rubrik Papan Menyatu di Atas White Sheet */}
+        <div className="p-4 sm:p-5 border-b border-slate-200/80 bg-white space-y-3.5">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+            <div className="relative flex-1 max-w-md">
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"
+                aria-hidden="true"
+              />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari judul, ringkasan, lokasi, atau penulis..."
+                className="pl-10 pr-9 h-10 rounded-xl bg-slate-50 border-slate-200 text-xs sm:text-sm"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  aria-label="Hapus kata kunci pencarian"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {activeTab === "papan" && (
+                <button
+                  type="button"
+                  aria-pressed={pinnedOnly}
+                  onClick={() => setPinnedOnly((prev) => !prev)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 h-10 rounded-xl border px-3.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1e3a8a]",
+                    pinnedOnly
+                      ? "border-amber-400 bg-amber-100 text-amber-950 shadow-2xs"
+                      : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-amber-50 hover:border-amber-200 hover:text-amber-900"
+                  )}
+                >
+                  <Pin
+                    className={cn(
+                      "h-3.5 w-3.5",
+                      pinnedOnly ? "text-amber-700" : "text-slate-500"
+                    )}
+                    aria-hidden="true"
+                  />
+                  <span>Disematkan</span>
+                  {stats.pinnedCount > 0 && (
+                    <span
+                      className={cn(
+                        "rounded-full px-1.5 py-0.5 font-mono tabular-nums text-[10px] font-bold leading-none",
+                        pinnedOnly
+                          ? "bg-amber-300/80 text-amber-950"
+                          : "bg-slate-200/80 text-slate-700"
+                      )}
+                    >
+                      {stats.pinnedCount}
+                    </span>
+                  )}
+                </button>
+              )}
+
+              {activeTab === "moderasi" && (
+                <div
+                  className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1 gap-1"
+                  role="group"
+                  aria-label="Filter status moderasi"
+                >
+                  {(
+                    [
+                      { key: "semua", label: "Semua" },
+                      { key: "Menunggu Moderasi", label: "Menunggu" },
+                      { key: "Ditolak", label: "Perlu Revisi" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      aria-pressed={moderationStatusFilter === opt.key}
+                      onClick={() => setModerationStatusFilter(opt.key)}
+                      className={cn(
+                        "rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
+                        moderationStatusFilter === opt.key
+                          ? "bg-[#1e3a8a] text-white shadow-2xs"
+                          : "text-slate-600 hover:bg-white hover:text-slate-900"
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {hasActiveBoardFilter && (
+                <button
+                  type="button"
+                  onClick={resetActiveFilters}
+                  className="inline-flex items-center gap-1.5 h-10 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Atur Ulang
+                </button>
+              )}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {activeTab === "papan" && pinnedOnly && (
+          {/* Baris Rubrik Papan Mading Interaktif (khusus Tab Papan Mading) */}
+          {activeTab === "papan" && (
+            <div
+              role="group"
+              aria-label="Pilih rubrik papan mading"
+              className="mading-rubric-scroll flex items-center gap-2 overflow-x-auto pb-0.5"
+            >
               <button
                 type="button"
-                onClick={() => setPinnedOnly(false)}
-                className="inline-flex items-center gap-1.5 h-10 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 px-3 text-xs font-semibold text-amber-900 transition-colors cursor-pointer"
-              >
-                <Pin className="h-3.5 w-3.5 text-amber-700" />
-                Hanya Disematkan
-                <X className="h-3.5 w-3.5 text-amber-700" />
-              </button>
-            )}
-
-            {activeTab === "papan" && (
-              <Select
-                value={kategoriFilter}
-                onValueChange={(v) => {
-                  if (v) setKategoriFilter(v);
+                aria-pressed={kategoriFilter === "semua"}
+                onClick={() => {
+                  setKategoriFilter("semua");
                 }}
+                className={cn(
+                  "snap-start shrink-0 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1e3a8a]",
+                  kategoriFilter === "semua"
+                    ? "bg-[#091424] text-white border-[#091424] shadow-xs"
+                    : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-white hover:border-slate-300 hover:text-slate-900"
+                )}
               >
-                <SelectTrigger className="h-10 w-full sm:w-52 text-xs rounded-xl bg-slate-50 border-slate-200 cursor-pointer">
-                  <SelectValue placeholder="Semua Kategori" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="semua" className="text-xs">
-                    Semua Kategori
-                  </SelectItem>
-                  {MADING_CATEGORIES.map((cat) => (
-                    <SelectItem key={cat} value={cat} className="text-xs">
-                      {cat}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
+                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                Semua Rubrik
+              </button>
 
-            {activeTab === "moderasi" && (
-              <div
-                className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1 gap-1"
-                role="group"
-                aria-label="Filter status moderasi"
-              >
-                {(
-                  [
-                    { key: "semua", label: "Semua" },
-                    { key: "Menunggu Moderasi", label: "Menunggu" },
-                    { key: "Ditolak", label: "Perlu Revisi" },
-                  ] as const
-                ).map((opt) => (
+              {MADING_CATEGORIES.map((cat) => {
+                const style = getMadingCategoryStyle(cat);
+                const isSelected = kategoriFilter === cat;
+                return (
                   <button
-                    key={opt.key}
+                    key={cat}
                     type="button"
-                    onClick={() => setModerationStatusFilter(opt.key)}
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      setPinnedOnly(false);
+                      setKategoriFilter(cat);
+                    }}
                     className={cn(
-                      "rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
-                      moderationStatusFilter === opt.key
-                        ? "bg-[#1e3a8a] text-white shadow-2xs"
-                        : "text-slate-600 hover:bg-white hover:text-slate-900"
+                      "snap-start shrink-0 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1e3a8a]",
+                      isSelected
+                        ? style.chipActive
+                        : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900"
                     )}
                   >
-                    {opt.label}
+                    <MadingCategoryIcon
+                      kategori={cat}
+                      className={cn(
+                        "h-3.5 w-3.5",
+                        isSelected ? "text-white" : style.iconColor
+                      )}
+                    />
+                    {cat}
                   </button>
-                ))}
-              </div>
-            )}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
-        {/* Area Konten Utama */}
-        <div className="p-4 sm:p-6">
+        {/* Area Kanvas Papan Mading (Clean Architectural Pinboard Surface) */}
+        <div className="mading-board-surface p-4 sm:p-6 space-y-6">
+          {!loading && (
+            <MadingBoardHeaderPlate
+              title={boardPlateMeta.title}
+              subtitle={boardPlateMeta.subtitle}
+              todayWib={todayWib}
+              countLabel={boardPlateMeta.countLabel}
+            />
+          )}
+
           {loading ? (
-            <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-500">
+            <div className="py-20 flex flex-col items-center justify-center gap-3 text-slate-500">
               <Loader2 className="h-6 w-6 animate-spin text-[#1e3a8a]" />
               <p className="text-xs font-medium">
-                Memuat daftar informasi sekolah...
+                Memuat papan informasi sekolah...
               </p>
             </div>
           ) : visiblePosts.length === 0 ? (
-            <EmptyState
-              icon={Newspaper}
-              title={
-                activeTab === "moderasi"
-                  ? "Tidak Ada Antrean Moderasi"
-                  : activeTab === "saya"
+            <div className="rounded-2xl border border-slate-200/80 bg-white/90 py-4">
+              <EmptyState
+                icon={Newspaper}
+                title={
+                  activeTab === "moderasi"
+                    ? "Tidak Ada Antrean Moderasi"
+                    : activeTab === "saya"
+                      ? isStudentMode
+                        ? "Belum Ada Karya Literasi Anda"
+                        : "Belum Ada Tulisan atau Draf Anda"
+                      : activeTab === "agenda"
+                        ? "Belum Ada Agenda Kegiatan"
+                        : pinnedOnly
+                          ? "Belum Ada Informasi Disematkan"
+                          : "Belum Ada Informasi Mading"
+                }
+                description={
+                  debouncedSearch ||
+                  kategoriFilter !== "semua" ||
+                  pinnedOnly ||
+                  (activeTab === "moderasi" &&
+                    moderationStatusFilter !== "semua")
+                    ? "Tidak ditemukan kiriman yang sesuai dengan kata kunci atau filter saat ini."
+                    : activeTab === "moderasi"
+                      ? "Seluruh karya literasi siswa telah selesai ditinjau oleh guru atau administrator."
+                      : isStudentMode && activeTab === "saya"
+                        ? "Mulai kirimkan artikel, esai, atau kisah inspiratif Anda untuk diterbitkan di Mading Sekolah."
+                        : "Belum ada informasi yang ditampilkan pada bagian ini."
+                }
+                actionLabel={
+                  canCreate && (activeTab === "papan" || activeTab === "saya")
                     ? isStudentMode
-                      ? "Belum Ada Karya Literasi Anda"
-                      : "Belum Ada Tulisan atau Draf Anda"
-                    : activeTab === "agenda"
-                      ? "Belum Ada Agenda Kegiatan"
-                      : pinnedOnly
-                        ? "Belum Ada Informasi Disematkan"
-                        : "Belum Ada Informasi Mading"
-              }
-              description={
-                debouncedSearch ||
-                kategoriFilter !== "semua" ||
-                pinnedOnly ||
-                (activeTab === "moderasi" && moderationStatusFilter !== "semua")
-                  ? "Tidak ditemukan kiriman yang sesuai dengan kata kunci atau filter saat ini."
-                  : activeTab === "moderasi"
-                    ? "Seluruh karya literasi siswa telah selesai ditinjau oleh guru atau administrator."
-                    : isStudentMode && activeTab === "saya"
-                      ? "Mulai kirimkan artikel, esai, atau kisah inspiratif Anda untuk diterbitkan di Mading Sekolah."
-                      : "Belum ada informasi yang ditampilkan pada bagian ini."
-              }
-              actionLabel={
-                canCreate && (activeTab === "papan" || activeTab === "saya")
-                  ? isStudentMode
-                    ? "Kirim Karya Literasi"
-                    : "Tulis Informasi Pertama"
-                  : undefined
-              }
-              onAction={
-                canCreate && (activeTab === "papan" || activeTab === "saya")
-                  ? () => {
-                      setEditingPost(null);
-                      setEditorOpen(true);
-                    }
-                  : undefined
-              }
-            />
+                      ? "Kirim Karya Literasi"
+                      : "Tulis Informasi Pertama"
+                    : undefined
+                }
+                onAction={
+                  canCreate && (activeTab === "papan" || activeTab === "saya")
+                    ? () => {
+                        setEditingPost(null);
+                        setEditorOpen(true);
+                      }
+                    : undefined
+                }
+              />
+            </div>
           ) : activeTab === "agenda" ? (
-            /* Tab 2: Agenda Kegiatan Kronologis */
-            <div className="space-y-6">
+            /* Tab 2: Linimasa Agenda Kegiatan Kronologis */
+            <div className="space-y-7">
               {upcomingAgendas.length > 0 && (
-                <section className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex h-2 w-2 rounded-full bg-blue-600" />
-                    <h2 className="text-sm font-bold text-slate-900">
-                      Agenda Mendatang ({upcomingAgendas.length})
-                    </h2>
+                <section className="space-y-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[#1e3a8a] text-amber-300">
+                        <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                      <h2 className="text-sm font-bold text-slate-900">
+                        Agenda Mendatang
+                      </h2>
+                      <span className="rounded-full bg-blue-100 border border-blue-200 px-2 py-0.5 font-mono tabular-nums text-[10px] font-bold text-[#1e3a8a]">
+                        {upcomingAgendas.length}
+                      </span>
+                    </div>
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     {upcomingAgendas.map((post) => (
-                      <AgendaCard
+                      <MadingAgendaCard
                         key={post.id}
                         post={post}
                         isPast={false}
+                        todayWib={todayWib}
                         onOpen={() => setDetailPost(post)}
                       />
                     ))}
@@ -687,19 +862,23 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
               )}
 
               {pastAgendas.length > 0 && (
-                <section className="space-y-3">
+                <section className="space-y-3.5">
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex h-2 w-2 rounded-full bg-slate-400" />
+                    <span className="inline-flex h-2 w-2 rounded-full bg-slate-400" aria-hidden="true" />
                     <h2 className="text-sm font-bold text-slate-600">
-                      Agenda Telah Terlaksana ({pastAgendas.length})
+                      Arsip Agenda Telah Terlaksana
                     </h2>
+                    <span className="rounded-full bg-slate-200/80 px-2 py-0.5 font-mono tabular-nums text-[10px] font-bold text-slate-600">
+                      {pastAgendas.length}
+                    </span>
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     {pastAgendas.map((post) => (
-                      <AgendaCard
+                      <MadingAgendaCard
                         key={post.id}
                         post={post}
                         isPast={true}
+                        todayWib={todayWib}
                         onOpen={() => setDetailPost(post)}
                       />
                     ))}
@@ -708,133 +887,109 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
               )}
             </div>
           ) : activeTab === "moderasi" ? (
-            /* Tab 3: Antrean Moderasi Karya Siswa */
-            <div className="space-y-3.5">
-              {visiblePosts.map((post) => {
-                const statusStyle = getMadingStatusStyle(post.status);
-                const isApproving = quickApprovingId === post.id;
-                return (
-                  <article
-                    key={post.id}
-                    className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 hover:border-blue-300/80 hover:shadow-xs transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-                  >
-                    <div className="space-y-2 min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={cn(
-                            "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
-                            statusStyle.bg,
-                            statusStyle.text,
-                            statusStyle.border
-                          )}
-                        >
-                          {statusStyle.label}
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600">
-                          <User className="h-3.5 w-3.5 text-slate-400" />
-                          {post.authorName}
-                        </span>
-                        <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-400">
-                          <Clock className="h-3 w-3" />
-                          {formatMadingTimestampWib(post.createdAt)}
-                        </span>
-                      </div>
-
-                      <h3 className="text-sm sm:text-base font-bold text-slate-900 leading-snug">
-                        {post.judul}
-                      </h3>
-                      <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
-                        {post.ringkasan}
-                      </p>
-
-                      {post.status === "Ditolak" && post.catatanModerasi && (
-                        <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-[11px] text-rose-800 flex items-start gap-1.5">
-                          <AlertCircle className="h-3.5 w-3.5 text-rose-600 shrink-0 mt-0.5" />
-                          <span>
-                            Catatan revisi: {post.catatanModerasi}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setDetailPost(post)}
-                        className="rounded-xl gap-1.5 text-xs cursor-pointer"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        Tinjau Lengkap
-                      </Button>
-
-                      {post.permissions.canModerate && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={isApproving}
-                          onClick={() => void handleQuickApprove(post)}
-                          className="rounded-xl gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs cursor-pointer"
-                        >
-                          {isApproving ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                          )}
-                          Setujui
-                        </Button>
-                      )}
-                    </div>
-                  </article>
-                );
-              })}
+            /* Tab 3: Meja Redaksi Antrean Moderasi Karya Siswa */
+            <div className="space-y-4">
+              {visiblePosts.map((post) => (
+                <MadingModerationCard
+                  key={post.id}
+                  post={post}
+                  isApproving={quickApprovingId === post.id}
+                  onOpen={() => setDetailPost(post)}
+                  onQuickApprove={() => void handleQuickApprove(post)}
+                />
+              ))}
             </div>
           ) : (
-            /* Tab 1 (Papan Mading) & Tab 4 (Tulisan Saya) */
-            <div className="space-y-6">
-              {/* Sorotan Disematkan (khusus Tab Papan Mading) */}
+            /* Tab 1 (Papan Mading) dan Tab 4 (Tulisan Saya) */
+            <div className="space-y-7">
+              {/* Zona 1: Sorotan Utama Disematkan (khusus Tab Papan Mading) */}
               {pinnedPosts.length > 0 && (
-                <section className="space-y-3">
+                <section className="space-y-3.5">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="h-4 w-4 text-amber-500" />
+                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[#091424] text-amber-300 shadow-2xs">
+                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
                     <h2 className="text-sm font-bold text-slate-900">
                       Sorotan Utama Disematkan
                     </h2>
+                    <span className="rounded-full bg-amber-100 border border-amber-200 px-2 py-0.5 font-mono tabular-nums text-[10px] font-bold text-amber-900">
+                      {pinnedPosts.length}
+                    </span>
                   </div>
 
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    {pinnedPosts.map((post) => (
-                      <MadingSpotlightCard
-                        key={post.id}
-                        post={post}
-                        onOpen={() => setDetailPost(post)}
-                        onEdit={() => {
-                          setEditingPost(post);
-                          setEditorOpen(true);
-                        }}
-                        onDelete={() => setDeleteTarget(post)}
-                        onBroadcast={() => setBroadcastPost(post)}
-                      />
-                    ))}
-                  </div>
+                  {pinnedPosts.length === 1 ? (
+                    <MadingSpotlightCard
+                      post={pinnedPosts[0]}
+                      variant="featured"
+                      todayWib={todayWib}
+                      onOpen={() => setDetailPost(pinnedPosts[0])}
+                      onEdit={() => {
+                        setEditingPost(pinnedPosts[0]);
+                        setEditorOpen(true);
+                      }}
+                      onDelete={() => setDeleteTarget(pinnedPosts[0])}
+                      onBroadcast={() => setBroadcastPost(pinnedPosts[0])}
+                    />
+                  ) : (
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                      {pinnedPosts.map((post) => (
+                        <MadingSpotlightCard
+                          key={post.id}
+                          post={post}
+                          variant="grid"
+                          todayWib={todayWib}
+                          onOpen={() => setDetailPost(post)}
+                          onEdit={() => {
+                            setEditingPost(post);
+                            setEditorOpen(true);
+                          }}
+                          onDelete={() => setDeleteTarget(post)}
+                          onBroadcast={() => setBroadcastPost(post)}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </section>
               )}
 
-              {/* Grid Artikel Reguler */}
+              {/* Zona 2: Pita Agenda Terdekat Otomatis di Tab Papan Mading */}
+              {boardUpcomingAgendas.length > 0 && (
+                <MadingUpcomingAgendaRail
+                  agendas={boardUpcomingAgendas}
+                  todayWib={todayWib}
+                  onOpen={(post) => setDetailPost(post)}
+                  onViewAll={() => {
+                    setPinnedOnly(false);
+                    setActiveTab("agenda");
+                  }}
+                />
+              )}
+
+              {/* Zona 3: Papan Tempel Informasi (Variasi 4 Rubrik) */}
               {regularPosts.length > 0 && (
-                <section className="space-y-3">
-                  {pinnedPosts.length > 0 && (
-                    <h2 className="text-sm font-bold text-slate-900">
-                      Informasi Terbaru Lainnya
-                    </h2>
+                <section className="space-y-3.5">
+                  {(pinnedPosts.length > 0 ||
+                    boardUpcomingAgendas.length > 0) && (
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-blue-100 text-[#1e3a8a]">
+                        <Newspaper className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                      <h2 className="text-sm font-bold text-slate-900">
+                        Papan Tempel Informasi Terbaru
+                      </h2>
+                      <span className="rounded-full bg-slate-200/80 px-2 py-0.5 font-mono tabular-nums text-[10px] font-bold text-slate-700">
+                        {regularPosts.length}
+                      </span>
+                    </div>
                   )}
-                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
                     {regularPosts.map((post) => (
                       <MadingPostCard
                         key={post.id}
                         post={post}
                         showStatusBadge={activeTab === "saya"}
+                        todayWib={todayWib}
                         onOpen={() => setDetailPost(post)}
                         onEdit={() => {
                           setEditingPost(post);
@@ -852,7 +1007,7 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
         </div>
       </ModulePageShell>
 
-      {/* Dialog Tulis / Sunting */}
+      {/* Dialog Tulis dan Sunting */}
       <MadingEditorDialog
         open={editorOpen}
         onOpenChange={setEditorOpen}
@@ -863,7 +1018,7 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
         }}
       />
 
-      {/* Dialog Baca Detail & Moderasi */}
+      {/* Dialog Baca Detail dan Moderasi */}
       <MadingDetailDialog
         open={Boolean(detailPost)}
         onOpenChange={(open) => {
@@ -921,407 +1076,5 @@ export function MadingBoardView({ portalMode }: MadingBoardViewProps) {
         onConfirm={handleDeleteConfirm}
       />
     </>
-  );
-}
-
-function MadingSpotlightCard({
-  post,
-  onOpen,
-  onEdit,
-  onDelete,
-  onBroadcast,
-}: {
-  post: MadingPostItem;
-  onOpen: () => void;
-  onEdit: () => void;
-  onDelete: () => void;
-  onBroadcast: () => void;
-}) {
-  const catStyle = getMadingCategoryStyle(post.kategori);
-  return (
-    <article className="group relative rounded-2xl border border-slate-200/90 bg-gradient-to-br from-[#091424] via-[#0d1e38] to-[#162d54] text-white overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
-      {post.gambarSampul && (
-        <div
-          role="button"
-          tabIndex={0}
-          aria-label={`Buka detail ${post.judul}`}
-          onClick={onOpen}
-          onKeyDown={(e) => handleInteractiveKeyDown(e, onOpen)}
-          className="relative aspect-video w-full overflow-hidden cursor-pointer"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={post.gambarSampul}
-            alt={post.judul}
-            className="block h-full w-full object-cover transition-all duration-300 group-hover:brightness-105"
-          />
-        </div>
-      )}
-
-      <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-        <div className="space-y-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-bold text-slate-950">
-              <Pin className="h-3 w-3" />
-              Disematkan
-            </span>
-            <span
-              className={cn(
-                "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
-                catStyle.darkBadge
-              )}
-            >
-              {post.kategori}
-            </span>
-            {post.gambarPosterDetail && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold text-blue-100">
-                <FileImage className="h-3 w-3 text-amber-300" />
-                Poster Detail
-              </span>
-            )}
-          </div>
-
-          <h3
-            role="button"
-            tabIndex={0}
-            onClick={onOpen}
-            onKeyDown={(e) => handleInteractiveKeyDown(e, onOpen)}
-            className="text-base sm:text-lg font-bold text-white leading-snug group-hover:text-amber-200 transition-colors cursor-pointer"
-          >
-            {post.judul}
-          </h3>
-
-          <p className="text-xs text-blue-100/80 leading-relaxed line-clamp-2">
-            {post.ringkasan}
-          </p>
-
-          {post.kategori === "Agenda Kegiatan" && post.tanggalAgenda && (
-            <div className="flex flex-wrap items-center gap-3 text-[11px] text-amber-200 pt-0.5">
-              <span className="inline-flex items-center gap-1 font-medium">
-                <Calendar className="h-3.5 w-3.5" />
-                {formatAgendaDateLong(post.tanggalAgenda)}
-              </span>
-              {post.lokasiAgenda && (
-                <span className="inline-flex items-center gap-1 text-blue-100/80">
-                  <MapPin className="h-3.5 w-3.5" />
-                  {post.lokasiAgenda}
-                </span>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/10">
-          <div className="text-[11px] text-blue-100/70 space-y-0.5">
-            <p className="font-semibold text-white">{post.authorName}</p>
-            <p className="font-mono text-[10px]">
-              {formatMadingTimestampWib(post.publishedAt || post.createdAt)}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {post.permissions.canEdit && (
-              <button
-                type="button"
-                onClick={onEdit}
-                title="Sunting"
-                aria-label={`Sunting ${post.judul}`}
-                className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-blue-100 hover:text-white transition-colors cursor-pointer"
-              >
-                <Edit3 className="h-3.5 w-3.5" />
-              </button>
-            )}
-            {post.permissions.canDelete && (
-              <button
-                type="button"
-                onClick={onDelete}
-                title="Hapus"
-                aria-label={`Hapus ${post.judul}`}
-                className="p-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 border border-rose-300/25 text-rose-200 hover:text-white transition-colors cursor-pointer"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            )}
-            {post.permissions.canBroadcast && (
-              <button
-                type="button"
-                onClick={onBroadcast}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-300/30 px-3 py-1.5 text-[11px] font-semibold text-emerald-100 transition-colors cursor-pointer"
-              >
-                <MessageSquare className="h-3.5 w-3.5" />
-                Siarkan WA
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onOpen}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 px-3 py-1.5 text-[11px] font-semibold text-white transition-colors cursor-pointer"
-            >
-              Baca Selengkapnya
-            </button>
-          </div>
-        </div>
-      </div>
-    </article>
-  );
-}
-
-function MadingPostCard({
-  post,
-  showStatusBadge,
-  onOpen,
-  onEdit,
-  onDelete,
-  onBroadcast,
-}: {
-  post: MadingPostItem;
-  showStatusBadge: boolean;
-  onOpen: () => void;
-  onEdit: () => void;
-  onDelete: () => void;
-  onBroadcast: () => void;
-}) {
-  const catStyle = getMadingCategoryStyle(post.kategori);
-  const statusStyle = getMadingStatusStyle(post.status);
-
-  return (
-    <article className="group rounded-2xl border border-slate-200/90 bg-white overflow-hidden hover:border-blue-300/90 hover:shadow-sm transition-all flex flex-col">
-      {post.gambarSampul ? (
-        <div
-          role="button"
-          tabIndex={0}
-          aria-label={`Buka detail ${post.judul}`}
-          onClick={onOpen}
-          onKeyDown={(e) => handleInteractiveKeyDown(e, onOpen)}
-          className="relative aspect-video w-full overflow-hidden cursor-pointer"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={post.gambarSampul}
-            alt={post.judul}
-            className="block h-full w-full object-cover transition-all duration-300 group-hover:brightness-105"
-          />
-        </div>
-      ) : null}
-
-      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5">
-        <div className="space-y-2.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span
-              className={cn(
-                "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-semibold",
-                catStyle.bg,
-                catStyle.text,
-                catStyle.border
-              )}
-            >
-              {post.kategori}
-            </span>
-            {post.isPinned && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                <Pin className="h-2.5 w-2.5" />
-                Disematkan
-              </span>
-            )}
-            {post.gambarPosterDetail && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
-                <FileImage className="h-2.5 w-2.5 text-[#1e3a8a]" />
-                Poster Detail
-              </span>
-            )}
-            {(showStatusBadge || post.status !== "Dipublikasikan") && (
-              <span
-                className={cn(
-                  "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold",
-                  statusStyle.bg,
-                  statusStyle.text,
-                  statusStyle.border
-                )}
-              >
-                {statusStyle.label}
-              </span>
-            )}
-          </div>
-
-          <h3
-            role="button"
-            tabIndex={0}
-            onClick={onOpen}
-            onKeyDown={(e) => handleInteractiveKeyDown(e, onOpen)}
-            className="text-sm sm:text-base font-bold text-slate-900 leading-snug group-hover:text-[#1e3a8a] transition-colors cursor-pointer line-clamp-2"
-          >
-            {post.judul}
-          </h3>
-
-          <p className="text-xs text-slate-600 leading-relaxed line-clamp-3">
-            {post.ringkasan}
-          </p>
-
-          {post.kategori === "Agenda Kegiatan" && post.tanggalAgenda && (
-            <div className="rounded-lg bg-amber-50/70 border border-amber-200/70 px-2.5 py-1.5 text-[11px] text-amber-900 space-y-0.5">
-              <div className="flex items-center gap-1.5 font-semibold">
-                <Calendar className="h-3 w-3 text-amber-700 shrink-0" />
-                <span>{formatAgendaDateLong(post.tanggalAgenda)}</span>
-              </div>
-              {post.lokasiAgenda && (
-                <div className="flex items-center gap-1.5 text-amber-800 truncate">
-                  <MapPin className="h-3 w-3 text-amber-700 shrink-0" />
-                  <span className="truncate">{post.lokasiAgenda}</span>
-                </div>
-              )}
-            </div>
-          )}
-
-          {post.status === "Ditolak" && post.catatanModerasi && (
-            <div className="rounded-lg bg-rose-50 border border-rose-200 px-2.5 py-1.5 text-[11px] text-rose-800 line-clamp-2">
-              Catatan revisi: {post.catatanModerasi}
-            </div>
-          )}
-        </div>
-
-        <div className="space-y-2.5 pt-3 border-t border-slate-100">
-          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
-            <span className="truncate font-medium text-slate-700">
-              {post.authorName}
-            </span>
-            <span className="font-mono text-[10px] shrink-0">
-              {formatMadingTimestampWib(post.publishedAt || post.createdAt).split(",")[0]}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={onOpen}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#1e3a8a] hover:text-blue-700 transition-colors cursor-pointer"
-            >
-              <Eye className="h-3.5 w-3.5" />
-              Baca Artikel
-            </button>
-
-            <div className="flex items-center gap-1">
-              {post.permissions.canBroadcast && (
-                <button
-                  type="button"
-                  onClick={onBroadcast}
-                  title="Siarkan Pengumuman ke WhatsApp"
-                  aria-label={`Siarkan ${post.judul} ke WhatsApp`}
-                  className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer"
-                >
-                  <MessageSquare className="h-3.5 w-3.5" />
-                </button>
-              )}
-              {post.permissions.canEdit && (
-                <button
-                  type="button"
-                  onClick={onEdit}
-                  title="Sunting"
-                  aria-label={`Sunting ${post.judul}`}
-                  className="p-1.5 rounded-lg text-slate-500 hover:text-[#1e3a8a] hover:bg-slate-100 transition-colors cursor-pointer"
-                >
-                  <Edit3 className="h-3.5 w-3.5" />
-                </button>
-              )}
-              {post.permissions.canDelete && (
-                <button
-                  type="button"
-                  onClick={onDelete}
-                  title="Hapus"
-                  aria-label={`Hapus ${post.judul}`}
-                  className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-    </article>
-  );
-}
-
-function AgendaCard({
-  post,
-  isPast,
-  onOpen,
-}: {
-  post: MadingPostItem;
-  isPast: boolean;
-  onOpen: () => void;
-}) {
-  const cal = parseAgendaCalendarParts(post.tanggalAgenda);
-  return (
-    <article
-      role="button"
-      tabIndex={0}
-      aria-label={`Buka detail agenda ${post.judul}`}
-      onClick={onOpen}
-      onKeyDown={(e) => handleInteractiveKeyDown(e, onOpen)}
-      className={cn(
-        "group rounded-2xl border p-4 transition-all cursor-pointer flex items-start gap-4",
-        isPast
-          ? "border-slate-200 bg-slate-50/60 hover:bg-white"
-          : "border-slate-200/90 bg-white hover:border-blue-300 hover:shadow-xs"
-      )}
-    >
-      <div
-        className={cn(
-          "w-16 shrink-0 rounded-xl border text-center py-2 px-1.5",
-          isPast
-            ? "bg-slate-100 border-slate-200 text-slate-600"
-            : "bg-[#091424] border-[#1e3a8a] text-white"
-        )}
-      >
-        <p
-          className={cn(
-            "text-[10px] font-bold uppercase tracking-wider",
-            isPast ? "text-slate-500" : "text-amber-300"
-          )}
-        >
-          {cal.monthShort}
-        </p>
-        <p className="text-xl font-extrabold font-mono tabular-nums leading-tight mt-0.5">
-          {cal.day}
-        </p>
-        <p className="text-[10px] font-mono opacity-75">{cal.year}</p>
-      </div>
-
-      <div className="min-w-0 flex-1 space-y-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={cn(
-              "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold",
-              isPast
-                ? "bg-slate-100 text-slate-600 border-slate-200"
-                : "bg-blue-50 text-blue-700 border-blue-200"
-            )}
-          >
-            {isPast ? "Telah Terlaksana" : "Mendatang"}
-          </span>
-          {post.isPinned && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-              <Pin className="h-2.5 w-2.5" />
-              Disematkan
-            </span>
-          )}
-        </div>
-
-        <h3 className="text-sm font-bold text-slate-900 group-hover:text-[#1e3a8a] transition-colors leading-snug">
-          {post.judul}
-        </h3>
-
-        <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
-          {post.ringkasan}
-        </p>
-
-        {post.lokasiAgenda && (
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 pt-0.5">
-            <MapPin className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-            <span className="truncate">{post.lokasiAgenda}</span>
-          </div>
-        )}
-      </div>
-    </article>
   );
 }

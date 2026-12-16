@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
+import { cn, getTodayWIB } from "@/lib/utils";
 import { getRoleBadgeClass, ROLE_CONFIGS, type AppRole } from "@/lib/rbac";
 import {
   formatAgendaDateLong,
@@ -42,6 +42,12 @@ import {
   type MadingPostItem,
   type MadingPosterVariant,
 } from "@/lib/mading";
+import {
+  MadingAgendaCountdownBadge,
+  MadingCategoryIcon,
+  MadingPushPin,
+  MadingTapeStrip,
+} from "@/components/mading/mading-board-decor";
 
 interface MadingDetailDialogProps {
   open: boolean;
@@ -139,6 +145,8 @@ export function MadingDetailDialog({
 
   const catStyle = getMadingCategoryStyle(post.kategori);
   const statusStyle = getMadingStatusStyle(post.status);
+  const todayWib = getTodayWIB();
+  const isLiterasi = post.kategori === "Karya Literasi Siswa";
   const roleLabel =
     ROLE_CONFIGS[post.authorRole as AppRole]?.label || post.authorRole;
   const paragraphs = post.konten
@@ -255,12 +263,13 @@ export function MadingDetailDialog({
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={cn(
-              "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
               catStyle.bg,
               catStyle.text,
               catStyle.border
             )}
           >
+            <MadingCategoryIcon kategori={post.kategori} className="h-3 w-3" />
             {post.kategori}
           </span>
           {post.isPinned && (
@@ -343,11 +352,15 @@ export function MadingDetailDialog({
       {/* Info Agenda Kegiatan */}
       {post.kategori === "Agenda Kegiatan" &&
         (post.tanggalAgenda || post.lokasiAgenda) && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50/75 p-3.5 flex flex-wrap items-center gap-4 text-xs text-amber-950">
+          <div className="rounded-xl border border-amber-200 bg-amber-50/75 p-3.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-amber-950">
             {post.tanggalAgenda && (
-              <div className="flex items-center gap-2 font-semibold">
+              <div className="flex flex-wrap items-center gap-2 font-semibold">
                 <Calendar className="h-4 w-4 text-amber-700" />
                 <span>{formatAgendaDateLong(post.tanggalAgenda)}</span>
+                <MadingAgendaCountdownBadge
+                  tanggalAgenda={post.tanggalAgenda}
+                  todayWib={todayWib}
+                />
               </div>
             )}
             {post.lokasiAgenda && (
@@ -577,8 +590,8 @@ export function MadingDetailDialog({
           {hasPortraitPoster ? (
             <div className="grid grid-cols-1 lg:grid-cols-[minmax(300px,400px)_1fr]">
               {/* Kolom Kiri: Panel Poster Potret Lengkap (Utuh Tanpa Terpotong) */}
-              <div className="rounded-t-2xl lg:rounded-tr-none lg:rounded-l-2xl border-b lg:border-b-0 lg:border-r border-slate-200/80 bg-slate-50/90 p-4 sm:p-5">
-                <div className="lg:sticky lg:top-4 space-y-3">
+              <div className="mading-board-surface rounded-t-2xl lg:rounded-tr-none lg:rounded-l-2xl border-b lg:border-b-0 lg:border-r border-slate-200/80 p-4 sm:p-5">
+                <div className="lg:sticky lg:top-4 space-y-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2 pr-10 lg:pr-0">
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
                       <FileImage className="h-3.5 w-3.5 text-[#1e3a8a]" />
@@ -622,28 +635,41 @@ export function MadingDetailDialog({
                   </div>
 
                   {displayedPosterUrl && (
-                    <button
-                      type="button"
-                      onClick={openLightbox}
-                      aria-label={`Perbesar ${displayedPosterLabel} untuk ${post.judul}`}
-                      className={cn(
-                        "group relative block w-full mx-auto rounded-xl overflow-hidden border border-slate-200 bg-[#091424] shadow-sm cursor-zoom-in",
-                        displayedVariant === "portrait"
-                          ? "aspect-[3/4] max-w-[360px]"
-                          : "aspect-video"
+                    <div className="relative pt-2 mx-auto w-full max-w-[360px]">
+                      {isLiterasi ? (
+                        <MadingTapeStrip className="absolute top-0 left-1/2 -translate-x-1/2 z-10" />
+                      ) : (
+                        <MadingPushPin
+                          tone={post.isPinned ? "gold" : catStyle.pinTone}
+                          size="sm"
+                          className="absolute top-0 left-1/2 -translate-x-1/2 z-10"
+                        />
                       )}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={displayedPosterUrl}
-                        alt={`${displayedPosterLabel} ${post.judul}`}
-                        className="block h-full w-full object-cover transition-all duration-300 group-hover:brightness-105"
-                      />
-                      <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-slate-950/80 border border-white/15 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur-xs">
-                        <Expand className="h-3 w-3 text-amber-300" />
-                        Klik untuk Perbesar
-                      </span>
-                    </button>
+                      <div className="rounded-2xl border border-slate-200/90 bg-white p-2 shadow-[0_10px_24px_-14px_rgba(9,20,36,0.28)]">
+                        <button
+                          type="button"
+                          onClick={openLightbox}
+                          aria-label={`Perbesar ${displayedPosterLabel} untuk ${post.judul}`}
+                          className={cn(
+                            "group relative block w-full rounded-xl overflow-hidden border border-slate-200/80 bg-[#091424] cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1e3a8a]",
+                            displayedVariant === "portrait"
+                              ? "aspect-[3/4]"
+                              : "aspect-video"
+                          )}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={displayedPosterUrl}
+                            alt={`${displayedPosterLabel} ${post.judul}`}
+                            className="block h-full w-full object-cover transition-all duration-300 group-hover:brightness-105"
+                          />
+                          <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-slate-950/85 border border-white/15 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur-xs opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-200">
+                            <Expand className="h-3 w-3 text-amber-300" />
+                            Klik untuk Perbesar
+                          </span>
+                        </button>
+                      </div>
+                    </div>
                   )}
 
                   {displayedPosterUrl && (
