@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { computeModuleAccess } from "../rbac";
 import {
   MADING_CATEGORIES,
+  MADING_POSTER_SPECS,
   MADING_STATUSES,
   buildMadingWhatsappMessage,
   formatAgendaDateLong,
@@ -11,8 +12,10 @@ import {
   getMadingStatusStyle,
   isValidCalendarDate,
   parseAgendaCalendarParts,
+  requiresDualMadingPosters,
   resolveInitialMadingState,
   sortMadingPosts,
+  validateDualMadingPosters,
 } from "../mading";
 import {
   getMimeTypeForFileName,
@@ -36,7 +39,7 @@ function makeAuthCtx(
   return {
     userId,
     primaryRole: roles[0],
-    allRoles: roles,
+    allRoles: [...roles],
     access: computeModuleAccess(roles, canAccessErapor),
     reqHeaders: new Headers(),
     session: {
@@ -256,12 +259,19 @@ describe("Mading dan Informasi Sekolah Helpers (Fitur 7)", () => {
       expect(isMadingImageMime("text/html")).toBe(false);
     });
 
-    it("dapat membaca seluruh berkas sampul bawaan di src/data/mading-samples/ dengan MIME tepat", async () => {
+    it("dapat membaca seluruh berkas sampul lanskap dan poster detail potret bawaan di src/data/mading-samples/ dengan MIME tepat", async () => {
       const samples = [
         ["mading/samples/sampul-pengumuman-ujian.png", "image/png"],
         ["mading/samples/sampul-agenda-hanggar.jpg", "image/jpeg"],
         ["mading/samples/sampul-prestasi-aeromodelling.webp", "image/webp"],
         ["mading/samples/sampul-literasi-avionika.png", "image/png"],
+        ["mading/samples/poster-detail-pengumuman-ujian.png", "image/png"],
+        ["mading/samples/poster-detail-agenda-hanggar.jpg", "image/jpeg"],
+        [
+          "mading/samples/poster-detail-prestasi-aeromodelling.webp",
+          "image/webp",
+        ],
+        ["mading/samples/poster-detail-literasi-avionika.png", "image/png"],
       ] as const;
 
       for (const [pathname, expectedMime] of samples) {
@@ -270,6 +280,58 @@ describe("Mading dan Informasi Sekolah Helpers (Fitur 7)", () => {
         expect(res?.contentType).toBe(expectedMime);
         expect((res?.contentLength || 0) > 1024).toBe(true);
       }
+    });
+  });
+
+  describe("Konsep Wajib Dual-Poster (Lanskap 16:9 & Potret 3:4)", () => {
+    it("menetapkan spesifikasi rasio terkunci Lanskap 16:9 dan Potret 3:4 bebas garis miring pada label", () => {
+      expect(MADING_POSTER_SPECS.landscape.width).toBe(1280);
+      expect(MADING_POSTER_SPECS.landscape.height).toBe(720);
+      expect(MADING_POSTER_SPECS.landscape.ratioLabel).toBe("16:9");
+      expect(MADING_POSTER_SPECS.landscape.label).not.toContain("/");
+
+      expect(MADING_POSTER_SPECS.portrait.width).toBe(1200);
+      expect(MADING_POSTER_SPECS.portrait.height).toBe(1600);
+      expect(MADING_POSTER_SPECS.portrait.ratioLabel).toBe("3:4");
+      expect(MADING_POSTER_SPECS.portrait.label).not.toContain("/");
+    });
+
+    it("mewajibkan kedua poster untuk Dipublikasikan dan Menunggu Moderasi, namun fleksibel untuk Draf", () => {
+      expect(requiresDualMadingPosters("Dipublikasikan")).toBe(true);
+      expect(requiresDualMadingPosters("Menunggu Moderasi")).toBe(true);
+      expect(requiresDualMadingPosters("Draf")).toBe(false);
+
+      expect(
+        validateDualMadingPosters({
+          status: "Draf",
+          gambarSampul: null,
+          gambarPosterDetail: null,
+        }).ok
+      ).toBe(true);
+
+      expect(
+        validateDualMadingPosters({
+          status: "Dipublikasikan",
+          gambarSampul: "/api/mading/files/mading/u1/lanskap.jpg",
+          gambarPosterDetail: null,
+        }).ok
+      ).toBe(false);
+
+      expect(
+        validateDualMadingPosters({
+          status: "Menunggu Moderasi",
+          gambarSampul: null,
+          gambarPosterDetail: "/api/mading/files/mading/u1/potret.jpg",
+        }).ok
+      ).toBe(false);
+
+      expect(
+        validateDualMadingPosters({
+          status: "Dipublikasikan",
+          gambarSampul: "/api/mading/files/mading/u1/lanskap.jpg",
+          gambarPosterDetail: "/api/mading/files/mading/u1/potret.jpg",
+        }).ok
+      ).toBe(true);
     });
   });
 

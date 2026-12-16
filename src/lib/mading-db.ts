@@ -20,6 +20,8 @@ export async function ensureMadingTables(): Promise<void> {
           konten TEXT NOT NULL,
           gambar_sampul TEXT,
           gambar_storage_provider TEXT,
+          gambar_poster_detail TEXT,
+          gambar_poster_detail_storage_provider TEXT,
           tanggal_agenda TEXT,
           lokasi_agenda TEXT,
           author_user_id TEXT NOT NULL,
@@ -57,6 +59,22 @@ export async function ensureMadingTables(): Promise<void> {
         CREATE INDEX IF NOT EXISTS mading_posts_pinned_published_idx
         ON mading_posts(is_pinned, published_at)
       `);
+
+      // Migrasi idempoten untuk database lama yang belum memiliki kolom Poster Detail (Potret)
+      try {
+        await db.run(sql`
+          ALTER TABLE mading_posts ADD COLUMN gambar_poster_detail TEXT
+        `);
+      } catch {
+        // Kolom sudah ada
+      }
+      try {
+        await db.run(sql`
+          ALTER TABLE mading_posts ADD COLUMN gambar_poster_detail_storage_provider TEXT
+        `);
+      } catch {
+        // Kolom sudah ada
+      }
     })().catch((err) => {
       ensureMadingPromise = null;
       throw err;

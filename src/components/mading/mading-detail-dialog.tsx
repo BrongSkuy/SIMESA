@@ -1,11 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  AlertCircle,
   Calendar,
   CheckCircle2,
   Clock,
+  Download,
   Edit3,
+  Expand,
+  FileImage,
   Loader2,
   MapPin,
   MessageSquare,
@@ -13,8 +17,10 @@ import {
   PinOff,
   Trash2,
   User,
+  X,
   XCircle,
-  AlertCircle,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -34,6 +40,7 @@ import {
   getMadingCategoryStyle,
   getMadingStatusStyle,
   type MadingPostItem,
+  type MadingPosterVariant,
 } from "@/lib/mading";
 
 interface MadingDetailDialogProps {
@@ -58,11 +65,75 @@ export function MadingDetailDialog({
   const [actionLoading, setActionLoading] = useState(false);
   const [showRejectBox, setShowRejectBox] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
+  const [activePosterTab, setActivePosterTab] =
+    useState<MadingPosterVariant>("portrait");
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxZoom, setLightboxZoom] = useState<1 | 1.5 | 2>(1);
+  const lightboxRef = useRef<HTMLDialogElement | null>(null);
 
   useEffect(() => {
     setShowRejectBox(false);
     setRejectReason("");
-  }, [post?.id, open]);
+    setLightboxOpen(false);
+    setLightboxZoom(1);
+    if (post?.gambarPosterDetail) {
+      setActivePosterTab("portrait");
+    } else if (post?.gambarSampul) {
+      setActivePosterTab("landscape");
+    }
+  }, [post?.id, post?.gambarPosterDetail, post?.gambarSampul, open]);
+
+  // Sinkronisasi native <dialog> lightbox top-layer + fallback light-dismiss untuk Safari
+  useEffect(() => {
+    const dialogEl = lightboxRef.current;
+    if (!dialogEl) return;
+
+    if (lightboxOpen) {
+      if (!dialogEl.open) {
+        dialogEl.showModal();
+      }
+    } else if (dialogEl.open) {
+      dialogEl.close();
+    }
+  }, [lightboxOpen]);
+
+  useEffect(() => {
+    const dialogEl = lightboxRef.current;
+    if (!dialogEl || !lightboxOpen) return;
+    if (
+      typeof HTMLDialogElement !== "undefined" &&
+      "closedBy" in HTMLDialogElement.prototype
+    ) {
+      return;
+    }
+
+    const isOutside = (e: PointerEvent) => {
+      const r = dialogEl.getBoundingClientRect();
+      return (
+        e.clientX < r.left ||
+        e.clientX > r.right ||
+        e.clientY < r.top ||
+        e.clientY > r.bottom
+      );
+    };
+
+    let pressedOutside = false;
+    const onPointerDown = (e: PointerEvent) => {
+      pressedOutside = isOutside(e);
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      if (pressedOutside && isOutside(e)) {
+        dialogEl.close();
+      }
+    };
+
+    dialogEl.addEventListener("pointerdown", onPointerDown);
+    dialogEl.addEventListener("pointerup", onPointerUp);
+    return () => {
+      dialogEl.removeEventListener("pointerdown", onPointerDown);
+      dialogEl.removeEventListener("pointerup", onPointerUp);
+    };
+  }, [lightboxOpen]);
 
   if (!post) return null;
 
@@ -74,6 +145,29 @@ export function MadingDetailDialog({
     .split(/\n{2,}/)
     .map((p) => p.trim())
     .filter(Boolean);
+
+  const hasPortraitPoster = Boolean(post.gambarPosterDetail);
+  const hasLandscapePoster = Boolean(post.gambarSampul);
+  const hasBothPosters = hasPortraitPoster && hasLandscapePoster;
+
+  const displayedVariant: MadingPosterVariant =
+    activePosterTab === "portrait" && hasPortraitPoster
+      ? "portrait"
+      : hasLandscapePoster
+        ? "landscape"
+        : "portrait";
+
+  const displayedPosterUrl =
+    displayedVariant === "portrait"
+      ? post.gambarPosterDetail
+      : post.gambarSampul;
+
+  const displayedPosterLabel =
+    displayedVariant === "portrait"
+      ? "Poster Informasi Lengkap (Potret 3:4)"
+      : "Poster Sorotan Awal (Lanskap 16:9)";
+
+  const downloadFileName = `${post.slug}-${displayedVariant === "portrait" ? "poster-detail" : "poster-sorotan"}.jpg`;
 
   const handleTogglePin = async () => {
     setActionLoading(true);
@@ -145,340 +239,540 @@ export function MadingDetailDialog({
     }
   };
 
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!actionLoading) {
-          setShowRejectBox(false);
-          setRejectReason("");
-          onOpenChange(next);
-        }
-      }}
-    >
-      <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl p-0 sm:p-0 gap-0">
-        {/* Sampul atau Accent Banner */}
-        {post.gambarSampul ? (
-          <div className="relative h-56 sm:h-64 w-full bg-slate-900 overflow-hidden rounded-t-2xl">
+  const openLightbox = () => {
+    if (!displayedPosterUrl) return;
+    setLightboxZoom(1);
+    setLightboxOpen(true);
+  };
+
+  const cycleLightboxZoom = () => {
+    setLightboxZoom((prev) => (prev === 1 ? 1.5 : prev === 1.5 ? 2 : 1));
+  };
+
+  const detailInfoContent = (
+    <div className="p-5 sm:p-6 pr-12 sm:pr-12 space-y-5">
+      <DialogHeader className="space-y-3 text-left">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={cn(
+              "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+              catStyle.bg,
+              catStyle.text,
+              catStyle.border
+            )}
+          >
+            {post.kategori}
+          </span>
+          {post.isPinned && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 border border-amber-300 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
+              <Pin className="h-3 w-3" />
+              Disematkan
+            </span>
+          )}
+          {post.status !== "Dipublikasikan" && (
+            <span
+              className={cn(
+                "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+                statusStyle.bg,
+                statusStyle.text,
+                statusStyle.border
+              )}
+            >
+              {statusStyle.label}
+            </span>
+          )}
+        </div>
+
+        <DialogTitle className="text-lg sm:text-xl font-bold text-slate-900 leading-snug">
+          {post.judul}
+        </DialogTitle>
+
+        <DialogDescription className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-500">
+          <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+            <User className="h-3.5 w-3.5 text-slate-400" />
+            {post.authorName}
+          </span>
+          <span
+            className={cn(
+              "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold",
+              getRoleBadgeClass(post.authorRole, "light")
+            )}
+          >
+            {roleLabel}
+          </span>
+          <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-500">
+            <Clock className="h-3.5 w-3.5 text-slate-400" />
+            {formatMadingTimestampWib(post.publishedAt || post.createdAt)}
+          </span>
+        </DialogDescription>
+      </DialogHeader>
+
+      {/* Fallback Poster Lanskap Utuh bila data lama belum memiliki Poster Potret */}
+      {!hasPortraitPoster && hasLandscapePoster && post.gambarSampul && (
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={openLightbox}
+            aria-label={`Perbesar ${post.judul}`}
+            className="group relative block w-full aspect-video rounded-xl overflow-hidden border border-slate-200 bg-[#091424] cursor-zoom-in"
+          >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={post.gambarSampul}
               alt={post.judul}
-              className="h-full w-full object-cover"
+              className="h-full w-full object-contain transition-all duration-300 group-hover:brightness-105"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-transparent" />
-            <div className="absolute bottom-3 left-5 right-5 flex flex-wrap items-center gap-2">
-              <span
-                className={cn(
-                  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold backdrop-blur-xs",
-                  catStyle.bg,
-                  catStyle.text,
-                  catStyle.border
-                )}
+            <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-slate-950/80 border border-white/15 px-2.5 py-1 text-[11px] font-semibold text-white opacity-90 group-hover:opacity-100">
+              <Expand className="h-3 w-3 text-amber-300" />
+              Perbesar Poster
+            </span>
+          </button>
+          <div className="flex justify-end">
+            <a
+              href={post.gambarSampul}
+              download={downloadFileName}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition-colors"
+            >
+              <Download className="h-3.5 w-3.5 text-[#1e3a8a]" />
+              Unduh Poster
+            </a>
+          </div>
+        </div>
+      )}
+
+      {/* Info Agenda Kegiatan */}
+      {post.kategori === "Agenda Kegiatan" &&
+        (post.tanggalAgenda || post.lokasiAgenda) && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50/75 p-3.5 flex flex-wrap items-center gap-4 text-xs text-amber-950">
+            {post.tanggalAgenda && (
+              <div className="flex items-center gap-2 font-semibold">
+                <Calendar className="h-4 w-4 text-amber-700" />
+                <span>{formatAgendaDateLong(post.tanggalAgenda)}</span>
+              </div>
+            )}
+            {post.lokasiAgenda && (
+              <div className="flex items-center gap-2 text-amber-900">
+                <MapPin className="h-4 w-4 text-amber-700" />
+                <span>{post.lokasiAgenda}</span>
+              </div>
+            )}
+          </div>
+        )}
+
+      {/* Catatan Moderasi jika ditolak */}
+      {post.status === "Ditolak" && post.catatanModerasi && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-3.5 text-xs text-rose-900 flex items-start gap-2.5">
+          <AlertCircle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-semibold">
+              Catatan Revisi dari {post.moderatedBy || "Moderator"}
+            </p>
+            <p className="leading-relaxed">{post.catatanModerasi}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Indikator Broadcast WhatsApp */}
+      {post.broadcastedAt && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs text-emerald-900 flex items-center gap-2">
+          <MessageSquare className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
+          <span>
+            Pernah disiarkan ke WhatsApp orang tua pada{" "}
+            <strong className="font-mono">
+              {formatMadingTimestampWib(post.broadcastedAt)}
+            </strong>
+          </span>
+        </div>
+      )}
+
+      {/* Isi Artikel Aman (Tanpa dangerouslySetInnerHTML) */}
+      <div className="rounded-xl bg-slate-50/70 border border-slate-100 p-4 sm:p-5 space-y-3.5">
+        <p className="text-xs sm:text-sm font-medium text-slate-700 leading-relaxed border-l-2 border-[#1e3a8a] pl-3">
+          {post.ringkasan}
+        </p>
+        <div className="space-y-3 text-xs sm:text-sm text-slate-800 leading-relaxed">
+          {paragraphs.map((paragraph, idx) => (
+            <p key={idx} className="whitespace-pre-line">
+              {paragraph}
+            </p>
+          ))}
+        </div>
+      </div>
+
+      {/* Kotak Moderasi Khusus Moderator */}
+      {post.permissions.canModerate && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-bold text-slate-900">
+                Tinjauan Moderasi Karya Siswa
+              </p>
+              <p className="text-[11px] text-slate-600">
+                Periksa kelayakan isi dan kedua poster sebelum ditampilkan di
+                papan mading seluruh sekolah.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                disabled={actionLoading}
+                onClick={() => void handleModerate("approve")}
+                className="rounded-xl gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
               >
-                {post.kategori}
-              </span>
-              {post.isPinned && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/95 px-2.5 py-0.5 text-[11px] font-bold text-slate-950">
-                  <Pin className="h-3 w-3" />
-                  Disematkan
-                </span>
-              )}
-              {post.status !== "Dipublikasikan" && (
-                <span
-                  className={cn(
-                    "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
-                    statusStyle.bg,
-                    statusStyle.text,
-                    statusStyle.border
-                  )}
-                >
-                  {statusStyle.label}
-                </span>
-              )}
+                {actionLoading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                )}
+                Setujui dan Terbitkan
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={actionLoading}
+                onClick={() => setShowRejectBox((v) => !v)}
+                className="rounded-xl gap-1.5 border-rose-300 text-rose-700 hover:bg-rose-50 cursor-pointer"
+              >
+                <XCircle className="h-3.5 w-3.5" />
+                Minta Revisi
+              </Button>
             </div>
           </div>
-        ) : (
+
+          {showRejectBox && (
+            <div className="space-y-2 pt-2 border-t border-blue-200/70">
+              <Textarea
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="Tuliskan catatan perbaikan agar siswa dapat menyempurnakan karyanya..."
+                rows={3}
+                className="rounded-xl bg-white border-rose-200 text-xs"
+              />
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={actionLoading}
+                  onClick={() => setShowRejectBox(false)}
+                  className="rounded-xl text-xs cursor-pointer"
+                >
+                  Batal
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={actionLoading}
+                  onClick={() => void handleModerate("reject")}
+                  className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs cursor-pointer"
+                >
+                  Kirim Catatan Revisi
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Bar Aksi Kontekstual */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+        <div className="flex flex-wrap items-center gap-2">
+          {post.permissions.canBroadcast && (
+            <Button
+              type="button"
+              size="sm"
+              disabled={actionLoading}
+              onClick={() => onRequestBroadcast(post)}
+              className="rounded-xl gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              Siarkan ke WhatsApp
+            </Button>
+          )}
+
+          {post.permissions.canPin && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={actionLoading}
+              onClick={() => void handleTogglePin()}
+              className="rounded-xl gap-1.5 border-amber-300 text-amber-800 hover:bg-amber-50 cursor-pointer"
+            >
+              {post.isPinned ? (
+                <>
+                  <PinOff className="h-3.5 w-3.5" />
+                  Lepas Sematan
+                </>
+              ) : (
+                <>
+                  <Pin className="h-3.5 w-3.5" />
+                  Sematkan
+                </>
+              )}
+            </Button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {post.permissions.canEdit && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={actionLoading}
+              onClick={() => {
+                onOpenChange(false);
+                onEdit(post);
+              }}
+              className="rounded-xl gap-1.5 cursor-pointer"
+            >
+              <Edit3 className="h-3.5 w-3.5" />
+              {post.status === "Ditolak" && post.isMine
+                ? "Perbaiki Karya"
+                : "Sunting"}
+            </Button>
+          )}
+
+          {post.permissions.canDelete && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={actionLoading}
+              onClick={() => onRequestDelete(post)}
+              className="rounded-xl gap-1.5 border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Hapus
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!actionLoading && !lightboxOpen) {
+            setShowRejectBox(false);
+            setRejectReason("");
+            onOpenChange(next);
+          }
+        }}
+      >
+        <DialogContent
+          className={cn(
+            "max-h-[90dvh] overflow-y-auto rounded-2xl p-0 sm:p-0 gap-0",
+            hasPortraitPoster
+              ? "sm:max-w-4xl lg:max-w-5xl"
+              : "sm:max-w-3xl"
+          )}
+        >
+          {/* Garis Aksen Kategori */}
           <div
             className={cn(
-              "h-2 w-full rounded-t-2xl bg-gradient-to-r",
+              "h-1.5 w-full rounded-t-2xl bg-gradient-to-r shrink-0",
               catStyle.accentBar
             )}
           />
-        )}
 
-        <div className="p-5 sm:p-6 pr-12 sm:pr-12 space-y-5">
-          <DialogHeader className="space-y-3 text-left">
-            {!post.gambarSampul && (
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={cn(
-                    "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
-                    catStyle.bg,
-                    catStyle.text,
-                    catStyle.border
-                  )}
-                >
-                  {post.kategori}
-                </span>
-                {post.isPinned && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 border border-amber-300 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
-                    <Pin className="h-3 w-3" />
-                    Disematkan
-                  </span>
-                )}
-                {post.status !== "Dipublikasikan" && (
-                  <span
-                    className={cn(
-                      "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
-                      statusStyle.bg,
-                      statusStyle.text,
-                      statusStyle.border
+          {hasPortraitPoster ? (
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(300px,400px)_1fr]">
+              {/* Kolom Kiri: Panel Poster Potret Lengkap (Utuh Tanpa Terpotong) */}
+              <div className="border-b lg:border-b-0 lg:border-r border-slate-200/80 bg-slate-50/90 p-4 sm:p-5">
+                <div className="lg:sticky lg:top-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pr-10 lg:pr-0">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
+                      <FileImage className="h-3.5 w-3.5 text-[#1e3a8a]" />
+                      {displayedVariant === "portrait"
+                        ? "Poster Info Lengkap"
+                        : "Banner Sorotan"}
+                    </span>
+
+                    {hasBothPosters && (
+                      <div
+                        className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5 gap-0.5"
+                        role="group"
+                        aria-label="Pilih tampilan poster"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setActivePosterTab("portrait")}
+                          className={cn(
+                            "rounded-md px-2 py-1 text-[10px] font-semibold transition-colors cursor-pointer",
+                            displayedVariant === "portrait"
+                              ? "bg-[#1e3a8a] text-white"
+                              : "text-slate-600 hover:bg-slate-100"
+                          )}
+                        >
+                          Poster Potret
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActivePosterTab("landscape")}
+                          className={cn(
+                            "rounded-md px-2 py-1 text-[10px] font-semibold transition-colors cursor-pointer",
+                            displayedVariant === "landscape"
+                              ? "bg-[#1e3a8a] text-white"
+                              : "text-slate-600 hover:bg-slate-100"
+                          )}
+                        >
+                          Banner Depan
+                        </button>
+                      </div>
                     )}
-                  >
-                    {statusStyle.label}
-                  </span>
-                )}
-              </div>
-            )}
+                  </div>
 
-            <DialogTitle className="text-lg sm:text-xl font-bold text-slate-900 leading-snug">
+                  {displayedPosterUrl && (
+                    <button
+                      type="button"
+                      onClick={openLightbox}
+                      aria-label={`Perbesar ${displayedPosterLabel} untuk ${post.judul}`}
+                      className={cn(
+                        "group relative block w-full mx-auto rounded-xl overflow-hidden border border-slate-200 bg-[#091424] shadow-sm cursor-zoom-in",
+                        displayedVariant === "portrait"
+                          ? "aspect-[3/4] max-w-[360px]"
+                          : "aspect-video"
+                      )}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={displayedPosterUrl}
+                        alt={`${displayedPosterLabel} ${post.judul}`}
+                        className="h-full w-full object-contain transition-all duration-300 group-hover:brightness-105"
+                      />
+                      <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-slate-950/80 border border-white/15 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur-xs">
+                        <Expand className="h-3 w-3 text-amber-300" />
+                        Klik untuk Perbesar
+                      </span>
+                    </button>
+                  )}
+
+                  {displayedPosterUrl && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={openLightbox}
+                        className="flex-1 rounded-xl gap-1.5 text-xs bg-white cursor-pointer"
+                      >
+                        <ZoomIn className="h-3.5 w-3.5 text-[#1e3a8a]" />
+                        Perbesar Penuh
+                      </Button>
+                      <a
+                        href={displayedPosterUrl}
+                        download={downloadFileName}
+                        className="inline-flex items-center justify-center gap-1.5 h-8 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 px-3 text-xs font-medium text-slate-700 transition-colors"
+                      >
+                        <Download className="h-3.5 w-3.5 text-[#1e3a8a]" />
+                        Unduh
+                      </a>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Kolom Kanan: Uraian Detail dan Aksi */}
+              {detailInfoContent}
+            </div>
+          ) : (
+            detailInfoContent
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Lightbox Layar Penuh Native <dialog> (Top-Layer, Esc & Klik Luar Otomatis) */}
+      <dialog
+        ref={lightboxRef}
+        aria-label={`Pratinjau layar penuh ${displayedPosterLabel}`}
+        onClose={() => {
+          setLightboxOpen(false);
+          setLightboxZoom(1);
+        }}
+        {...({ closedby: "any" } as Record<string, string>)}
+        className="m-auto max-h-[96dvh] max-w-[96dvw] w-fit overflow-hidden rounded-2xl border border-white/15 bg-slate-950/95 p-0 text-white shadow-2xl backdrop:bg-slate-950/85 backdrop:backdrop-blur-xs open:flex open:flex-col"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-slate-900/90 px-4 py-3">
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-white truncate max-w-[55dvw]">
               {post.judul}
-            </DialogTitle>
-
-            <DialogDescription className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-500">
-              <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-                <User className="h-3.5 w-3.5 text-slate-400" />
-                {post.authorName}
-              </span>
-              <span
-                className={cn(
-                  "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold",
-                  getRoleBadgeClass(post.authorRole, "light")
-                )}
-              >
-                {roleLabel}
-              </span>
-              <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-500">
-                <Clock className="h-3.5 w-3.5 text-slate-400" />
-                {formatMadingTimestampWib(post.publishedAt || post.createdAt)}
-              </span>
-            </DialogDescription>
-          </DialogHeader>
-
-          {/* Info Agenda Kegiatan */}
-          {post.kategori === "Agenda Kegiatan" &&
-            (post.tanggalAgenda || post.lokasiAgenda) && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50/75 p-3.5 flex flex-wrap items-center gap-4 text-xs text-amber-950">
-                {post.tanggalAgenda && (
-                  <div className="flex items-center gap-2 font-semibold">
-                    <Calendar className="h-4 w-4 text-amber-700" />
-                    <span>{formatAgendaDateLong(post.tanggalAgenda)}</span>
-                  </div>
-                )}
-                {post.lokasiAgenda && (
-                  <div className="flex items-center gap-2 text-amber-900">
-                    <MapPin className="h-4 w-4 text-amber-700" />
-                    <span>{post.lokasiAgenda}</span>
-                  </div>
-                )}
-              </div>
-            )}
-
-          {/* Catatan Moderasi jika ditolak */}
-          {post.status === "Ditolak" && post.catatanModerasi && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-3.5 text-xs text-rose-900 flex items-start gap-2.5">
-              <AlertCircle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
-              <div className="space-y-1">
-                <p className="font-semibold">
-                  Catatan Revisi dari {post.moderatedBy || "Moderator"}
-                </p>
-                <p className="leading-relaxed">{post.catatanModerasi}</p>
-              </div>
-            </div>
-          )}
-
-          {/* Indikator Broadcast WhatsApp */}
-          {post.broadcastedAt && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs text-emerald-900 flex items-center gap-2">
-              <MessageSquare className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
-              <span>
-                Pernah disiarkan ke WhatsApp orang tua pada{" "}
-                <strong className="font-mono">
-                  {formatMadingTimestampWib(post.broadcastedAt)}
-                </strong>
-              </span>
-            </div>
-          )}
-
-          {/* Isi Artikel Aman (Tanpa dangerouslySetInnerHTML) */}
-          <div className="rounded-xl bg-slate-50/70 border border-slate-100 p-4 sm:p-5 space-y-3.5">
-            <p className="text-xs sm:text-sm font-medium text-slate-700 leading-relaxed border-l-2 border-[#1e3a8a] pl-3">
-              {post.ringkasan}
             </p>
-            <div className="space-y-3 text-xs sm:text-sm text-slate-800 leading-relaxed">
-              {paragraphs.map((paragraph, idx) => (
-                <p key={idx} className="whitespace-pre-line">
-                  {paragraph}
-                </p>
-              ))}
-            </div>
+            <p className="text-[11px] text-slate-300">
+              {displayedPosterLabel}
+            </p>
           </div>
 
-          {/* Kotak Moderasi Khusus Moderator */}
-          {post.permissions.canModerate && (
-            <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-bold text-slate-900">
-                    Tinjauan Moderasi Karya Siswa
-                  </p>
-                  <p className="text-[11px] text-slate-600">
-                    Periksa kelayakan isi sebelum ditampilkan di papan mading
-                    seluruh sekolah.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={actionLoading}
-                    onClick={() => void handleModerate("approve")}
-                    className="rounded-xl gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
-                  >
-                    {actionLoading ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                    )}
-                    Setujui dan Terbitkan
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={actionLoading}
-                    onClick={() => setShowRejectBox((v) => !v)}
-                    className="rounded-xl gap-1.5 border-rose-300 text-rose-700 hover:bg-rose-50 cursor-pointer"
-                  >
-                    <XCircle className="h-3.5 w-3.5" />
-                    Minta Revisi
-                  </Button>
-                </div>
-              </div>
-
-              {showRejectBox && (
-                <div className="space-y-2 pt-2 border-t border-blue-200/70">
-                  <Textarea
-                    value={rejectReason}
-                    onChange={(e) => setRejectReason(e.target.value)}
-                    placeholder="Tuliskan catatan perbaikan agar siswa dapat menyempurnakan karyanya..."
-                    rows={3}
-                    className="rounded-xl bg-white border-rose-200 text-xs"
-                  />
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      disabled={actionLoading}
-                      onClick={() => setShowRejectBox(false)}
-                      className="rounded-xl text-xs cursor-pointer"
-                    >
-                      Batal
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={actionLoading}
-                      onClick={() => void handleModerate("reject")}
-                      className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs cursor-pointer"
-                    >
-                      Kirim Catatan Revisi
-                    </Button>
-                  </div>
-                </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={cycleLightboxZoom}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 hover:bg-white/20 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors cursor-pointer"
+            >
+              {lightboxZoom > 1 ? (
+                <ZoomOut className="h-3.5 w-3.5 text-amber-300" />
+              ) : (
+                <ZoomIn className="h-3.5 w-3.5 text-amber-300" />
               )}
-            </div>
-          )}
+              {Math.round(lightboxZoom * 100)}%
+            </button>
 
-          {/* Bar Aksi Kontekstual */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
-            <div className="flex flex-wrap items-center gap-2">
-              {post.permissions.canBroadcast && (
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={actionLoading}
-                  onClick={() => onRequestBroadcast(post)}
-                  className="rounded-xl gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
-                >
-                  <MessageSquare className="h-3.5 w-3.5" />
-                  Siarkan ke WhatsApp
-                </Button>
-              )}
+            {displayedPosterUrl && (
+              <a
+                href={displayedPosterUrl}
+                download={downloadFileName}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 hover:bg-white/20 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors"
+              >
+                <Download className="h-3.5 w-3.5 text-amber-300" />
+                Unduh
+              </a>
+            )}
 
-              {post.permissions.canPin && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={actionLoading}
-                  onClick={() => void handleTogglePin()}
-                  className="rounded-xl gap-1.5 border-amber-300 text-amber-800 hover:bg-amber-50 cursor-pointer"
-                >
-                  {post.isPinned ? (
-                    <>
-                      <PinOff className="h-3.5 w-3.5" />
-                      Lepas Sematan
-                    </>
-                  ) : (
-                    <>
-                      <Pin className="h-3.5 w-3.5" />
-                      Sematkan
-                    </>
-                  )}
-                </Button>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {post.permissions.canEdit && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={actionLoading}
-                  onClick={() => {
-                    onOpenChange(false);
-                    onEdit(post);
-                  }}
-                  className="rounded-xl gap-1.5 cursor-pointer"
-                >
-                  <Edit3 className="h-3.5 w-3.5" />
-                  {post.status === "Ditolak" && post.isMine
-                    ? "Perbaiki Karya"
-                    : "Sunting"}
-                </Button>
-              )}
-
-              {post.permissions.canDelete && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={actionLoading}
-                  onClick={() => onRequestDelete(post)}
-                  className="rounded-xl gap-1.5 border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Hapus
-                </Button>
-              )}
-            </div>
+            <button
+              type="button"
+              autoFocus
+              onClick={() => lightboxRef.current?.close()}
+              aria-label="Tutup tampilan layar penuh"
+              className="inline-flex items-center gap-1 rounded-lg bg-white/15 hover:bg-white/25 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+              Tutup
+            </button>
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+
+        <div className="overflow-auto p-3 sm:p-5 flex items-center justify-center max-h-[84dvh] max-w-[94dvw]">
+          {displayedPosterUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={displayedPosterUrl}
+              alt={`${displayedPosterLabel} ${post.judul}`}
+              onClick={cycleLightboxZoom}
+              style={
+                lightboxZoom > 1
+                  ? {
+                      width: `${Math.round(lightboxZoom * 100)}%`,
+                      maxWidth: "none",
+                      maxHeight: "none",
+                    }
+                  : undefined
+              }
+              className={cn(
+                "rounded-xl object-contain transition-all duration-200",
+                lightboxZoom === 1
+                  ? "max-h-[78dvh] max-w-[88dvw] cursor-zoom-in"
+                  : "cursor-zoom-out"
+              )}
+            />
+          )}
+        </div>
+      </dialog>
+    </>
   );
 }

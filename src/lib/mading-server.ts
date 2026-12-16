@@ -143,6 +143,10 @@ export function serializeMadingPost(
     gambarSampul: post.gambarSampul,
     gambarStorageProvider:
       (post.gambarStorageProvider as MadingStorageProvider | null) ?? null,
+    gambarPosterDetail: post.gambarPosterDetail,
+    gambarPosterDetailStorageProvider:
+      (post.gambarPosterDetailStorageProvider as MadingStorageProvider | null) ??
+      null,
     tanggalAgenda: post.tanggalAgenda,
     lokasiAgenda: post.lokasiAgenda,
     authorUserId: post.authorUserId,
@@ -316,7 +320,12 @@ export async function authorizeMadingFileAccess(
   const matchingPosts = await db
     .select()
     .from(madingPosts)
-    .where(eq(madingPosts.gambarSampul, targetUrl))
+    .where(
+      or(
+        eq(madingPosts.gambarSampul, targetUrl),
+        eq(madingPosts.gambarPosterDetail, targetUrl)
+      )
+    )
     .all();
 
   if (matchingPosts.length === 0) {
@@ -350,16 +359,17 @@ export async function cleanupMadingCoverIfUnreferenced(
   if (!coverUrl || !coverUrl.startsWith(MADING_FILES_API_PREFIX)) return;
 
   await ensureMadingTables();
+  const matchEitherColumn = or(
+    eq(madingPosts.gambarSampul, coverUrl),
+    eq(madingPosts.gambarPosterDetail, coverUrl)
+  );
   const [otherRef] = await db
     .select({ id: madingPosts.id })
     .from(madingPosts)
     .where(
       excludePostId
-        ? and(
-            eq(madingPosts.gambarSampul, coverUrl),
-            ne(madingPosts.id, excludePostId)
-          )
-        : eq(madingPosts.gambarSampul, coverUrl)
+        ? and(matchEitherColumn, ne(madingPosts.id, excludePostId))
+        : matchEitherColumn
     )
     .limit(1);
 

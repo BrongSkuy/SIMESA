@@ -887,6 +887,13 @@ export const madingPosts = sqliteTable(
     gambarStorageProvider: text("gambar_storage_provider", {
       enum: ["BLOB_PRIVATE", "LOCAL"],
     }),
+    gambarPosterDetail: text("gambar_poster_detail"),
+    gambarPosterDetailStorageProvider: text(
+      "gambar_poster_detail_storage_provider",
+      {
+        enum: ["BLOB_PRIVATE", "LOCAL"],
+      }
+    ),
     tanggalAgenda: text("tanggal_agenda"), // YYYY-MM-DD
     lokasiAgenda: text("lokasi_agenda"),
     authorUserId: text("author_user_id").notNull(),

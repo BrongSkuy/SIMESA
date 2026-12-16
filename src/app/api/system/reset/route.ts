@@ -112,6 +112,9 @@ export async function POST() {
         .select({
           gambarSampul: madingPosts.gambarSampul,
           gambarStorageProvider: madingPosts.gambarStorageProvider,
+          gambarPosterDetail: madingPosts.gambarPosterDetail,
+          gambarPosterDetailStorageProvider:
+            madingPosts.gambarPosterDetailStorageProvider,
         })
         .from(madingPosts)
         .all(),
@@ -216,14 +219,24 @@ export async function POST() {
           | "LOCAL"
           | null,
       })),
-      ...uploadedMadingCovers.map((m) => ({
-        url: m.gambarSampul,
-        provider: m.gambarStorageProvider as
-          | "EXTERNAL"
-          | "BLOB_PRIVATE"
-          | "LOCAL"
-          | null,
-      })),
+      ...uploadedMadingCovers.flatMap((m) => [
+        {
+          url: m.gambarSampul,
+          provider: m.gambarStorageProvider as
+            | "EXTERNAL"
+            | "BLOB_PRIVATE"
+            | "LOCAL"
+            | null,
+        },
+        {
+          url: m.gambarPosterDetail,
+          provider: m.gambarPosterDetailStorageProvider as
+            | "EXTERNAL"
+            | "BLOB_PRIVATE"
+            | "LOCAL"
+            | null,
+        },
+      ]),
     ];
 
     await Promise.all(

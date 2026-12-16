@@ -17,7 +17,7 @@ import {
   verifyActiveStudentForMading,
 } from "@/lib/mading-server";
 
-// POST /api/mading/upload — unggah gambar sampul privat Mading (JPG, PNG, WebP maks 2 MB)
+// POST /api/mading/upload — unggah poster privat Mading (Lanskap atau Potret; JPG, PNG, WebP maks 3 MB)
 export async function POST(request: NextRequest) {
   const authCtx = await getRequestAuth();
   if (!authCtx) {
@@ -50,15 +50,20 @@ export async function POST(request: NextRequest) {
   }
 
   let rawFile: FormDataEntryValue | null;
+  let rawVariant: FormDataEntryValue | null = null;
   try {
     const formData = await request.formData();
     rawFile = formData.get("file");
+    rawVariant = formData.get("variant");
   } catch {
     return NextResponse.json(
       { error: "Format unggahan berkas tidak valid." },
       { status: 400 }
     );
   }
+
+  const posterVariant =
+    rawVariant === "portrait" ? "portrait" : "landscape";
 
   if (!(rawFile instanceof File)) {
     return NextResponse.json(
@@ -97,6 +102,11 @@ export async function POST(request: NextRequest) {
       apiBasePath: "/api/mading/files",
     });
 
+    const variantLabel =
+      posterVariant === "portrait"
+        ? "poster informasi lengkap potret"
+        : "poster sorotan lanskap";
+
     await logActivity({
       userId: authCtx.userId,
       userName: authCtx.session.user.name || "Pengguna",
@@ -105,21 +115,25 @@ export async function POST(request: NextRequest) {
       module: "MADING",
       targetId: stored.pathname,
       targetName: stored.fileName,
-      description: `Mengunggah gambar sampul mading "${stored.fileName}" (${Math.ceil(stored.size / 1024)} KB)`,
+      description: `Mengunggah ${variantLabel} mading "${stored.fileName}" (${Math.ceil(stored.size / 1024)} KB)`,
       details: {
         pathname: stored.pathname,
         storageProvider: stored.storageProvider,
         size: stored.size,
+        variant: posterVariant,
       },
       ipAddress: getRequestIp(authCtx.reqHeaders),
     });
 
     return NextResponse.json(
       {
+        fileUrl: stored.url,
         gambarSampul: stored.url,
         fileName: stored.fileName,
         fileSize: stored.size,
+        storageProvider: stored.storageProvider,
         gambarStorageProvider: stored.storageProvider,
+        variant: posterVariant,
       },
       { status: 201 }
     );
@@ -159,20 +173,27 @@ export async function DELETE(request: NextRequest) {
   }
 
   let body: {
+    fileUrl?: unknown;
     gambarSampul?: unknown;
+    storageProvider?: unknown;
     gambarStorageProvider?: unknown;
   };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { error: "Payload pembersihan sampul tidak valid." },
+      { error: "Payload pembersihan poster tidak valid." },
       { status: 400 }
     );
   }
 
-  const rawUrl =
-    typeof body?.gambarSampul === "string" ? body.gambarSampul.trim() : "";
+  const rawUrlCandidate =
+    typeof body?.fileUrl === "string"
+      ? body.fileUrl
+      : typeof body?.gambarSampul === "string"
+        ? body.gambarSampul
+        : "";
+  const rawUrl = rawUrlCandidate.trim();
   if (!rawUrl || !rawUrl.startsWith(MADING_FILES_API_PREFIX)) {
     return NextResponse.json(
       { error: "Jalur gambar sampul tidak valid." },
@@ -211,10 +232,11 @@ export async function DELETE(request: NextRequest) {
     );
   }
 
+  const rawProvider = body.storageProvider ?? body.gambarStorageProvider;
   const provider: MadingStorageProvider | null =
-    body.gambarStorageProvider === "BLOB_PRIVATE"
+    rawProvider === "BLOB_PRIVATE"
       ? "BLOB_PRIVATE"
-      : body.gambarStorageProvider === "LOCAL"
+      : rawProvider === "LOCAL"
         ? "LOCAL"
         : null;
 

@@ -34,6 +34,15 @@ const SAMPLE_COVER = {
   avionika: "/api/mading/files/mading/samples/sampul-literasi-avionika.png",
 } as const;
 
+const SAMPLE_DETAIL_POSTER = {
+  ujian: "/api/mading/files/mading/samples/poster-detail-pengumuman-ujian.png",
+  hanggar: "/api/mading/files/mading/samples/poster-detail-agenda-hanggar.jpg",
+  aeromodelling:
+    "/api/mading/files/mading/samples/poster-detail-prestasi-aeromodelling.webp",
+  avionika:
+    "/api/mading/files/mading/samples/poster-detail-literasi-avionika.png",
+} as const;
+
 function hoursAgoIso(hours: number): string {
   return new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
 }
@@ -141,6 +150,8 @@ export async function seedMadingScenarios(options?: {
       konten: `Kepada seluruh siswa dan orang tua wali ${schoolName},\n\nDengan ini disampaikan bahwa Penilaian Akhir Semester (PAS) Genap Tahun Ajaran 2025-2026 akan dilaksanakan secara serentak pada ruang ujian yang telah ditetapkan oleh panitia kurikulum.\n\nBeberapa ketentuan utama yang wajib dipatuhi seluruh siswa selama pelaksanaan ujian:\n1. Hadir di lingkungan sekolah paling lambat pukul 07.00 WIB dengan mengenakan seragam lengkap sesuai jadwal harian.\n2. Membawa kartu peserta ujian yang telah disahkan wali kelas serta perlengkapan alat tulis pribadi.\n3. Perangkat komunikasi wajib dinonaktifkan dan disimpan di dalam tas sebelum memasuki ruang ujian.\n4. Siswa yang berhalangan hadir karena sakit wajib melampirkan surat keterangan dokter kepada wali kelas pada hari yang sama.\n\nMari kita jaga ketertiban, kejujuran, dan semangat berprestasi demi meraih hasil belajar terbaik.`,
       gambarSampul: SAMPLE_COVER.ujian,
       gambarStorageProvider: "LOCAL",
+      gambarPosterDetail: SAMPLE_DETAIL_POSTER.ujian,
+      gambarPosterDetailStorageProvider: "LOCAL",
       authorUserId: admin?.id || "seed-admin",
       authorName: admin?.name || "Administrator Sekolah",
       authorRole: "ADMIN",
@@ -161,6 +172,10 @@ export async function seedMadingScenarios(options?: {
       ringkasan:
         "Pendaftaran penempatan Praktik Kerja Lapangan untuk siswa kelas XI periode semester mendatang resmi dibuka melalui wali kelas dan koordinator hubin.",
       konten: `Diberitahukan kepada seluruh siswa kelas XI ${schoolName} beserta orang tua wali bahwa pendaftaran penempatan Praktik Kerja Lapangan (PKL) pada mitra industri penerbangan dan bengkel perawatan pesawat (MRO) telah resmi dibuka.\n\nPersyaratan utama peserta PKL:\n1. Memiliki catatan kehadiran semester berjalan minimal 90 persen.\n2. Telah menyelesaikan seluruh nilai praktik bengkel dasar di atas batas KKM.\n3. Mendapat surat persetujuan resmi dari orang tua atau wali siswa.\n4. Mengikuti pembekalan keselamatan kerja aviasi dan etika industri sebelum keberangkatan.\n\nBerkas pendaftaran dikumpulkan paling lambat hari Jumat pukul 14.00 WIB di ruang Hubungan Industri.`,
+      gambarSampul: SAMPLE_COVER.ujian,
+      gambarStorageProvider: "LOCAL",
+      gambarPosterDetail: SAMPLE_DETAIL_POSTER.ujian,
+      gambarPosterDetailStorageProvider: "LOCAL",
       authorUserId: superadmin?.id || admin?.id || "seed-superadmin",
       authorName: superadmin?.name || "Super Administrator SIMESA",
       authorRole: "SUPERADMIN",
@@ -183,6 +198,8 @@ export async function seedMadingScenarios(options?: {
       konten: `${schoolName} akan menyelenggarakan Apel Pagi Gabungan yang dirangkaikan dengan Simulasi Keselamatan Penerbangan dan Keselamatan Kerja Bengkel (K3 Aviasi).\n\nKegiatan ini menghadirkan instruktur praktisi dari mitra industri perawatan pesawat udara guna memperkenalkan standar prosedur keselamatan kerja di area hanggar secara langsung.\n\nSeluruh siswa kelas X dan XI wajib mengenakan pakaian praktik lengkap beserta sepatu keselamatan dan berkumpul di Hanggar Utama pukul 07.15 WIB.`,
       gambarSampul: SAMPLE_COVER.hanggar,
       gambarStorageProvider: "LOCAL",
+      gambarPosterDetail: SAMPLE_DETAIL_POSTER.hanggar,
+      gambarPosterDetailStorageProvider: "LOCAL",
       tanggalAgenda: addDaysWib(todayWib, 5),
       lokasiAgenda: `Hanggar Utama dan Lapangan Upacara ${schoolName}`,
       authorUserId: kepsek?.id || admin?.id || "seed-kepsek",
@@ -204,6 +221,10 @@ export async function seedMadingScenarios(options?: {
       ringkasan:
         "Agenda praktik perakitan dan uji terbang model pesawat tanpa motor terbuka untuk seluruh anggota ekstrakurikuler Aeromodelling dan siswa peminat aviasi.",
       konten: `Ekstrakurikuler Aeromodelling ${schoolName} mengundang seluruh anggota aktif dan siswa kelas X yang berminat untuk mengikuti Latihan Gabungan serta Uji Terbang Glider Ringan.\n\nSusunan kegiatan meliputi pemeriksaan keseimbangan titik berat sayap, pengukuran sudut luncur, dan kompetisi ketepatan pendaratan antar regu kelas.\n\nPeralatan dasar disediakan oleh laboratorium aerodinamika sekolah. Siswa diharap membawa buku catatan pengamatan dan air minum pribadi.`,
+      gambarSampul: SAMPLE_COVER.hanggar,
+      gambarStorageProvider: "LOCAL",
+      gambarPosterDetail: SAMPLE_DETAIL_POSTER.hanggar,
+      gambarPosterDetailStorageProvider: "LOCAL",
       tanggalAgenda: addDaysWib(todayWib, 12),
       lokasiAgenda: "Lapangan Terbang Latih dan Bengkel Aerodinamika",
       authorUserId: pembinaEkskul?.id || guruBudi?.id || "seed-ekskul",
@@ -227,6 +248,8 @@ export async function seedMadingScenarios(options?: {
       konten: `Tim Bimbingan Konseling ${schoolName} telah menyelenggarakan Seminar Pembinaan Karakter dan Kesehatan Mental Remaja bagi seluruh siswa kelas X dan XI.\n\nMateri utama mencakup manajemen waktu belajar, komunikasi positif di lingkungan sekolah dan keluarga, serta kesiapan mental menghadapi standar disiplin industri dirgantara.\n\nTerima kasih kepada seluruh siswa, wali kelas, dan narasumber yang telah berpartisipasi aktif sepanjang kegiatan.`,
       gambarSampul: SAMPLE_COVER.hanggar,
       gambarStorageProvider: "LOCAL",
+      gambarPosterDetail: SAMPLE_DETAIL_POSTER.hanggar,
+      gambarPosterDetailStorageProvider: "LOCAL",
       tanggalAgenda: addDaysWib(todayWib, -7),
       lokasiAgenda: `Aula Serbaguna ${schoolName}`,
       authorUserId: guruBk?.id || guruBudi?.id || "seed-gurubk",
@@ -248,6 +271,10 @@ export async function seedMadingScenarios(options?: {
       ringkasan:
         "Pertemuan rutin wali kelas dan guru mata pelajaran untuk meninjau capaian kehadiran, ketuntasan KKM, serta rencana pendampingan siswa.",
       konten: `Rapat Koordinasi Wali Kelas telah dilaksanakan guna meninjau rekapitulasi kehadiran siswa, perkembangan nilai harian pada LMS, serta penyelarasan program pendampingan belajar menjelang akhir semester.\n\nHasil rapat menjadi bahan tindak lanjut komunikasi bersama orang tua siswa melalui portal Pantauan Orang Tua SIMESA.`,
+      gambarSampul: SAMPLE_COVER.hanggar,
+      gambarStorageProvider: "LOCAL",
+      gambarPosterDetail: SAMPLE_DETAIL_POSTER.hanggar,
+      gambarPosterDetailStorageProvider: "LOCAL",
       tanggalAgenda: addDaysWib(todayWib, -18),
       lokasiAgenda: "Ruang Rapat Guru Lantai 2",
       authorUserId: guruSiti?.id || guruBudi?.id || "seed-guru-2",
@@ -271,6 +298,8 @@ export async function seedMadingScenarios(options?: {
       konten: `Kabar membanggakan datang dari ajang Kejuaraan Aeromodelling Pelajar Tingkat Provinsi tahun ini. Tim ${schoolName} berhasil meraih predikat Juara Umum setelah mengumpulkan 2 medali emas dan 1 medali perak pada kategori Glider Terkendali dan Lomba Rancang Bangun Sayap Ringan.\n\nCapaian ini merupakan hasil latihan konsisten para siswa bersama pembina ekstrakurikuler serta dukungan penuh laboratorium aerodinamika sekolah.\n\nKepala Sekolah menyampaikan apresiasi setinggi-tingginya kepada seluruh anggota tim dan berharap prestasi ini memicu semangat berinovasi di bidang dirgantara bagi seluruh siswa.`,
       gambarSampul: SAMPLE_COVER.aeromodelling,
       gambarStorageProvider: "LOCAL",
+      gambarPosterDetail: SAMPLE_DETAIL_POSTER.aeromodelling,
+      gambarPosterDetailStorageProvider: "LOCAL",
       authorUserId: guruBudi?.id || admin?.id || "seed-guru",
       authorName: guruBudi?.name || "Budi Santoso, S.Pd.",
       authorRole: "GURU",
@@ -290,6 +319,10 @@ export async function seedMadingScenarios(options?: {
       ringkasan:
         "Perwakilan siswi kelas XI berhasil menyabet medali perak bidang Elektronika dan Sistem Kendali Penerbangan pada Olimpiade Sains Terapan SMK.",
       konten: `Prestasi membanggakan kembali ditorehkan oleh siswi ${schoolName} pada ajang Olimpiade Sains Terapan SMK Tingkat Nasional.\n\nMelalui prototipe sistem pemantau sensor tekanan kabin berbiaya hemat yang dirancang di laboratorium avionika sekolah, tim berhasil menembus babak final dan membawa pulang medali perak.\n\nSemoga capaian ini menginspirasi seluruh siswa dan siswi untuk terus berkarya secara ilmiah dan disiplin.`,
+      gambarSampul: SAMPLE_COVER.aeromodelling,
+      gambarStorageProvider: "LOCAL",
+      gambarPosterDetail: SAMPLE_DETAIL_POSTER.aeromodelling,
+      gambarPosterDetailStorageProvider: "LOCAL",
       authorUserId: kepsek?.id || admin?.id || "seed-kepsek",
       authorName: kepsek?.name || "Kepala Sekolah",
       authorRole: "KEPALA_SEKOLAH",
@@ -311,6 +344,8 @@ export async function seedMadingScenarios(options?: {
       konten: `Di dunia penerbangan, setiap detik dan setiap daftar periksa memiliki arti yang sangat besar. Keterlambatan satu prosedur kecil atau kelalaian memeriksa komponen dapat berdampak pada keselamatan banyak orang.\n\nSebagai siswa ${schoolName}, latihan kedisiplinan tidak menunggu sampai kita bekerja di hanggar maskapai. Semua berawal dari hal sederhana: hadir tepat waktu saat apel pagi, mencatat materi pelajaran dengan rapi, memeriksa kelengkapan alat sebelum praktikum, dan berani mengakui serta memperbaiki kesalahan.\n\nKetika disiplin sudah menjadi kebiasaan sehari-hari di sekolah, rasa tanggung jawab akan tumbuh alami saat kelak kita mengemban tugas di industri dirgantara.`,
       gambarSampul: SAMPLE_COVER.avionika,
       gambarStorageProvider: "LOCAL",
+      gambarPosterDetail: SAMPLE_DETAIL_POSTER.avionika,
+      gambarPosterDetailStorageProvider: "LOCAL",
       authorUserId: userDewi?.id || "seed-siswa-2",
       authorName: studentDewi
         ? `${studentDewi.namaLengkap} (${studentDewi.kelas})`
@@ -335,6 +370,10 @@ export async function seedMadingScenarios(options?: {
       ringkasan:
         "Refleksi belajar dari praktik bengkel perawatan mesin pesawat tentang pentingnya budaya checklist demi mencegah kesalahan manusia.",
       konten: `Saat pertama kali memasuki ruang praktik perawatan pesawat, saya sempat mengira bahwa teknisi berpengalaman tidak lagi membutuhkan daftar periksa tertulis karena sudah hafal seluruh langkah kerja.\n\nTernyata anggapan itu keliru. Guru pembimbing menjelaskan bahwa justru di dunia penerbangan modern, daftar periksa tertulis adalah pagar keselamatan utama untuk melawan lupa dan kelelahan.\n\nPelajaran ini juga saya terapkan saat mengerjakan tugas sekolah dan mempersiapkan ujian: selalu membuat daftar cek sederhana sebelum mengumpulkan pekerjaan.`,
+      gambarSampul: SAMPLE_COVER.avionika,
+      gambarStorageProvider: "LOCAL",
+      gambarPosterDetail: SAMPLE_DETAIL_POSTER.avionika,
+      gambarPosterDetailStorageProvider: "LOCAL",
       authorUserId: userAndi?.id || "seed-siswa-1",
       authorName: studentAndi
         ? `${studentAndi.namaLengkap} (${studentAndi.kelas})`
@@ -361,6 +400,8 @@ export async function seedMadingScenarios(options?: {
       konten: `Minggu ini kelas kami mendapat kesempatan mempelajari panel instrumen dasar di Laboratorium Avionika. Awalnya puluhan tombol dan jarum penunjuk terlihat rumit, namun setelah guru menjelaskan enam instrumen utama penerbangan, semuanya menjadi jauh lebih mudah dipahami.\n\nBagian paling menarik bagi saya adalah memahami bagaimana altimeter membaca tekanan udara untuk menentukan ketinggian terbang dan bagaimana sistem radio menjaga komunikasi dua arah antara penerbang dan menara pengawas.\n\nSemoga artikel singkat ini dapat memberi gambaran menarik bagi teman-teman yang ingin memperdalam bidang elektronika penerbangan.`,
       gambarSampul: SAMPLE_COVER.avionika,
       gambarStorageProvider: "LOCAL",
+      gambarPosterDetail: SAMPLE_DETAIL_POSTER.avionika,
+      gambarPosterDetailStorageProvider: "LOCAL",
       authorUserId: userAndi?.id || "seed-siswa-1",
       authorName: studentAndi
         ? `${studentAndi.namaLengkap} (${studentAndi.kelas})`
@@ -382,6 +423,10 @@ export async function seedMadingScenarios(options?: {
       ringkasan:
         "Kisah kebersamaan siswa kelas X-A saat membagi peran pemotongan rangka balsa, penimbangan sayap, hingga pengujian terbang di lapangan.",
       konten: `Pada kegiatan proyek kelompok minggu lalu, regu kami ditantang merakit model sayap glider ringan dengan bahan kayu balsa dalam waktu tiga hari.\n\nAwalnya hasil uji luncur kami selalu miring ke kiri karena distribusi lem yang kurang merata. Setelah berdiskusi bersama dan membagi tugas pengukuran secara teliti, akhirnya glider kami mampu meluncur stabil sejauh lebih dari dua puluh meter.\n\nDari proyek ini kami belajar bahwa ketelitian dan kerja sama jauh lebih penting daripada sekadar bekerja cepat.`,
+      gambarSampul: SAMPLE_COVER.avionika,
+      gambarStorageProvider: "LOCAL",
+      gambarPosterDetail: SAMPLE_DETAIL_POSTER.avionika,
+      gambarPosterDetailStorageProvider: "LOCAL",
       authorUserId: userRizki?.id || "seed-siswa-3",
       authorName: studentRizki
         ? `${studentRizki.namaLengkap} (${studentRizki.kelas})`
@@ -402,6 +447,10 @@ export async function seedMadingScenarios(options?: {
       ringkasan:
         "Ulasan singkat mengenai perbedaan mesin baling-baling dan mesin turbofan pada pesawat penumpang jarak jauh.",
       konten: `Mesin jet membuat pesawat modern dapat terbang jauh lebih cepat dan lebih tinggi dibandingkan pesawat bermesin piston pada masa lalu.\n\nSaat ini hampir seluruh pesawat komersial besar menggunakan mesin turbofan karena lebih hemat bahan bakar dan memiliki tingkat kebisingan yang lebih rendah dibandingkan turbojet generasi awal.\n\nDengan mengenal prinsip kerja mesin jet, siswa dapat memahami dasar mata pelajaran mesin pesawat udara.`,
+      gambarSampul: SAMPLE_COVER.avionika,
+      gambarStorageProvider: "LOCAL",
+      gambarPosterDetail: SAMPLE_DETAIL_POSTER.avionika,
+      gambarPosterDetailStorageProvider: "LOCAL",
       authorUserId: userAndi?.id || "seed-siswa-1",
       authorName: studentAndi
         ? `${studentAndi.namaLengkap} (${studentAndi.kelas})`
@@ -428,6 +477,10 @@ export async function seedMadingScenarios(options?: {
       ringkasan:
         "Rancangan pengumuman resmi jadwal pengambilan rapor dan konsultasi capaian belajar bersama wali kelas untuk ditinjau sebelum terbit.",
       konten: `Draf pengumuman internal untuk difinalisasi setelah rapat pleno kenaikan kelas selesai.\n\nRencana jadwal pembagian E-Rapor dan pertemuan orang tua wali akan dilaksanakan pada hari Sabtu dua pekan setelah Penilaian Akhir Semester selesai.\n\nMenunggu konfirmasi jam pembagian per tingkat (X, XI, XII) dari Wakil Kepala Sekolah bidang Kurikulum.`,
+      gambarSampul: SAMPLE_COVER.ujian,
+      gambarStorageProvider: "LOCAL",
+      gambarPosterDetail: SAMPLE_DETAIL_POSTER.ujian,
+      gambarPosterDetailStorageProvider: "LOCAL",
       authorUserId: admin?.id || "seed-admin",
       authorName: admin?.name || "Administrator Sekolah",
       authorRole: "ADMIN",
@@ -447,6 +500,10 @@ export async function seedMadingScenarios(options?: {
       ringkasan:
         "Catatan awal rencana jadwal kunjungan belajar lapangan mata pelajaran Dasar Aviasi untuk siswa kelas X.",
       konten: `Rancangan kegiatan kunjungan belajar bagi siswa kelas X untuk mengenal langsung koleksi pesawat dan prosedur pemeliharaan rangka udara.\n\nDetail keberangkatan, daftar pendamping guru, dan surat izin orang tua masih dalam tahap penyusunan sebelum dipublikasikan secara resmi di papan mading.`,
+      gambarSampul: SAMPLE_COVER.hanggar,
+      gambarStorageProvider: "LOCAL",
+      gambarPosterDetail: SAMPLE_DETAIL_POSTER.hanggar,
+      gambarPosterDetailStorageProvider: "LOCAL",
       tanggalAgenda: addDaysWib(todayWib, 25),
       lokasiAgenda: "Museum Dirgantara dan Hanggar Mitra Industri",
       authorUserId: guruBudi?.id || admin?.id || "seed-guru",

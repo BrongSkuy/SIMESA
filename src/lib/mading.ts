@@ -36,6 +36,38 @@ export const MADING_FILES_API_PREFIX = "/api/mading/files/";
 
 export const MADING_BROADCAST_COOLDOWN_MS = 60_000;
 
+export const MADING_POSTER_VARIANTS = ["landscape", "portrait"] as const;
+export type MadingPosterVariant = (typeof MADING_POSTER_VARIANTS)[number];
+
+export const MADING_POSTER_SPECS: Record<
+  MadingPosterVariant,
+  {
+    width: number;
+    height: number;
+    aspectRatio: number;
+    ratioLabel: string;
+    quality: number;
+    label: string;
+  }
+> = {
+  landscape: {
+    width: 1280,
+    height: 720,
+    aspectRatio: 16 / 9,
+    ratioLabel: "16:9",
+    quality: 0.88,
+    label: "Poster Sorotan Awal (Lanskap)",
+  },
+  portrait: {
+    width: 1200,
+    height: 1600,
+    aspectRatio: 3 / 4,
+    ratioLabel: "3:4",
+    quality: 0.9,
+    label: "Poster Informasi Lengkap (Potret)",
+  },
+};
+
 export interface MadingPostPermissions {
   canEdit: boolean;
   canDelete: boolean;
@@ -53,6 +85,8 @@ export interface MadingPostItem {
   konten: string;
   gambarSampul: string | null;
   gambarStorageProvider: MadingStorageProvider | null;
+  gambarPosterDetail: string | null;
+  gambarPosterDetailStorageProvider: MadingStorageProvider | null;
   tanggalAgenda: string | null;
   lokasiAgenda: string | null;
   authorUserId: string;
@@ -265,6 +299,52 @@ export function resolveInitialMadingState(
       : false;
 
   return { kategori, status, isPinned };
+}
+
+/**
+ * Memeriksa apakah status kiriman mading mewajibkan kelengkapan kedua poster
+ * (Poster Sorotan Lanskap dan Poster Informasi Lengkap Potret).
+ * Hanya status 'Draf' yang boleh disimpan sementara tanpa melengkapi kedua poster.
+ */
+export function requiresDualMadingPosters(status: MadingStatus): boolean {
+  return status !== "Draf";
+}
+
+/**
+ * Validasi kelengkapan Dual-Poster untuk kiriman non-draf di klien maupun server.
+ */
+export function validateDualMadingPosters(params: {
+  status: MadingStatus;
+  gambarSampul?: string | null;
+  gambarPosterDetail?: string | null;
+}): { ok: true } | { ok: false; error: string } {
+  if (!requiresDualMadingPosters(params.status)) {
+    return { ok: true };
+  }
+  const hasLandscape = Boolean(params.gambarSampul?.trim());
+  const hasPortrait = Boolean(params.gambarPosterDetail?.trim());
+  if (!hasLandscape && !hasPortrait) {
+    return {
+      ok: false,
+      error:
+        "Unggah kedua poster terlebih dahulu: Poster Sorotan (Lanskap 16:9) untuk tampilan awal dan Poster Informasi Lengkap (Potret 3:4) untuk detail.",
+    };
+  }
+  if (!hasLandscape) {
+    return {
+      ok: false,
+      error:
+        "Poster Sorotan Awal (Lanskap 16:9) wajib diunggah agar tampilan depan papan mading rapi.",
+    };
+  }
+  if (!hasPortrait) {
+    return {
+      ok: false,
+      error:
+        "Poster Informasi Lengkap (Potret 3:4) wajib diunggah untuk menampilkan detail informasi saat diklik.",
+    };
+  }
+  return { ok: true };
 }
 
 /**

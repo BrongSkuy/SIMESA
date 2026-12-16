@@ -1143,6 +1143,13 @@ export const madingCreateSchema = z.object({
     .nullish()
     .transform((v) => (v === "" ? null : v)),
   gambarStorageProvider: z.enum(MADING_STORAGE_PROVIDERS).nullish(),
+  gambarPosterDetail: z
+    .string()
+    .trim()
+    .max(1000, "Tautan poster informasi lengkap maksimal 1000 karakter")
+    .nullish()
+    .transform((v) => (v === "" ? null : v)),
+  gambarPosterDetailStorageProvider: z.enum(MADING_STORAGE_PROVIDERS).nullish(),
   tanggalAgenda: z
     .string()
     .trim()

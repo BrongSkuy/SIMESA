@@ -8,6 +8,7 @@ import { ensureMadingTables } from "@/lib/mading-db";
 import {
   isValidCalendarDate,
   resolveInitialMadingState,
+  validateDualMadingPosters,
   type MadingStorageProvider,
 } from "@/lib/mading";
 import {
@@ -105,7 +106,7 @@ export async function POST(request: NextRequest) {
     lokasiAgenda = body.lokasiAgenda?.trim() || null;
   }
 
-  // Validasi kepemilikan gambar sampul privat
+  // Validasi kepemilikan gambar sampul lanskap & poster detail potret privat
   const coverCheck = validateMadingCoverOwnership({
     authCtx,
     rawCoverUrl: body.gambarSampul,
@@ -116,6 +117,34 @@ export async function POST(request: NextRequest) {
   });
   if (!coverCheck.ok) {
     return NextResponse.json({ error: coverCheck.error }, { status: 400 });
+  }
+
+  const detailPosterCheck = validateMadingCoverOwnership({
+    authCtx,
+    rawCoverUrl: body.gambarPosterDetail,
+    rawStorageProvider: body.gambarPosterDetailStorageProvider as
+      | MadingStorageProvider
+      | null
+      | undefined,
+  });
+  if (!detailPosterCheck.ok) {
+    return NextResponse.json(
+      { error: detailPosterCheck.error },
+      { status: 400 }
+    );
+  }
+
+  // Validasi wajib 2 poster (Lanskap + Potret) untuk kiriman non-draf
+  const dualPosterCheck = validateDualMadingPosters({
+    status: initialState.status,
+    gambarSampul: coverCheck.gambarSampul,
+    gambarPosterDetail: detailPosterCheck.gambarSampul,
+  });
+  if (!dualPosterCheck.ok) {
+    return NextResponse.json(
+      { error: dualPosterCheck.error },
+      { status: 400 }
+    );
   }
 
   try {
@@ -138,6 +167,9 @@ export async function POST(request: NextRequest) {
             konten: body.konten,
             gambarSampul: coverCheck.gambarSampul,
             gambarStorageProvider: coverCheck.gambarStorageProvider,
+            gambarPosterDetail: detailPosterCheck.gambarSampul,
+            gambarPosterDetailStorageProvider:
+              detailPosterCheck.gambarStorageProvider,
             tanggalAgenda,
             lokasiAgenda,
             authorUserId: authCtx.userId,

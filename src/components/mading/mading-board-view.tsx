@@ -14,6 +14,7 @@ import {
   Clock,
   Edit3,
   Eye,
+  FileImage,
   Loader2,
   MapPin,
   MessageSquare,
@@ -946,15 +947,14 @@ function MadingSpotlightCard({
           aria-label={`Buka detail ${post.judul}`}
           onClick={onOpen}
           onKeyDown={(e) => handleInteractiveKeyDown(e, onOpen)}
-          className="relative h-44 w-full overflow-hidden cursor-pointer"
+          className="relative aspect-video w-full overflow-hidden border-b border-white/10 bg-[#071120] cursor-pointer"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={post.gambarSampul}
             alt={post.judul}
-            className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
+            className="h-full w-full object-contain transition-all duration-300 group-hover:brightness-105"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#091424] via-[#091424]/40 to-transparent" />
         </div>
       )}
 
@@ -973,6 +973,12 @@ function MadingSpotlightCard({
             >
               {post.kategori}
             </span>
+            {post.gambarPosterDetail && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold text-blue-100">
+                <FileImage className="h-3 w-3 text-amber-300" />
+                Poster Detail
+              </span>
+            )}
           </div>
 
           <h3
@@ -1087,20 +1093,14 @@ function MadingPostCard({
           aria-label={`Buka detail ${post.judul}`}
           onClick={onOpen}
           onKeyDown={(e) => handleInteractiveKeyDown(e, onOpen)}
-          className="relative h-40 w-full bg-slate-100 overflow-hidden cursor-pointer"
+          className="relative aspect-video w-full bg-[#091424] border-b border-slate-200/80 overflow-hidden cursor-pointer"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={post.gambarSampul}
             alt={post.judul}
-            className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
+            className="h-full w-full object-contain transition-all duration-300 group-hover:brightness-105"
           />
-          {post.isPinned && (
-            <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-bold text-slate-950 shadow-xs">
-              <Pin className="h-3 w-3" />
-              Disematkan
-            </span>
-          )}
         </div>
       ) : (
         <div className={cn("h-1.5 w-full bg-gradient-to-r", catStyle.accentBar)} />
@@ -1119,10 +1119,16 @@ function MadingPostCard({
             >
               {post.kategori}
             </span>
-            {post.isPinned && !post.gambarSampul && (
+            {post.isPinned && (
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
                 <Pin className="h-2.5 w-2.5" />
                 Disematkan
+              </span>
+            )}
+            {post.gambarPosterDetail && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
+                <FileImage className="h-2.5 w-2.5 text-[#1e3a8a]" />
+                Poster Detail
               </span>
             )}
             {(showStatusBadge || post.status !== "Dipublikasikan") && (

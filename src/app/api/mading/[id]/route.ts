@@ -8,6 +8,7 @@ import { logActivity } from "@/lib/audit-server";
 import { ensureMadingTables } from "@/lib/mading-db";
 import {
   isValidCalendarDate,
+  validateDualMadingPosters,
   type MadingCategory,
   type MadingStatus,
   type MadingStorageProvider,
@@ -295,7 +296,7 @@ export async function PATCH(
           : existing.lokasiAgenda;
     }
 
-    // Validasi kepemilikan sampul jika diubah
+    // Validasi kepemilikan sampul lanskap & poster detail potret jika diubah
     let nextCoverUrl = existing.gambarSampul;
     let nextCoverProvider = existing.gambarStorageProvider as
       | MadingStorageProvider
@@ -320,6 +321,46 @@ export async function PATCH(
       nextCoverProvider = coverCheck.gambarStorageProvider;
     }
 
+    let nextDetailPosterUrl = existing.gambarPosterDetail;
+    let nextDetailPosterProvider = existing.gambarPosterDetailStorageProvider as
+      | MadingStorageProvider
+      | null;
+    if (payload.gambarPosterDetail !== undefined) {
+      const detailPosterCheck = validateMadingCoverOwnership({
+        authCtx,
+        rawCoverUrl: payload.gambarPosterDetail,
+        rawStorageProvider: payload.gambarPosterDetailStorageProvider as
+          | MadingStorageProvider
+          | null
+          | undefined,
+        existingCoverUrl: existing.gambarPosterDetail,
+        existingStorageProvider: existing.gambarPosterDetailStorageProvider as
+          | MadingStorageProvider
+          | null,
+      });
+      if (!detailPosterCheck.ok) {
+        return NextResponse.json(
+          { error: detailPosterCheck.error },
+          { status: 400 }
+        );
+      }
+      nextDetailPosterUrl = detailPosterCheck.gambarSampul;
+      nextDetailPosterProvider = detailPosterCheck.gambarStorageProvider;
+    }
+
+    // Validasi wajib 2 poster (Lanskap + Potret) untuk kiriman non-draf
+    const dualPosterCheck = validateDualMadingPosters({
+      status: nextStatus,
+      gambarSampul: nextCoverUrl,
+      gambarPosterDetail: nextDetailPosterUrl,
+    });
+    if (!dualPosterCheck.ok) {
+      return NextResponse.json(
+        { error: dualPosterCheck.error },
+        { status: 400 }
+      );
+    }
+
     const nextPublishedAt =
       nextStatus === "Dipublikasikan"
         ? existing.publishedAt || nowIso
@@ -342,6 +383,8 @@ export async function PATCH(
             konten: payload.konten ?? existing.konten,
             gambarSampul: nextCoverUrl,
             gambarStorageProvider: nextCoverProvider,
+            gambarPosterDetail: nextDetailPosterUrl,
+            gambarPosterDetailStorageProvider: nextDetailPosterProvider,
             tanggalAgenda: nextTanggalAgenda,
             lokasiAgenda: nextLokasiAgenda,
             isPinned: nextIsPinned,
@@ -377,12 +420,20 @@ export async function PATCH(
       );
     }
 
-    // Bersihkan berkas sampul lama bila diganti atau dihapus
+    // Bersihkan berkas poster lama bila diganti atau dihapus (dicek lintas seluruh kolom & kiriman)
     if (existing.gambarSampul && existing.gambarSampul !== updated.gambarSampul) {
       await cleanupMadingCoverIfUnreferenced(
         existing.gambarSampul,
-        existing.gambarStorageProvider as MadingStorageProvider | null,
-        updated.id
+        existing.gambarStorageProvider as MadingStorageProvider | null
+      );
+    }
+    if (
+      existing.gambarPosterDetail &&
+      existing.gambarPosterDetail !== updated.gambarPosterDetail
+    ) {
+      await cleanupMadingCoverIfUnreferenced(
+        existing.gambarPosterDetail,
+        existing.gambarPosterDetailStorageProvider as MadingStorageProvider | null
       );
     }
 
@@ -471,8 +522,13 @@ export async function DELETE(
     if (existing.gambarSampul) {
       await cleanupMadingCoverIfUnreferenced(
         existing.gambarSampul,
-        existing.gambarStorageProvider as MadingStorageProvider | null,
-        existing.id
+        existing.gambarStorageProvider as MadingStorageProvider | null
+      );
+    }
+    if (existing.gambarPosterDetail) {
+      await cleanupMadingCoverIfUnreferenced(
+        existing.gambarPosterDetail,
+        existing.gambarPosterDetailStorageProvider as MadingStorageProvider | null
       );
     }
 

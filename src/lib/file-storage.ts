@@ -7,7 +7,7 @@ import { put, get, del } from "@vercel/blob";
 
 export const MAX_PRIVATE_UPLOAD_BYTES = Math.floor(4.5 * 1024 * 1024); // 4,5 MB
 export const MAX_LMS_UPLOAD_BYTES = 4 * 1024 * 1024; // 4 MB (aman di bawah batas 4,5 MB HTTP body Vercel Serverless)
-export const MAX_MADING_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
+export const MAX_MADING_IMAGE_BYTES = 3 * 1024 * 1024; // 3 MB
 
 export const MADING_IMAGE_MIME_BY_EXT: Record<string, string> = {
   ".jpg": "image/jpeg",
