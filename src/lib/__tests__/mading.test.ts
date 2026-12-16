@@ -39,6 +39,7 @@ function makeAuthCtx(
   return {
     userId,
     primaryRole: roles[0],
+    additionalRoles: roles.slice(1),
     allRoles: [...roles],
     access: computeModuleAccess(roles, canAccessErapor),
     reqHeaders: new Headers(),

@@ -320,7 +320,7 @@ export function MadingDetailDialog({
             <img
               src={post.gambarSampul}
               alt={post.judul}
-              className="h-full w-full object-contain transition-all duration-300 group-hover:brightness-105"
+              className="block h-full w-full object-cover transition-all duration-300 group-hover:brightness-105"
             />
             <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-slate-950/80 border border-white/15 px-2.5 py-1 text-[11px] font-semibold text-white opacity-90 group-hover:opacity-100">
               <Expand className="h-3 w-3 text-amber-300" />
@@ -574,18 +574,10 @@ export function MadingDetailDialog({
               : "sm:max-w-3xl"
           )}
         >
-          {/* Garis Aksen Kategori */}
-          <div
-            className={cn(
-              "h-1.5 w-full rounded-t-2xl bg-gradient-to-r shrink-0",
-              catStyle.accentBar
-            )}
-          />
-
           {hasPortraitPoster ? (
             <div className="grid grid-cols-1 lg:grid-cols-[minmax(300px,400px)_1fr]">
               {/* Kolom Kiri: Panel Poster Potret Lengkap (Utuh Tanpa Terpotong) */}
-              <div className="border-b lg:border-b-0 lg:border-r border-slate-200/80 bg-slate-50/90 p-4 sm:p-5">
+              <div className="rounded-t-2xl lg:rounded-tr-none lg:rounded-l-2xl border-b lg:border-b-0 lg:border-r border-slate-200/80 bg-slate-50/90 p-4 sm:p-5">
                 <div className="lg:sticky lg:top-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2 pr-10 lg:pr-0">
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
@@ -645,7 +637,7 @@ export function MadingDetailDialog({
                       <img
                         src={displayedPosterUrl}
                         alt={`${displayedPosterLabel} ${post.judul}`}
-                        className="h-full w-full object-contain transition-all duration-300 group-hover:brightness-105"
+                        className="block h-full w-full object-cover transition-all duration-300 group-hover:brightness-105"
                       />
                       <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-slate-950/80 border border-white/15 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur-xs">
                         <Expand className="h-3 w-3 text-amber-300" />

@@ -947,13 +947,13 @@ function MadingSpotlightCard({
           aria-label={`Buka detail ${post.judul}`}
           onClick={onOpen}
           onKeyDown={(e) => handleInteractiveKeyDown(e, onOpen)}
-          className="relative aspect-video w-full overflow-hidden border-b border-white/10 bg-[#071120] cursor-pointer"
+          className="relative aspect-video w-full overflow-hidden cursor-pointer"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={post.gambarSampul}
             alt={post.judul}
-            className="h-full w-full object-contain transition-all duration-300 group-hover:brightness-105"
+            className="block h-full w-full object-cover transition-all duration-300 group-hover:brightness-105"
           />
         </div>
       )}
@@ -1093,18 +1093,16 @@ function MadingPostCard({
           aria-label={`Buka detail ${post.judul}`}
           onClick={onOpen}
           onKeyDown={(e) => handleInteractiveKeyDown(e, onOpen)}
-          className="relative aspect-video w-full bg-[#091424] border-b border-slate-200/80 overflow-hidden cursor-pointer"
+          className="relative aspect-video w-full overflow-hidden cursor-pointer"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={post.gambarSampul}
             alt={post.judul}
-            className="h-full w-full object-contain transition-all duration-300 group-hover:brightness-105"
+            className="block h-full w-full object-cover transition-all duration-300 group-hover:brightness-105"
           />
         </div>
-      ) : (
-        <div className={cn("h-1.5 w-full bg-gradient-to-r", catStyle.accentBar)} />
-      )}
+      ) : null}
 
       <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5">
         <div className="space-y-2.5">

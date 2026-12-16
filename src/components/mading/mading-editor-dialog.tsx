@@ -693,12 +693,12 @@ export function MadingEditorDialog({
 
                   {gambarSampul ? (
                     <div className="space-y-2">
-                      <div className="relative aspect-video w-full rounded-xl overflow-hidden border border-slate-200 bg-[#091424]">
+                      <div className="relative aspect-video w-full rounded-xl overflow-hidden border border-slate-200">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={gambarSampul}
                           alt="Pratinjau poster sorotan lanskap"
-                          className="h-full w-full object-contain"
+                          className="block h-full w-full object-cover"
                         />
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -837,13 +837,13 @@ export function MadingEditorDialog({
 
                   {gambarPosterDetail ? (
                     <div className="space-y-2">
-                      <div className="flex justify-center rounded-xl border border-slate-200 bg-[#091424] p-2">
+                      <div className="flex justify-center rounded-xl border border-slate-200 bg-slate-100/80 p-2">
                         <div className="relative aspect-[3/4] h-52 overflow-hidden rounded-lg">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={gambarPosterDetail}
                             alt="Pratinjau poster informasi lengkap potret"
-                            className="h-full w-full object-contain"
+                            className="block h-full w-full object-cover"
                           />
                         </div>
                       </div>
