@@ -243,6 +243,8 @@ export async function DELETE(
     let unpublishedMadingCovers: Array<{
       gambarSampul: string | null;
       gambarStorageProvider: string | null;
+      gambarPosterDetail: string | null;
+      gambarPosterDetailStorageProvider: string | null;
     }> = [];
 
     const result = await db.transaction(async (tx) => {
@@ -328,6 +330,9 @@ export async function DELETE(
           .select({
             gambarSampul: madingPosts.gambarSampul,
             gambarStorageProvider: madingPosts.gambarStorageProvider,
+            gambarPosterDetail: madingPosts.gambarPosterDetail,
+            gambarPosterDetailStorageProvider:
+              madingPosts.gambarPosterDetailStorageProvider,
           })
           .from(madingPosts)
           .where(
@@ -389,14 +394,26 @@ export async function DELETE(
             f.storageProvider as LmsStorageProvider | null
           )
         ),
-      ...unpublishedMadingCovers
-        .filter((m) => Boolean(m.gambarSampul))
-        .map((m) =>
-          cleanupMadingCoverIfUnreferenced(
-            m.gambarSampul,
-            m.gambarStorageProvider as MadingStorageProvider | null
-          )
-        ),
+      ...unpublishedMadingCovers.flatMap((m) => {
+        const tasks: Array<Promise<void>> = [];
+        if (m.gambarSampul) {
+          tasks.push(
+            cleanupMadingCoverIfUnreferenced(
+              m.gambarSampul,
+              m.gambarStorageProvider as MadingStorageProvider | null
+            )
+          );
+        }
+        if (m.gambarPosterDetail) {
+          tasks.push(
+            cleanupMadingCoverIfUnreferenced(
+              m.gambarPosterDetail,
+              m.gambarPosterDetailStorageProvider as MadingStorageProvider | null
+            )
+          );
+        }
+        return tasks;
+      }),
     ]);
 
     await syncPublishedSpkSnapshotIfActive().catch(() => {});

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import Link from "next/link";
 import Image from "next/image";
 import {
   downloadStyledExcel,
@@ -21,6 +22,7 @@ import {
   ChevronLeft,
   ChevronRight,
   AlertTriangle,
+  UserCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
@@ -91,6 +93,9 @@ function getInitials(name: string): string {
 export default function AdminSiswaPage() {
   const { access } = useModuleAccess();
   const canEdit = access.canEditMasterData;
+  const canPreviewParentMonitoring =
+    access.isAdmin || access.isExecutiveReadOnly;
+  const showActionColumn = canEdit || canPreviewParentMonitoring;
   const [search, setSearch] = useState("");
   const [filterKelas, setFilterKelas] = useState("all");
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -1189,14 +1194,14 @@ export default function AdminSiswaPage() {
                 <TableHead>Angkatan</TableHead>
                 <TableHead>Jenis Kelamin</TableHead>
                 <TableHead>Status</TableHead>
-                {canEdit && <TableHead className="text-right pr-5">Aksi</TableHead>}
+                {showActionColumn && <TableHead className="text-right pr-5">Aksi</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {paginatedStudents.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={canEdit ? 7 : 6}
+                    colSpan={showActionColumn ? 7 : 6}
                     className="py-10 text-center text-xs text-slate-500"
                   >
                     {search || filterKelas !== "all"
@@ -1276,25 +1281,39 @@ export default function AdminSiswaPage() {
                         {siswa.status === "aktif" ? "Aktif" : "Nonaktif"}
                       </span>
                     </TableCell>
-                    {canEdit && (
+                    {showActionColumn && (
                     <TableCell className="text-right pr-5">
                       <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          aria-label={`Edit ${siswa.namaLengkap}`}
-                          onClick={() => openEdit(siswa)}
-                          className="inline-flex items-center justify-center h-7.5 w-7.5 rounded-lg bg-white text-slate-700 border border-slate-200 hover:text-blue-700 hover:bg-blue-50 hover:border-blue-300 transition-colors cursor-pointer"
-                        >
-                          <Edit className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Hapus ${siswa.namaLengkap}`}
-                          onClick={() => setDeleteTarget(siswa)}
-                          className="inline-flex items-center justify-center h-7.5 w-7.5 rounded-lg bg-rose-50/70 text-rose-600 border border-rose-200 hover:bg-rose-600 hover:text-white hover:border-rose-600 transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        {canPreviewParentMonitoring && (
+                          <Link
+                            href={`/admin/monitoring-ortu/${siswa.id}?from=siswa`}
+                            aria-label={`Pratinjau Pantauan Orang Tua ${siswa.namaLengkap}`}
+                            title="Pratinjau Pantauan Orang Tua"
+                            className="inline-flex items-center justify-center h-7.5 w-7.5 rounded-lg bg-white text-slate-700 border border-slate-200 hover:text-[#1e3a8a] hover:bg-blue-50 hover:border-blue-300 transition-colors cursor-pointer"
+                          >
+                            <UserCheck className="h-3.5 w-3.5" />
+                          </Link>
+                        )}
+                        {canEdit && (
+                          <>
+                            <button
+                              type="button"
+                              aria-label={`Edit ${siswa.namaLengkap}`}
+                              onClick={() => openEdit(siswa)}
+                              className="inline-flex items-center justify-center h-7.5 w-7.5 rounded-lg bg-white text-slate-700 border border-slate-200 hover:text-blue-700 hover:bg-blue-50 hover:border-blue-300 transition-colors cursor-pointer"
+                            >
+                              <Edit className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Hapus ${siswa.namaLengkap}`}
+                              onClick={() => setDeleteTarget(siswa)}
+                              className="inline-flex items-center justify-center h-7.5 w-7.5 rounded-lg bg-rose-50/70 text-rose-600 border border-rose-200 hover:bg-rose-600 hover:text-white hover:border-rose-600 transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </TableCell>
                     )}
@@ -1386,26 +1405,39 @@ export default function AdminSiswaPage() {
                 </div>
 
                 {/* Mobile Action Buttons */}
-                {canEdit && (
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => openEdit(siswa)}
-                    className="h-8 text-xs gap-1.5"
-                  >
-                    <Edit className="h-3.5 w-3.5 text-blue-600" />
-                    Edit
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setDeleteTarget(siswa)}
-                    className="h-8 text-xs gap-1.5 text-rose-600 border-rose-200 hover:bg-rose-50"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Hapus
-                  </Button>
+                {showActionColumn && (
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                  {canPreviewParentMonitoring && (
+                    <Link
+                      href={`/admin/monitoring-ortu/${siswa.id}?from=siswa`}
+                      className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium bg-white text-[#1e3a8a] border border-blue-200 hover:bg-blue-50 transition-colors cursor-pointer"
+                    >
+                      <UserCheck className="h-3.5 w-3.5" />
+                      Pantauan Ortu
+                    </Link>
+                  )}
+                  {canEdit && (
+                    <>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => openEdit(siswa)}
+                        className="h-8 text-xs gap-1.5"
+                      >
+                        <Edit className="h-3.5 w-3.5 text-blue-600" />
+                        Edit
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setDeleteTarget(siswa)}
+                        className="h-8 text-xs gap-1.5 text-rose-600 border-rose-200 hover:bg-rose-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Hapus
+                      </Button>
+                    </>
+                  )}
                 </div>
                 )}
               </div>

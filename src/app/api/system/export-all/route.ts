@@ -27,7 +27,10 @@ import {
   lmsAssignments,
   lmsSubmissions,
   madingPosts,
+  whatsappLogs,
+  parentAcknowledgements,
 } from "@/db/schema";
+import { desc } from "drizzle-orm";
 import {
   buildStyledWorkbookBuffer,
   attendanceStatusCellStyle,
@@ -43,10 +46,16 @@ import { getTodayWIB } from "@/lib/utils";
 import { getRequestAuth, getRequestIp } from "@/lib/rbac-server";
 import { logActivity } from "@/lib/audit-server";
 import { ensureExtracurricularTables } from "@/lib/ekskul-db";
+import { ensureParentAcknowledgementsTable } from "@/lib/parent-monitoring-db";
 import { ensureLibraryTables } from "@/lib/library-db";
 import { ensureLmsTables } from "@/lib/lms-db";
 import { ensureMadingTables } from "@/lib/mading-db";
 import { getAnonymizedBackupSummaryServer } from "@/lib/evaluations-server";
+import {
+  PARENT_ACK_TYPE_LABELS,
+  type ParentAckReferenceType,
+} from "@/lib/parent-monitoring";
+import { formatPhoneDisplay } from "@/lib/whatsapp";
 import { formatWibDateTime, sanitizeExcelCell } from "@/lib/lms";
 import { getLibrarySettings } from "@/lib/library-server";
 import {
@@ -76,6 +85,7 @@ export async function GET() {
 
   try {
     await ensureExtracurricularTables();
+    await ensureParentAcknowledgementsTable();
     await ensureLibraryTables();
     await ensureLmsTables();
     await ensureMadingTables();
@@ -106,6 +116,18 @@ export async function GET() {
     const allLmsAssignments = await db.select().from(lmsAssignments);
     const allLmsSubmissions = await db.select().from(lmsSubmissions);
     const allMadingPosts = await db.select().from(madingPosts);
+    const allWhatsappLogs = await db
+      .select()
+      .from(whatsappLogs)
+      .orderBy(desc(whatsappLogs.createdAt))
+      .limit(2000)
+      .all()
+      .catch(() => []);
+    const allParentAcknowledgements = await db
+      .select()
+      .from(parentAcknowledgements)
+      .orderBy(desc(parentAcknowledgements.acknowledgedAt))
+      .all();
     const evalBackup = await getAnonymizedBackupSummaryServer();
     const lmsAssignmentById = new Map(allLmsAssignments.map((a) => [a.id, a]));
     const librarySettingsData = await getLibrarySettings();
@@ -189,10 +211,13 @@ export async function GET() {
     const siswaData = allStudents.map(s => ({
       ID: s.id,
       NIS: s.nis,
-      NamaLengkap: s.namaLengkap,
+      NamaLengkap: sanitizeExcelCell(s.namaLengkap),
       Kelas: s.kelas,
       Angkatan: s.angkatan,
       JenisKelamin: s.jenisKelamin,
+      NamaOrtu: sanitizeExcelCell(s.namaOrtu || "-"),
+      NoWaOrtu: s.noWaOrtu ? formatPhoneDisplay(s.noWaOrtu) : "-",
+      WaOptIn: s.waOptIn ? "Aktif" : "Nonaktif",
       Status: s.status,
     }));
     pushTableSheet(
@@ -205,6 +230,9 @@ export async function GET() {
         { key: "Kelas", header: "Kelas", width: 12, align: "center" },
         { key: "Angkatan", header: "Angkatan", width: 12, align: "center", numFmt: "@" },
         { key: "JenisKelamin", header: "Jenis Kelamin", width: 14, align: "center" },
+        { key: "NamaOrtu", header: "Nama Orang Tua", minWidth: 22, align: "left" },
+        { key: "NoWaOrtu", header: "Nomor WA Orang Tua", width: 20, align: "center", numFmt: "@" },
+        { key: "WaOptIn", header: "Notifikasi WA", width: 14, align: "center" },
         { key: "Status", header: "Status", width: 13, align: "center", semanticStyle: statusBadgeCellStyle },
       ],
       siswaData
@@ -1047,6 +1075,69 @@ export async function GET() {
         Predikat: row.predikat,
       })),
       { theme: "royal", landscape: true }
+    );
+
+    pushTableSheet(
+      "Riwayat WhatsApp",
+      "Cadangan Riwayat Pengiriman Notifikasi WhatsApp",
+      [
+        { key: "Waktu", header: "Waktu Dibuat", width: 24, align: "center" },
+        { key: "WaktuKirim", header: "Waktu Terkirim", width: 24, align: "center" },
+        { key: "Kategori", header: "Kategori", width: 22, align: "center" },
+        { key: "NamaSiswa", header: "Nama Siswa", minWidth: 22 },
+        { key: "Kelas", header: "Kelas", width: 12, align: "center" },
+        { key: "Penerima", header: "Nama Penerima", minWidth: 20 },
+        { key: "NomorWa", header: "Nomor WhatsApp", width: 20, align: "center", numFmt: "@" },
+        { key: "Status", header: "Status", width: 14, align: "center" },
+        { key: "Pesan", header: "Isi Pesan", minWidth: 40, wrapText: true },
+        { key: "Respon", header: "Keterangan Layanan", minWidth: 28, wrapText: true },
+      ],
+      allWhatsappLogs.map((log) => {
+        const st = log.studentId ? studentMap.get(log.studentId) : null;
+        return {
+          Waktu: formatWibDateTime(log.createdAt),
+          WaktuKirim: log.sentAt ? formatWibDateTime(log.sentAt) : "-",
+          Kategori: log.kategori,
+          NamaSiswa: sanitizeExcelCell(st?.namaLengkap || "-"),
+          Kelas: st?.kelas || "-",
+          Penerima: sanitizeExcelCell(log.recipientName),
+          NomorWa: formatPhoneDisplay(log.recipientPhone),
+          Status: log.status,
+          Pesan: sanitizeExcelCell(log.pesan),
+          Respon: sanitizeExcelCell(log.providerResponse || "-"),
+        };
+      }),
+      { theme: "emerald", landscape: true }
+    );
+
+    pushTableSheet(
+      "Konfirmasi Orang Tua",
+      "Cadangan Konfirmasi Pantauan Orang Tua Siswa",
+      [
+        { key: "WaktuKonfirmasi", header: "Waktu Konfirmasi", width: 24, align: "center" },
+        { key: "NIS", header: "NIS", width: 14, align: "center", numFmt: "@" },
+        { key: "NamaSiswa", header: "Nama Siswa", minWidth: 24 },
+        { key: "Kelas", header: "Kelas", width: 12, align: "center" },
+        { key: "JenisRujukan", header: "Jenis Rujukan", width: 24, align: "center" },
+        { key: "DikonfirmasiOleh", header: "Dikonfirmasi Oleh", minWidth: 22 },
+        { key: "CatatanOrangTua", header: "Catatan Orang Tua", minWidth: 36, wrapText: true },
+      ],
+      allParentAcknowledgements.map((ack) => {
+        const st = studentMap.get(ack.studentId);
+        const typeLabel =
+          PARENT_ACK_TYPE_LABELS[ack.referenceType as ParentAckReferenceType] ||
+          ack.referenceType;
+        return {
+          WaktuKonfirmasi: formatWibDateTime(ack.acknowledgedAt),
+          NIS: st?.nis || "-",
+          NamaSiswa: sanitizeExcelCell(st?.namaLengkap || "-"),
+          Kelas: st?.kelas || "-",
+          JenisRujukan: typeLabel,
+          DikonfirmasiOleh: sanitizeExcelCell(ack.acknowledgedByName),
+          CatatanOrangTua: sanitizeExcelCell(ack.catatanOrangTua || "-"),
+        };
+      }),
+      { theme: "navy", landscape: true }
     );
 
     pushTableSheet(

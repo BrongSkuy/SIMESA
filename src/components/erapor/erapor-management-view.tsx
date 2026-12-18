@@ -19,6 +19,7 @@ import {
   ArrowLeft,
   Building2,
   Award,
+  UserCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
@@ -1397,6 +1398,14 @@ export function EraporManagementView({
                                 Catatan
                               </Button>
                             )}
+                            <Link
+                              href={`/${portal}/monitoring-ortu/${s.studentId}?from=erapor`}
+                              title="Pratinjau Pantauan Orang Tua"
+                              className="inline-flex items-center justify-center h-7 px-2 rounded-md text-xs font-medium gap-1 border border-slate-200 bg-white text-slate-700 hover:bg-blue-50 hover:text-[#1e3a8a] hover:border-blue-300 transition-colors cursor-pointer"
+                            >
+                              <UserCheck className="w-3.5 h-3.5" />
+                              Pantauan
+                            </Link>
                             <Button
                               size="xs"
                               onClick={() => handlePreviewReport(s.studentId)}

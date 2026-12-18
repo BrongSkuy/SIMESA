@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import Link from "next/link";
 import {
   MessageSquare,
   RefreshCw,
@@ -28,6 +29,7 @@ import {
   Trash2,
   Zap,
   Radio,
+  UserCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ModulePageShell } from "@/components/shared/module-page-shell";
@@ -237,6 +239,9 @@ function formatDateTimeId(iso?: string | null): string {
 export function WhatsappManagementView() {
   const { access } = useModuleAccess();
   const canManage = access.canManageWhatsapp;
+  const canPreviewParentMonitoring =
+    access.isAdmin || access.isExecutiveReadOnly;
+  const showRecipientActionCol = canManage || canPreviewParentMonitoring;
 
   const [activeTab, setActiveTab] = useState("jadwal");
   const [loading, setLoading] = useState(true);
@@ -1974,7 +1979,7 @@ export function WhatsappManagementView() {
                     <TableHead>Nama Orang Tua</TableHead>
                     <TableHead>Nomor WhatsApp Penerima</TableHead>
                     <TableHead>Status Notifikasi</TableHead>
-                    {canManage && (
+                    {showRecipientActionCol && (
                       <TableHead className="text-right pr-5">Aksi</TableHead>
                     )}
                   </TableRow>
@@ -1983,7 +1988,7 @@ export function WhatsappManagementView() {
                   {filteredRecipients.length === 0 ? (
                     <TableRow>
                       <TableCell
-                        colSpan={canManage ? 7 : 6}
+                        colSpan={showRecipientActionCol ? 7 : 6}
                         className="py-10 text-center text-xs text-slate-500"
                       >
                         Tidak ada data penerima yang sesuai dengan filter pencarian.
@@ -2039,18 +2044,32 @@ export function WhatsappManagementView() {
                                 : "Nonaktif"}
                           </span>
                         </TableCell>
-                        {canManage && (
+                        {showRecipientActionCol && (
                           <TableCell className="text-right pr-5">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              className="h-7.5 text-xs gap-1"
-                              onClick={() => openRecipientModal(row)}
-                            >
-                              <Edit className="h-3.5 w-3.5 text-emerald-700" />
-                              Ubah Kontak
-                            </Button>
+                            <div className="flex items-center justify-end gap-1.5">
+                              {canPreviewParentMonitoring && (
+                                <Link
+                                  href={`/admin/monitoring-ortu/${row.id}?from=whatsapp`}
+                                  title="Pratinjau Pantauan Orang Tua"
+                                  className="inline-flex items-center gap-1 h-7.5 px-2.5 rounded-lg text-xs font-medium bg-white text-[#1e3a8a] border border-slate-200 hover:bg-blue-50 hover:border-blue-300 transition-colors cursor-pointer"
+                                >
+                                  <UserCheck className="h-3.5 w-3.5" />
+                                  Pantauan
+                                </Link>
+                              )}
+                              {canManage && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7.5 text-xs gap-1"
+                                  onClick={() => openRecipientModal(row)}
+                                >
+                                  <Edit className="h-3.5 w-3.5 text-emerald-700" />
+                                  Ubah Kontak
+                                </Button>
+                              )}
+                            </div>
                           </TableCell>
                         )}
                       </TableRow>
@@ -2108,18 +2127,29 @@ export function WhatsappManagementView() {
                         </span>
                       </div>
                     </div>
-                    {canManage && (
-                      <div className="flex justify-end">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="h-8 text-xs gap-1"
-                          onClick={() => openRecipientModal(row)}
-                        >
-                          <Edit className="h-3.5 w-3.5 text-emerald-700" />
-                          Ubah Kontak
-                        </Button>
+                    {showRecipientActionCol && (
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        {canPreviewParentMonitoring && (
+                          <Link
+                            href={`/admin/monitoring-ortu/${row.id}?from=whatsapp`}
+                            className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-xs font-medium bg-white text-[#1e3a8a] border border-blue-200 hover:bg-blue-50 transition-colors cursor-pointer"
+                          >
+                            <UserCheck className="h-3.5 w-3.5" />
+                            Pantauan Ortu
+                          </Link>
+                        )}
+                        {canManage && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-8 text-xs gap-1"
+                            onClick={() => openRecipientModal(row)}
+                          >
+                            <Edit className="h-3.5 w-3.5 text-emerald-700" />
+                            Ubah Kontak
+                          </Button>
+                        )}
                       </div>
                     )}
                   </div>

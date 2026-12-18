@@ -1,7 +1,10 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
+import Link from "next/link";
 import {
+  ArrowLeft,
+  Eye,
   UserCheck,
   RefreshCw,
   FileDown,
@@ -79,6 +82,8 @@ import {
 interface ParentMonitoringViewProps {
   /** Opsional untuk pratinjau staf (Admin, Kepala Sekolah, Wali Kelas) */
   studentId?: string;
+  backHref?: string;
+  backLabel?: string;
 }
 
 interface AckModalState {
@@ -101,10 +106,15 @@ function formatDateTimeId(iso?: string | null): string {
   }).format(d);
 }
 
-export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
+export function ParentMonitoringView({
+  studentId,
+  backHref,
+  backLabel = "Kembali",
+}: ParentMonitoringViewProps) {
   const isPreviewMode = Boolean(studentId);
   const [activeTab, setActiveTab] = useState("ringkasan");
   const [report, setReport] = useState<ParentMonitoringReport | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
@@ -133,13 +143,15 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
         if (!res.ok) {
           throw new Error(data.error || "Gagal memuat data pantauan orang tua");
         }
+        setErrorMessage(null);
         setReport(data as ParentMonitoringReport);
       } catch (err: unknown) {
-        toast.error(
+        const msg =
           err instanceof Error && err.message
             ? err.message
-            : "Gagal memuat data pantauan orang tua"
-        );
+            : "Gagal memuat data pantauan orang tua";
+        setErrorMessage(msg);
+        toast.error(msg);
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -280,33 +292,61 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
     return (
       <ModulePageShell
         title="Pantauan Orang Tua"
-        eyebrow="Portal Siswa dan Orang Tua"
+        eyebrow={
+          isPreviewMode
+            ? "Pratinjau Staf · Pantauan Orang Tua"
+            : "Portal Siswa dan Orang Tua"
+        }
         description="Ringkasan terpadu kehadiran harian, capaian nilai KKM, pembinaan karakter, dan riwayat pemberitahuan sekolah."
         icon={UserCheck}
         theme="navy"
+        actions={
+          isPreviewMode && backHref ? (
+            <Link
+              href={backHref}
+              className="inline-flex items-center gap-1.5 bg-white/[0.08] hover:bg-white/15 border border-white/20 rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-100 backdrop-blur-xs transition-all cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              {backLabel}
+            </Link>
+          ) : undefined
+        }
         sheetClassName="p-8"
       >
         <div className="flex flex-col items-center justify-center py-16 text-center space-y-2 text-slate-500">
           <AlertTriangle className="h-8 w-8 text-amber-500" />
           <p className="text-sm font-semibold text-slate-800">
-            Data Pantauan Belum Tersedia
+            {isPreviewMode
+              ? "Pratinjau Pantauan Orang Tua Tidak Dapat Dibuka"
+              : "Data Pantauan Belum Tersedia"}
           </p>
           <p className="text-xs max-w-md">
-            Profil siswa belum ditemukan atau sedang tidak dapat dimuat. Silakan coba segarkan halaman atau hubungi Tata Usaha sekolah.
+            {errorMessage ||
+              "Profil siswa belum ditemukan atau sedang tidak dapat dimuat. Silakan coba segarkan halaman atau hubungi Tata Usaha sekolah."}
           </p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="mt-2"
-            onClick={() => void fetchReport(false)}
-            disabled={refreshing}
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 mr-1.5 ${refreshing ? "animate-spin" : ""}`}
-            />
-            Coba Muat Ulang
-          </Button>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+            {isPreviewMode && backHref && (
+              <Link
+                href={backHref}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1e3a8a] hover:bg-[#172554] px-3.5 py-2 text-xs font-semibold text-white transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                {backLabel}
+              </Link>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void fetchReport(false)}
+              disabled={refreshing}
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 mr-1.5 ${refreshing ? "animate-spin" : ""}`}
+              />
+              Coba Muat Ulang
+            </Button>
+          </div>
         </div>
       </ModulePageShell>
     );
@@ -332,7 +372,11 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
   return (
     <ModulePageShell
       title="Pantauan Orang Tua"
-      eyebrow={`Portal Siswa dan Orang Tua · ${report.periode}`}
+      eyebrow={
+        isPreviewMode
+          ? `Pratinjau Staf · Pantauan Orang Tua · ${report.periode}`
+          : `Portal Siswa dan Orang Tua · ${report.periode}`
+      }
       description={`Pantauan resmi kehadiran, capaian nilai KKM, dan pembinaan untuk ${report.student.namaLengkap} (NIS ${report.student.nis}, Kelas ${report.student.kelas}).`}
       icon={UserCheck}
       theme="navy"
@@ -423,6 +467,15 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
       sheetClassName="p-5 sm:p-6 space-y-5"
       actions={
         <>
+          {isPreviewMode && backHref && (
+            <Link
+              href={backHref}
+              className="inline-flex items-center gap-1.5 bg-white/[0.08] hover:bg-white/15 border border-white/20 rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-100 backdrop-blur-xs transition-all cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              {backLabel}
+            </Link>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -450,6 +503,19 @@ export function ParentMonitoringView({ studentId }: ParentMonitoringViewProps) {
         </>
       }
     >
+      {isPreviewMode && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50/75 px-4 py-3 flex items-start gap-3 text-xs text-blue-950">
+          <Eye className="h-4 w-4 text-[#1e3a8a] shrink-0 mt-0.5" />
+          <p className="leading-relaxed">
+            <span className="font-semibold">Mode Pratinjau Staf:</span>{" "}
+            Tampilan ini menampilkan data yang sama seperti halaman Pantauan
+            Orang Tua milik siswa. Catatan konseling BK berstatus Rahasia tetap
+            disembunyikan secara otomatis dan aksi konfirmasi orang tua
+            dinonaktifkan.
+          </p>
+        </div>
+      )}
+
       {/* TAB 1: RINGKASAN DAN KONTAK WALI */}
       {activeTab === "ringkasan" && (
         <div className="space-y-5">
