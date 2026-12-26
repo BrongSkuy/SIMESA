@@ -141,6 +141,47 @@ export default function GuruDashboard() {
             variant="dark"
           />
         }
+        quickActions={
+          access.canViewMading ||
+          access.canViewOwnEvaluations ||
+          access.canManageLms ? (
+            <>
+              {access.canManageLms && (
+                <Link href="/guru/lms">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-1.5 cursor-pointer"
+                  >
+                    <BookOpenCheck className="h-3.5 w-3.5" /> LMS dan Tugas
+                  </Button>
+                </Link>
+              )}
+              {access.canViewMading && (
+                <Link href="/guru/mading">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-1.5 cursor-pointer"
+                  >
+                    <Newspaper className="h-3.5 w-3.5" /> Mading Sekolah
+                  </Button>
+                </Link>
+              )}
+              {access.canViewOwnEvaluations && (
+                <Link href="/guru/evaluasi-guru">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-1.5 cursor-pointer"
+                  >
+                    <Star className="h-3.5 w-3.5" /> Evaluasi Guru
+                  </Button>
+                </Link>
+              )}
+            </>
+          ) : undefined
+        }
         bottomContent={
           isTeachingOrHomeroom ? (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -178,39 +219,6 @@ export default function GuruDashboard() {
           ) : undefined
         }
       >
-        {access.canViewMading && (
-          <Link href="/guru/mading">
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5 cursor-pointer"
-            >
-              <Newspaper className="h-3.5 w-3.5" /> Mading Sekolah
-            </Button>
-          </Link>
-        )}
-        {access.canViewOwnEvaluations && (
-          <Link href="/guru/evaluasi-guru">
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5 cursor-pointer"
-            >
-              <Star className="h-3.5 w-3.5" /> Evaluasi Guru
-            </Button>
-          </Link>
-        )}
-        {access.canManageLms && (
-          <Link href="/guru/lms">
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5 cursor-pointer"
-            >
-              <BookOpenCheck className="h-3.5 w-3.5" /> LMS dan Tugas
-            </Button>
-          </Link>
-        )}
         {access.canViewGrades && (
           <Link href="/guru/nilai">
             <Button

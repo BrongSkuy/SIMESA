@@ -163,6 +163,60 @@ export default function SiswaDashboard() {
         badge={`Kelas ${profile.kelas}`}
         description={`Selamat datang, ${profile.namaLengkap} (NIS ${profile.nis}). Pantau presensi dan capaian evaluasi semester Anda.`}
         icon={LayoutDashboard}
+        quickActions={
+          <>
+            <Link href="/siswa/monitoring-ortu">
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5 cursor-pointer"
+              >
+                <UserCheck className="h-3.5 w-3.5" />
+                Pantauan Orang Tua
+              </Button>
+            </Link>
+            <Link href="/siswa/lms">
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5 cursor-pointer"
+              >
+                <BookOpenCheck className="h-3.5 w-3.5" />
+                LMS dan Tugas
+              </Button>
+            </Link>
+            <Link href="/siswa/mading">
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5 cursor-pointer"
+              >
+                <Newspaper className="h-3.5 w-3.5" />
+                Mading Sekolah
+              </Button>
+            </Link>
+            <Link href="/siswa/evaluasi-guru">
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5 cursor-pointer"
+              >
+                <Star className="h-3.5 w-3.5" />
+                Evaluasi Guru
+              </Button>
+            </Link>
+            <Link href="/siswa/ekskul">
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5 cursor-pointer"
+              >
+                <Award className="h-3.5 w-3.5" />
+                Ekstrakurikuler
+              </Button>
+            </Link>
+          </>
+        }
         bottomContent={
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <StatCard
@@ -202,56 +256,6 @@ export default function SiswaDashboard() {
           </div>
         }
       >
-        <Link href="/siswa/mading">
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5 cursor-pointer"
-          >
-            <Newspaper className="h-3.5 w-3.5" />
-            Mading Sekolah
-          </Button>
-        </Link>
-        <Link href="/siswa/evaluasi-guru">
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5 cursor-pointer"
-          >
-            <Star className="h-3.5 w-3.5" />
-            Evaluasi Guru
-          </Button>
-        </Link>
-        <Link href="/siswa/lms">
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5 cursor-pointer"
-          >
-            <BookOpenCheck className="h-3.5 w-3.5" />
-            LMS dan Tugas
-          </Button>
-        </Link>
-        <Link href="/siswa/monitoring-ortu">
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5 cursor-pointer"
-          >
-            <UserCheck className="h-3.5 w-3.5" />
-            Pantauan Orang Tua
-          </Button>
-        </Link>
-        <Link href="/siswa/ekskul">
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5 cursor-pointer"
-          >
-            <Award className="h-3.5 w-3.5" />
-            Ekstrakurikuler
-          </Button>
-        </Link>
         <Link href="/siswa/absensi">
           <Button
             variant="outline"
